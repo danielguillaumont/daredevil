@@ -30,3 +30,9 @@ repos:
         language: system
         files: ^(detections/|src/daredevil/deploy\.py|deploy/rules/)
         pass_filenames: false
+      - id: sigma-validate
+        name: Sigma rules (pySigma)
+        entry: uv run daredevil export sigma --check
+        language: system
+        files: ^detections/.*/sigma\.yml$
+        pass_filenames: false

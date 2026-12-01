@@ -359,7 +359,7 @@ Every phase ends with a gate. Don't start the next phase until the gate passes. 
 - [x] DD-003, DD-004, DD-006, DD-008, DD-010, DD-011, DD-013
 - [x] Kingpin: KP-SILENCE-WFP, KP-DECEIVE-TAMPER, KP-DECEIVE-WSC (spike + decision record), KP-KILL-SVC, KP-ERASE-AUDIT, KP-ERASE-SYSMON, KP-SILENCE-DNS
 - [x] Case correlation (§6.4)
-- [ ] `daredevil export sigma`; pySigma validation in CI
+- [x] `daredevil export sigma`; pySigma validation in CI
 - **Gate:** Kingpin passes ≥ 10 of 13 detections. Tag `v0.2.0`.
 
 ### Phase 3 (v0.3) — See without eyes

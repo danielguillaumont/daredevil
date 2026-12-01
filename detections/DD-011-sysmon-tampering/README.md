@@ -7,7 +7,7 @@
 | Severity | high |
 | ATT&CK | [T1685 Disable or Modify Tools](https://attack.mitre.org/techniques/T1685/) |
 | Data | `Event`: Sysmon 4 and 16, System 1074/6006, via AMA |
-| Sigma | [`sigma.yml`](sigma.yml) (`sysmon`): a noisier subset (no history comparison) |
+| Sigma | [`sigma.yml`](sigma.yml) (`sysmon_status`): a noisier subset (no history comparison) |
 | Kingpin | `KP-ERASE-SYSMON` (offline proof: `sysmon_config`; also fires in `svc_stop`) |
 
 ## What it detects

@@ -52,6 +52,8 @@ kingpin_app = typer.Typer(
     help="Kingpin: safe, reversible lab emulations (lab hosts only).", no_args_is_help=True
 )
 app.add_typer(kingpin_app, name="kingpin")
+export_app = typer.Typer(help="Export detection content for other tools.", no_args_is_help=True)
+app.add_typer(export_app, name="export")
 
 console = Console()
 err_console = Console(stderr=True)
@@ -263,6 +265,38 @@ def detections_validate(
     if problems:
         raise typer.Exit(1)
     console.print(f"[green]ok[/] {len(detections)} detection(s) valid in {folder}")
+
+
+@export_app.command("sigma")
+def export_sigma(
+    out: Annotated[
+        Path | None, typer.Option(help="Output folder (default: <repo>/sigma-export).")
+    ] = None,
+    check: Annotated[
+        bool, typer.Option("--check", help="Validate with pySigma only; write nothing.")
+    ] = False,
+) -> None:
+    """Validate every Sigma rule with pySigma and export them as DD-XXX-<slug>.yml."""
+    from daredevil.sigma_export import SKIPPED_VALIDATORS, export
+
+    settings = load_settings()
+    detections = load_detections(detections_dir(settings))
+    target = out or project_root() / "sigma-export"
+    report = export(detections, None if check else target, check_only=check)
+    for problem in report.problems:
+        err_console.print(f"[red]x[/] {problem}")
+    skipped = ", ".join(sorted(SKIPPED_VALIDATORS))
+    console.print(
+        f"pySigma: {report.rules} rule(s) in {len(detections) - len(report.skipped)} "
+        f"detection(s), {len(report.problems)} problem(s) "
+        f"[dim](validators skipped: {skipped}; ATT&CK tags are checked offline)[/]"
+    )
+    if report.skipped:
+        console.print(f"[dim]No Sigma rule (see each README): {', '.join(report.skipped)}[/]")
+    if report.problems:
+        raise typer.Exit(1)
+    if not check:
+        console.print(f"[green]Exported {len(report.exported)} file(s) to {target}[/]")
 
 
 @detections_app.command("list")

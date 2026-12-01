@@ -15,12 +15,11 @@ tags:
   - attack.t1685
 logsource:
   product: windows
-  service: sysmon
+  category: sysmon_status   # Sysmon events 4 (service state) and 16 (configuration change)
 detection:
   config_changed:
-    EventID: 16
+    ConfigurationFileHash|contains: 'SHA256='
   service_stopped:
-    EventID: 4
     State: 'Stopped'
   condition: config_changed or service_stopped
 falsepositives:

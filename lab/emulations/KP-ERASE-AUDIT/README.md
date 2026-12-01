@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Emulates | Quietly weakening the audit policy instead of clearing the log |
-| ATT&CK | [T1562.002](https://attack.mitre.org/techniques/T1562/002/) Impair Defenses: Disable Windows Event Logging |
+| ATT&CK | [T1685.001](https://attack.mitre.org/techniques/T1685/001/) Disable or Modify Windows Event Log |
 | Proves | [DD-010](../../../detections/DD-010-audit-policy-weakened/README.md) |
 | Method | Built-in `auditpol /set /subcategory:{0CCE9215-…} /success:disable` (Logon) |
 | Revert | `auditpol /restore` from the backup taken first, then a check of the subcategory |

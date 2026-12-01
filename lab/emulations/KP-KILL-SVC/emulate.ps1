@@ -3,7 +3,7 @@
     KP-KILL-SVC: disables and stops the Sysmon service on a Daredevil lab VM.
 
 .DESCRIPTION
-    Emulates T1562.001 / T1489 with the built-in Set-Service and Stop-Service cmdlets. Sysmon
+    Emulates T1685 / T1489 with the built-in Set-Service and Stop-Service cmdlets. Sysmon
     is the target because Defender's own services are protected (Tamper Protection, PPL) and
     cannot be stopped this way. Expected telemetry: System 7040 (start type changed to
     disabled), Sysmon 4 (state Stopped) and System 7036 (stopped), which DD-008 and DD-011 alert

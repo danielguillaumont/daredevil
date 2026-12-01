@@ -3,7 +3,7 @@ name: Defender real-time protection disabled
 family: deceive
 module: tripwire
 severity: high
-attack: [T1562.001]
+attack: [T1685]
 status: experimental
 description: >
   Microsoft Defender Antivirus real-time protection (or a related on-access protection) was
@@ -34,5 +34,5 @@ tests:
   true_positive: [rtp_off]
 references:
   - https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
-  - https://attack.mitre.org/techniques/T1562/001/
+  - https://attack.mitre.org/techniques/T1685/
   - https://learn.microsoft.com/en-us/defender-endpoint/prevent-changes-to-security-settings-with-tamper-protection

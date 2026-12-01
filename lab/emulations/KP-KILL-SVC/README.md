@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Emulates | Killing a security telemetry service, the bluntest blinding technique |
-| ATT&CK | [T1562.001](https://attack.mitre.org/techniques/T1562/001/), [T1489 Service Stop](https://attack.mitre.org/techniques/T1489/) |
+| ATT&CK | [T1685 Disable or Modify Tools](https://attack.mitre.org/techniques/T1685/), [T1489 Service Stop](https://attack.mitre.org/techniques/T1489/) |
 | Proves | [DD-008](../../../detections/DD-008-security-service-stopped/README.md), [DD-011](../../../detections/DD-011-sysmon-tampering/README.md), DD-002 |
 | Method | Built-in `Set-Service -StartupType Disabled` then `Stop-Service -Force` |
 | Revert | `revert.ps1` restores the saved start type, starts the service and checks it is running |

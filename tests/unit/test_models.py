@@ -17,7 +17,7 @@ def _finding(**kw: object) -> Finding:
         "confidence": 0.9,
         "family": "deceive",
         "module": "tripwire",
-        "attack": ("T1562.001",),
+        "attack": ("T1685",),
         "first_seen": T0,
         "last_seen": T0,
     }

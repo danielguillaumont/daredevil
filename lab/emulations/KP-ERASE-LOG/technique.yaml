@@ -2,7 +2,7 @@ id: KP-ERASE-LOG
 name: Clear Windows event logs
 emulates: An attacker clears the Security and System event logs with the built-in wevtutil to erase evidence.
 kind: script
-attack: [T1070.001]
+attack: [T1685.005]
 detections: [DD-009]
 requires:
   - Local administrator on the lab VM

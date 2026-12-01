@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Emulates | DNS-based EDR silencing: the sensor runs but its cloud resolves to 0.0.0.0 |
-| ATT&CK | [T1562.001](https://attack.mitre.org/techniques/T1562/001/) Impair Defenses: Disable or Modify Tools |
+| ATT&CK | [T1685](https://attack.mitre.org/techniques/T1685/) Disable or Modify Tools |
 | Proves | [DD-013](../../../detections/DD-013-edr-dns-tampering/README.md), then DD-002 and DD-001 |
 | Method | Built-in file cmdlets: back up `hosts`, append `0.0.0.0 <domain>` lines, `ipconfig /flushdns` |
 | Revert | Restore `hosts` from the backup (or strip the marked lines), flush, verify |

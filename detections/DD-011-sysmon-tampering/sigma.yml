@@ -11,8 +11,8 @@ references:
 author: Daniel Guillaumont
 date: 2026-12-01
 tags:
-  - attack.t1562.001
-  - attack.t1562.006
+  - attack.defense-impairment
+  - attack.t1685
 logsource:
   product: windows
   service: sysmon

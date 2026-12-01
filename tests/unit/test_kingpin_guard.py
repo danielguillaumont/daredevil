@@ -204,7 +204,7 @@ def test_replay_needs_replay_file_not_scripts(settings: Settings, emulations: Pa
     folder = emulations / "KP-DECEIVE-WSC"
     folder.mkdir()
     (folder / "technique.yaml").write_text(
-        "id: KP-DECEIVE-WSC\nname: x\nemulates: x\nkind: replay\nattack: [T1562.001]\n"
+        "id: KP-DECEIVE-WSC\nname: x\nemulates: x\nkind: replay\nattack: [T1685]\n"
         "detections: [DD-004]\nrevert: Nothing changes on the host.\n",
         encoding="utf-8",
     )

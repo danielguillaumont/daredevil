@@ -2,7 +2,7 @@ id: KP-ERASE-SYSMON
 name: Load a near-empty Sysmon configuration
 emulates: An attacker with local admin replaces the Sysmon configuration with one that records almost nothing, so Sysmon looks healthy but is blind.
 kind: script
-attack: [T1562.006]
+attack: [T1685]
 detections: [DD-011]
 requires:
   - Local administrator on the lab VM

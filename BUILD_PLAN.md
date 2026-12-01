@@ -160,7 +160,7 @@ class Finding(BaseModel):
     severity: Literal["low", "medium", "high", "critical"]
     confidence: float        # 0..1
     family: Literal["kill", "silence", "deceive", "erase"]
-    attack: list[str]        # ["T1562.001"]
+    attack: list[str]        # ["T1685"] (current ATT&CK, ADR 0010)
     first_seen: datetime
     last_seen: datetime
     senses_silent: list[str]
@@ -190,7 +190,7 @@ name: WFP filter targeting a security product
 family: silence              # kill | silence | deceive | erase
 module: tripwire             # heartbeat | echolocation | tripwire | scent
 severity: high
-attack: [T1562.001]
+attack: [T1685]
 status: experimental         # experimental | test | stable
 description: >
   A Windows Filtering Platform filter was added that blocks outbound traffic
@@ -217,19 +217,19 @@ CI validates every `detection.yaml` against a JSON Schema in `src/daredevil/dete
 
 | ID | Name | Family | Module | ATT&CK | Signals (to verify in lab) | Phase |
 |---|---|---|---|---|---|---|
-| DD-001 | Blinded host: EDR silent, other senses active | kill/silence | Echolocation | T1562.001 | DeviceInfo SensorHealthState ≠ Active **or** EDR event rate ≈ 0 vs baseline, while ≥ 2 of network/DNS/identity are active | 3 |
-| DD-002 | Per-source heartbeat gap | all | Heartbeat | T1562 | Rolling per-host per-sense baseline; current window < p10 for N windows | 1 |
-| DD-003 | WFP filter targeting a security process | silence | Tripwire | T1562.001 | Security 5447 / 5441 where filter references an EDR/AV binary path | 2 |
-| DD-004 | Fake AV registered in Security Center | deceive | Tripwire | T1562.001 | New AV product registration + Defender switching to passive/disabled without a matching software install | 2 |
-| DD-005 | Defender real-time protection disabled | deceive | Tripwire | T1562.001 | Defender Operational 5001, 5007, 3002, 5008; registry `DisableRealtimeMonitoring` = 1 | 1 |
-| DD-006 | Tamper Protection blocked a change | deceive | Tripwire | T1562.001 | Defender Operational 5013 | 2 |
-| DD-007 | Vulnerable / known-killer driver loaded | kill | Scent | T1068, T1562.001 | Sysmon 6 / DeviceEvents DriverLoad; SHA256 in LOLDrivers or MS vulnerable driver blocklist | 3 |
-| DD-008 | Security service stopped or disabled | kill | Tripwire | T1562.001, T1489 | System 7036 / 7040 for EDR/AV services; Sysmon 4 | 2 |
-| DD-009 | Event log cleared | erase | Tripwire | T1070.001 | Security 1102, System 104 | 1 |
-| DD-010 | Audit policy weakened | erase | Tripwire | T1562.002 | Security 4719 (success/failure auditing removed) | 2 |
-| DD-011 | Sysmon config change or unload | erase | Tripwire + Heartbeat | T1562.001 | Sysmon 16, then Sysmon heartbeat gap | 2 |
-| DD-012 | ETW provider went quiet | erase | Heartbeat | T1562.006 | One provider/channel rate → 0 while other channels on the host continue | 3 |
-| DD-013 | Hosts/DNS tampering for EDR cloud domains | silence | Tripwire + Echolocation | T1562.001 | hosts-file writes; DNS failures/sinkholes for EDR cloud domains | 2 |
+| DD-001 | Blinded host: EDR silent, other senses active | kill/silence | Echolocation | T1685 | DeviceInfo SensorHealthState ≠ Active **or** EDR event rate ≈ 0 vs baseline, while ≥ 2 of network/DNS/identity are active | 3 |
+| DD-002 | Per-source heartbeat gap | all | Heartbeat | T1685 | Rolling per-host per-sense baseline; current window < p10 for N windows | 1 |
+| DD-003 | WFP filter targeting a security process | silence | Tripwire | T1685, T1686.003 | Security 5447 / 5441 where filter references an EDR/AV binary path | 2 |
+| DD-004 | Fake AV registered in Security Center | deceive | Tripwire | T1685 | New AV product registration + Defender switching to passive/disabled without a matching software install | 2 |
+| DD-005 | Defender real-time protection disabled | deceive | Tripwire | T1685 | Defender Operational 5001, 5007, 3002, 5008; registry `DisableRealtimeMonitoring` = 1 | 1 |
+| DD-006 | Tamper Protection blocked a change | deceive | Tripwire | T1685 | Defender Operational 5013 | 2 |
+| DD-007 | Vulnerable / known-killer driver loaded | kill | Scent | T1068, T1685 | Sysmon 6 / DeviceEvents DriverLoad; SHA256 in LOLDrivers or MS vulnerable driver blocklist | 3 |
+| DD-008 | Security service stopped or disabled | kill | Tripwire | T1685, T1489 | System 7036 / 7040 for EDR/AV services; Sysmon 4 | 2 |
+| DD-009 | Event log cleared | erase | Tripwire | T1685.005 | Security 1102, System 104 | 1 |
+| DD-010 | Audit policy weakened | erase | Tripwire | T1685.001 | Security 4719 (success/failure auditing removed) | 2 |
+| DD-011 | Sysmon config change or unload | erase | Tripwire + Heartbeat | T1685 | Sysmon 16, then Sysmon heartbeat gap | 2 |
+| DD-012 | ETW provider went quiet | erase | Heartbeat | T1685 | One provider/channel rate → 0 while other channels on the host continue | 3 |
+| DD-013 | Hosts/DNS tampering for EDR cloud domains | silence | Tripwire + Echolocation | T1685 | hosts-file writes; DNS failures/sinkholes for EDR cloud domains | 2 |
 
 Keep the lists of security binaries, services and EDR cloud domains in `src/daredevil/data/security_products.yaml` (Defender, plus common EDRs) so every rule reads from one list.
 
@@ -298,7 +298,7 @@ Group Findings per host within a 2-hour window into one **Case**. The Case gets 
 | KP-ERASE-ETW | Provider goes quiet | Disable one event channel (`wevtutil sl <channel> /e:false`); revert re-enables | DD-012 |
 | KP-SILENCE-DNS | EDR domain sinkhole | hosts-file entries for EDR cloud domains → 0.0.0.0; revert restores the backup | DD-013, DD-001 |
 
-Where an Atomic Red Team test matches (T1562.001, T1070.001, T1562.002), allow `kingpin.yaml` to reference the atomic GUID instead of a custom script.
+Where an Atomic Red Team test matches (Atomic folders T1562.001, T1070.001, T1562.002; now T1685, T1685.005, T1685.001), allow `kingpin.yaml` to reference the atomic GUID instead of a custom script.
 
 ### 7.4 Scorecard
 `daredevil kingpin scorecard` → `docs/scorecard.md` + `scorecard.json` + a shields.io-style SVG badge: techniques detected / total, median time to detect, last run date.
@@ -399,7 +399,7 @@ Coverage target: ≥ 85% on `src/daredevil/senses`, `detections`, `kingpin/guard
 1. Radar view: 3 lab hosts, all senses green.
 2. Kingpin KP-SILENCE-WFP on `WIN11-LAB-02`; the Defender portal shows the device as merely inactive.
 3. DD-003 fires, then DD-001: EDR silent, DNS + firewall + identity still active. The host pulses red.
-4. Verdict case file: timeline, disagreeing senses, T1562.001, isolate via network/identity controls.
+4. Verdict case file: timeline, disagreeing senses, T1685, isolate via network/identity controls.
 5. Scorecard: 13 of 13 techniques detected, with evidence.
 
 ---

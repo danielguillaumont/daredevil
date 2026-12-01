@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Emulates | EDRSilencer-style silencing: the sensor runs but cannot reach its cloud |
-| ATT&CK | [T1562.001](https://attack.mitre.org/techniques/T1562/001/) Impair Defenses: Disable or Modify Tools |
+| ATT&CK | [T1685](https://attack.mitre.org/techniques/T1685/) Disable or Modify Tools, [T1686.003](https://attack.mitre.org/techniques/T1686/003/) Windows Host Firewall |
 | Proves | [DD-003](../../../detections/DD-003-wfp-security-filter/README.md), then DD-002 and DD-001 |
 | Method | Built-in `New-NetFirewallRule -Direction Outbound -Action Block -Program <sensor binary>` |
 | Revert | `revert.ps1` removes the rule group and verifies it is empty |

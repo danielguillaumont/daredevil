@@ -23,7 +23,7 @@ def finding(
     *,
     duration: float = 0,
     severity: Severity = "high",
-    attack: tuple[str, ...] = ("T1562.001",),
+    attack: tuple[str, ...] = ("T1685",),
     family: str = "silence",
     evidence: tuple[dict[str, object], ...] = (),
 ) -> Finding:
@@ -49,8 +49,8 @@ def finding(
 def test_findings_within_window_form_one_case() -> None:
     cases = correlate(
         [
-            finding("DD-003", minutes=0, attack=("T1562.001",)),
-            finding("DD-002", minutes=30, severity="medium", attack=("T1562.001", "T1489")),
+            finding("DD-003", minutes=0, attack=("T1685",)),
+            finding("DD-002", minutes=30, severity="medium", attack=("T1685", "T1489")),
             finding("DD-001", minutes=100, severity="critical", family="kill"),
         ],
         WINDOW,
@@ -58,7 +58,7 @@ def test_findings_within_window_form_one_case() -> None:
     assert len(cases) == 1
     case = cases[0]
     assert case.severity == "critical"
-    assert case.attack == ("T1489", "T1562.001")
+    assert case.attack == ("T1489", "T1685")
     assert case.families == ("silence", "kill")
     assert [f.detection_id for f in case.findings] == ["DD-003", "DD-002", "DD-001"]
     assert case.first_seen == T0

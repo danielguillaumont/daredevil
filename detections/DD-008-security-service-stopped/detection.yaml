@@ -3,7 +3,7 @@ name: Security service stopped or disabled
 family: kill
 module: tripwire
 severity: high
-attack: [T1562.001, T1489]
+attack: [T1685, T1489]
 status: experimental
 description: >
   A security or telemetry service (Defender Antivirus, Defender for Endpoint, Sysmon, Windows
@@ -35,6 +35,6 @@ false_positives:
 tests:
   true_positive: [svc_stop, byovd]
 references:
-  - https://attack.mitre.org/techniques/T1562/001/
+  - https://attack.mitre.org/techniques/T1685/
   - https://attack.mitre.org/techniques/T1489/
   - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon

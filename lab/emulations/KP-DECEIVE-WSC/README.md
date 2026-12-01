@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Kind | **replay** ([ADR 0003](../../../docs/decisions/0003-wsc-replay.md)) |
-| ATT&CK | T1562.001 |
+| ATT&CK | [T1685](https://attack.mitre.org/techniques/T1685/) Disable or Modify Tools |
 | Proves | DD-004 |
 | Host changes | none |
 

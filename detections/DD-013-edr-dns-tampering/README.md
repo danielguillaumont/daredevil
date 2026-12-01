@@ -5,7 +5,7 @@
 | Module | Tripwire (touch) |
 | Family | silence |
 | Severity | high |
-| ATT&CK | [T1562.001 Impair Defenses: Disable or Modify Tools](https://attack.mitre.org/techniques/T1562/001/) |
+| ATT&CK | [T1685 Disable or Modify Tools](https://attack.mitre.org/techniques/T1685/) |
 | Data | `Event`: Sysmon 11 and 22, via AMA; `DnsEvents` (Windows DNS server); `DeviceFileEvents` (MDE) |
 | Sigma | [`sigma.yml`](sigma.yml) (`dns_query`): the sinkhole signal only |
 | Kingpin | `KP-SILENCE-DNS` (offline proof: `dns_sinkhole`) |

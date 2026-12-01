@@ -5,7 +5,7 @@
 | Module | Tripwire (touch) |
 | Family | erase |
 | Severity | high |
-| ATT&CK | [T1562.001](https://attack.mitre.org/techniques/T1562/001/), [T1562.006 Indicator Blocking](https://attack.mitre.org/techniques/T1562/006/) |
+| ATT&CK | [T1685 Disable or Modify Tools](https://attack.mitre.org/techniques/T1685/) |
 | Data | `Event`: Sysmon 4 and 16, System 1074/6006, via AMA |
 | Sigma | [`sigma.yml`](sigma.yml) (`sysmon`): a noisier subset (no history comparison) |
 | Kingpin | `KP-ERASE-SYSMON` (offline proof: `sysmon_config`; also fires in `svc_stop`) |

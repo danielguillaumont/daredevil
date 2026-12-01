@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Emulates | An admin-level attacker trying to switch off real-time protection, stopped by Tamper Protection |
-| ATT&CK | [T1562.001](https://attack.mitre.org/techniques/T1562/001/) Impair Defenses: Disable or Modify Tools |
+| ATT&CK | [T1685](https://attack.mitre.org/techniques/T1685/) Disable or Modify Tools |
 | Proves | [DD-006](../../../detections/DD-006-tamper-blocked/README.md) |
 | Method | Built-in `Set-MpPreference -DisableRealtimeMonitoring $true` with Tamper Protection on |
 | Revert | `revert.ps1` confirms real-time protection is on (and restores it if needed) |

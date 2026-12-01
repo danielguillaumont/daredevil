@@ -3,7 +3,7 @@ name: Per-source heartbeat gap
 family: [kill, silence, deceive, erase]
 module: heartbeat
 severity: medium
-attack: [T1562]
+attack: [T1685]
 status: experimental
 description: >
   A host-local telemetry source (EDR, Windows event log or Sysmon) dropped far below its own
@@ -39,6 +39,6 @@ false_positives:
 tests:
   true_positive: [blinded_wfp, byovd, svc_stop]
 references:
-  - https://attack.mitre.org/techniques/T1562/
+  - https://attack.mitre.org/techniques/T1685/
   - https://www.trendmicro.com/en_ca/research/24/j/edrsilencer-disrupting-endpoint-security-solutions.html
   - https://learn.microsoft.com/en-us/azure/sentinel/monitor-data-connector-health

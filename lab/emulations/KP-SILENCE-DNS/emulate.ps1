@@ -4,7 +4,7 @@
     VM.
 
 .DESCRIPTION
-    Emulates DNS-based EDR silencing (T1562.001): hosts-file entries that sinkhole the MDE and
+    Emulates DNS-based EDR silencing (T1685): hosts-file entries that sinkhole the MDE and
     Defender cloud domains. The hosts file is backed up first; every added line carries a marker
     comment. The DNS cache is flushed and each domain resolved once, so the sinkhole answers
     appear in Sysmon 22 straight away. Expected telemetry: Sysmon 11 (hosts written), Sysmon 22

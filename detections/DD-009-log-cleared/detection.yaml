@@ -3,7 +3,7 @@ name: Event log cleared
 family: erase
 module: tripwire
 severity: high
-attack: [T1070.001]
+attack: [T1685.005]
 status: experimental
 description: >
   A Windows event log was cleared: the Security log (Security 1102) or any other log such as
@@ -33,6 +33,6 @@ false_positives:
 tests:
   true_positive: [log_clear]
 references:
-  - https://attack.mitre.org/techniques/T1070/001/
+  - https://attack.mitre.org/techniques/T1685/005/
   - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-1102
   - https://github.com/SigmaHQ/sigma/tree/master/rules/windows/builtin

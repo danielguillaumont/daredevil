@@ -5,7 +5,7 @@
 | Module | Tripwire (touch) |
 | Family | deceive |
 | Severity | high (medium for a known product with no install seen and no Defender step-down) |
-| ATT&CK | [T1562.001 Impair Defenses: Disable or Modify Tools](https://attack.mitre.org/techniques/T1562/001/) |
+| ATT&CK | [T1685 Disable or Modify Tools](https://attack.mitre.org/techniques/T1685/) |
 | Data | `Event`: Application (SecurityCenter 15, MsiInstaller 11707/1033) and Defender Operational, via AMA |
 | Sigma | [`sigma.yml`](sigma.yml): registration only (it can't express "no install") |
 | Kingpin | `KP-DECEIVE-WSC`, a **replay** technique ([ADR 0003](../../docs/decisions/0003-wsc-replay.md)); offline proof: `wsc_fake` |

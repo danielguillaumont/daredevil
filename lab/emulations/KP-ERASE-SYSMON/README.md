@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Emulates | Blinding Sysmon without stopping it |
-| ATT&CK | [T1562.006](https://attack.mitre.org/techniques/T1562/006/) Impair Defenses: Indicator Blocking |
+| ATT&CK | [T1685](https://attack.mitre.org/techniques/T1685/) Disable or Modify Tools |
 | Proves | [DD-011](../../../detections/DD-011-sysmon-tampering/README.md) (and a Sysmon volume drop for DD-002) |
 | Method | Sysmon's own `sysmon -c minimal-config.xml` |
 | Revert | `sysmon -c lab/onboarding/sysmon-config.xml`, confirmed by a Sysmon 16 with its hash |

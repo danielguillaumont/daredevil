@@ -5,7 +5,7 @@
 | Module | Tripwire (touch) |
 | Family | kill |
 | Severity | high (medium for a crash alone) |
-| ATT&CK | [T1562.001](https://attack.mitre.org/techniques/T1562/001/), [T1489 Service Stop](https://attack.mitre.org/techniques/T1489/) |
+| ATT&CK | [T1685 Disable or Modify Tools](https://attack.mitre.org/techniques/T1685/), [T1489 Service Stop](https://attack.mitre.org/techniques/T1489/) |
 | Data | `Event`: System (Service Control Manager 7036/7040/7034, User32 1074, EventLog 6006) and Sysmon 4, via AMA; `DeviceProcessEvents` (MDE) |
 | Sigma | [`sigma.yml`](sigma.yml) (`system`) |
 | Kingpin | `KP-KILL-SVC` (offline proof: `svc_stop`; also fires in `byovd`) |

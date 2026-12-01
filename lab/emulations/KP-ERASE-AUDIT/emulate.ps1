@@ -3,7 +3,7 @@
     KP-ERASE-AUDIT: removes success auditing for Logon on a Daredevil lab VM.
 
 .DESCRIPTION
-    Emulates T1562.002 with the built-in auditpol.exe. The full audit policy is backed up first
+    Emulates T1685.001 with the built-in auditpol.exe. The full audit policy is backed up first
     (auditpol /backup), then success auditing is removed from one subcategory (Logon by
     default, addressed by GUID so it works on any display language). Expected telemetry:
     Security 4719 with AuditPolicyChanges "Success removed" (%%8448), which DD-010 alerts on.

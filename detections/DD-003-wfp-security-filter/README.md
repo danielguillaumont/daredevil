@@ -5,7 +5,7 @@
 | Module | Tripwire (touch) |
 | Family | silence |
 | Severity | high |
-| ATT&CK | [T1562.001 Impair Defenses: Disable or Modify Tools](https://attack.mitre.org/techniques/T1562/001/) |
+| ATT&CK | [T1685 Disable or Modify Tools](https://attack.mitre.org/techniques/T1685/), [T1686.003 Windows Host Firewall](https://attack.mitre.org/techniques/T1686/003/) |
 | Data | `SecurityEvent` 5447 (and 5441), via AMA |
 | Sigma | [`sigma.yml`](sigma.yml) (`security` log source) |
 | Kingpin | `KP-SILENCE-WFP` (offline proof: `blinded_wfp` fixture) |

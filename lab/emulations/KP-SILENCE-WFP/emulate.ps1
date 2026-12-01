@@ -4,7 +4,7 @@
     Daredevil lab VM.
 
 .DESCRIPTION
-    Emulates EDRSilencer-style silencing (T1562.001) with the built-in New-NetFirewallRule
+    Emulates EDRSilencer-style silencing (T1685) with the built-in New-NetFirewallRule
     cmdlet only: one outbound Block rule per sensor binary, all in one rule group so revert.ps1
     can remove exactly what was added. No WFP API tooling is used. The firewall service turns
     each rule into WFP filters, which should log Security 5447 (DD-003, VERIFY-IN-LAB), and the

@@ -35,7 +35,7 @@ def make_detection(
         "family": "erase",
         "module": "tripwire",
         "severity": "high",
-        "attack": ["T1070.001"],
+        "attack": ["T1685.005"],
         "status": "experimental",
         "description": "A test detection that matches Security event 1102.",
         "data_sources": ["SecurityEvent (1102)"],
@@ -44,7 +44,7 @@ def make_detection(
         "kingpin": None,
         "false_positives": [{"description": "Admin clears log", "scenario": "baseline"}],
         "tests": {"true_positive": ["log_clear"]},
-        "references": ["https://attack.mitre.org/techniques/T1070/001/"],
+        "references": ["https://attack.mitre.org/techniques/T1685/005/"],
     }
     meta.update(overrides)
     (folder / "detection.yaml").write_text(yaml.safe_dump(meta), encoding="utf-8")
@@ -131,3 +131,25 @@ def test_repository_detections_are_valid() -> None:
     """The real detection catalog must always validate (this is the CI schema check)."""
     _, problems = validate_directory(detections_dir(Settings()))
     assert problems == []
+
+
+def test_revoked_attack_ids_are_rejected(tmp_path: Path) -> None:
+    make_detection(tmp_path, attack=["T1070.001"])
+    detections, problems = validate_directory(tmp_path)
+    assert detections == []
+    assert any("T1070.001 was revoked" in p and "use T1685.005" in p for p in problems), problems
+
+
+def test_sigma_attack_tags_must_match_detection(tmp_path: Path) -> None:
+    folder = make_detection(tmp_path, queries={"sentinel": "sentinel.kql", "sigma": "sigma.yml"})
+    good = "title: A\ntags: [attack.defense-impairment, attack.t1685.005]\n"
+    (folder / "sigma.yml").write_text(good + "---\n" + good, encoding="utf-8")
+    assert validate_directory(tmp_path)[1] == []
+
+    (folder / "sigma.yml").write_text(good + "---\ntitle: B\ntags: [attack.t1685]\n")
+    problems = validate_directory(tmp_path)[1]
+    assert len(problems) == 1
+    assert "(B): ATT&CK tags ['T1685'] differ" in problems[0]
+
+    (folder / "sigma.yml").write_text("title: [unclosed\n")
+    assert "invalid YAML" in validate_directory(tmp_path)[1][0]

@@ -3,7 +3,7 @@ name: Sysmon tampering
 family: erase
 module: tripwire
 severity: high
-attack: [T1562.001, T1562.006]
+attack: [T1685]
 status: experimental
 description: >
   Sysmon was reconfigured with a configuration the host has never run before, outside a fleet
@@ -35,5 +35,4 @@ tests:
   true_positive: [sysmon_config, svc_stop]
 references:
   - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
-  - https://attack.mitre.org/techniques/T1562/001/
-  - https://attack.mitre.org/techniques/T1562/006/
+  - https://attack.mitre.org/techniques/T1685/

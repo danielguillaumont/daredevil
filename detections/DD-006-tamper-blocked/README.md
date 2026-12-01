@@ -5,7 +5,7 @@
 | Module | Tripwire (touch) |
 | Family | deceive |
 | Severity | high |
-| ATT&CK | [T1562.001 Impair Defenses: Disable or Modify Tools](https://attack.mitre.org/techniques/T1562/001/) |
+| ATT&CK | [T1685 Disable or Modify Tools](https://attack.mitre.org/techniques/T1685/) |
 | Data | `Event` (Defender Operational 5013, via AMA), `DeviceEvents` (TamperingAttempt, MDE P2) |
 | Sigma | [`sigma.yml`](sigma.yml) (`windefend`) |
 | Kingpin | `KP-DECEIVE-TAMPER` (offline proof: `tamper_blocked`) |

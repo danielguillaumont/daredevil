@@ -4,7 +4,7 @@
     is on, on a Daredevil lab VM.
 
 .DESCRIPTION
-    Emulates a blocked T1562.001 attempt with the built-in Set-MpPreference cmdlet. With Tamper
+    Emulates a blocked T1685 attempt with the built-in Set-MpPreference cmdlet. With Tamper
     Protection on, Defender refuses the change and logs Defender Operational 5013 (and MDE a
     TamperingAttempt), which DD-006 alerts on. Real-time protection stays on.
 

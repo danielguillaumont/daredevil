@@ -3,7 +3,7 @@ name: WFP filter targeting a security process
 family: silence
 module: tripwire
 severity: high
-attack: [T1562.001]
+attack: [T1685, T1686.003]
 status: experimental
 description: >
   A Windows Filtering Platform block filter was added whose conditions name an EDR or antivirus
@@ -34,4 +34,5 @@ references:
   - https://www.trendmicro.com/en_ca/research/24/j/edrsilencer-disrupting-endpoint-security-solutions.html
   - https://github.com/netero1010/EDRSilencer
   - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-5447
-  - https://attack.mitre.org/techniques/T1562/001/
+  - https://attack.mitre.org/techniques/T1685/
+  - https://attack.mitre.org/techniques/T1686/003/

@@ -3,7 +3,7 @@ name: Audit policy weakened
 family: erase
 module: tripwire
 severity: high
-attack: [T1562.002]
+attack: [T1685.001]
 status: experimental
 description: >
   Success or failure auditing was removed from a Windows audit subcategory (Security 4719). The
@@ -32,4 +32,4 @@ tests:
   true_positive: [audit_weakened]
 references:
   - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4719
-  - https://attack.mitre.org/techniques/T1562/002/
+  - https://attack.mitre.org/techniques/T1685/001/

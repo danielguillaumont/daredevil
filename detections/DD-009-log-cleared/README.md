@@ -5,7 +5,7 @@
 | Module | Tripwire (touch) |
 | Family | erase |
 | Severity | high |
-| ATT&CK | [T1070.001 Indicator Removal: Clear Windows Event Logs](https://attack.mitre.org/techniques/T1070/001/) |
+| ATT&CK | [T1685.005 Clear Windows Event Logs](https://attack.mitre.org/techniques/T1685/005/) |
 | Data | `SecurityEvent` 1102, `Event` System 104, `DeviceProcessEvents` |
 | Sigma | [`sigma.yml`](sigma.yml): two rules (Security 1102, System 104) |
 | Kingpin | `KP-ERASE-LOG` (offline proof: `log_clear` fixture) |
@@ -26,7 +26,7 @@ the event logs themselves are not in advanced hunting.
 ## Why it matters
 
 Clearing logs destroys the host's own record of the intrusion, and adversaries do it routinely
-before or after the noisy part of an operation (MITRE T1070.001). In a SIEM-forwarded estate
+before or after the noisy part of an operation (MITRE T1685.005). In a SIEM-forwarded estate
 the events already shipped survive, but the clear itself is a strong signal that someone with
 admin rights is covering tracks. The silence afterwards is what DD-002 and DD-012 listen for.
 

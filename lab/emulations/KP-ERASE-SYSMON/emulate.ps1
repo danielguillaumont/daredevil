@@ -3,8 +3,8 @@
     KP-ERASE-SYSMON: loads a near-empty Sysmon configuration on a Daredevil lab VM.
 
 .DESCRIPTION
-    Emulates T1562.006 with Sysmon's own command line (sysmon -c <config>). The minimal
-    configuration in this folder keeps Sysmon running but records almost nothing. Expected
+    Emulates T1685 (Disable or Modify Tools) with Sysmon's own command line
+    (sysmon -c <config>). The minimal configuration in this folder keeps Sysmon running but records almost nothing. Expected
     telemetry: Sysmon 16 with a configuration hash the host has never reported, which DD-011
     alerts on; the Sysmon channel volume then drops (DD-002).
 

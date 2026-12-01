@@ -100,9 +100,9 @@ the catalog, Radar v0 workbook) and [`lab/README.md`](lab/README.md) to build th
 
 | ID | Detects | Family | ATT&CK | Sentinel | Defender | Sigma |
 |---|---|---|---|---|---|---|
-| [DD-002](detections/DD-002-heartbeat-gap/README.md) | One host-local source goes quiet while another keeps reporting | all four | T1562 | ✅ | — | n/a (baseline) |
-| [DD-005](detections/DD-005-rtp-disabled/README.md) | Defender real-time or related on-access protection turned off | deceive | T1562.001 | ✅ | ✅ | ✅ |
-| [DD-009](detections/DD-009-log-cleared/README.md) | Security or other event log cleared | erase | T1070.001 | ✅ | ✅ | ✅ |
+| [DD-002](detections/DD-002-heartbeat-gap/README.md) | One host-local source goes quiet while another keeps reporting | all four | T1685 | ✅ | — | n/a (baseline) |
+| [DD-005](detections/DD-005-rtp-disabled/README.md) | Defender real-time or related on-access protection turned off | deceive | T1685 | ✅ | ✅ | ✅ |
+| [DD-009](detections/DD-009-log-cleared/README.md) | Security or other event log cleared | erase | T1685.005 | ✅ | ✅ | ✅ |
 
 Each detection folder has `detection.yaml`, KQL, a Python `reference.py` that runs the same
 logic over fixtures, scenario tests for the true positive and every listed false positive, a

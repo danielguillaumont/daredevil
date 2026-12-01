@@ -5,7 +5,7 @@
 | Module | Tripwire (touch) |
 | Family | erase |
 | Severity | high |
-| ATT&CK | [T1562.002 Impair Defenses: Disable Windows Event Logging](https://attack.mitre.org/techniques/T1562/002/) |
+| ATT&CK | [T1685.001 Disable or Modify Windows Event Log](https://attack.mitre.org/techniques/T1685/001/) |
 | Data | `SecurityEvent` 4719, via AMA |
 | Sigma | [`sigma.yml`](sigma.yml) (`security`) |
 | Kingpin | `KP-ERASE-AUDIT` (offline proof: `audit_weakened`) |

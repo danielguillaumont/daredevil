@@ -3,7 +3,7 @@
     KP-DECEIVE-RTP: turns off Microsoft Defender real-time protection on a Daredevil lab VM.
 
 .DESCRIPTION
-    Emulates T1562.001 with the built-in Set-MpPreference cmdlet. Expected telemetry:
+    Emulates T1685 with the built-in Set-MpPreference cmdlet. Expected telemetry:
     Defender Operational 5001 (real-time protection disabled) and 5007 (configuration
     changed), which DD-005 alerts on.
 

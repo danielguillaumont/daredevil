@@ -2,7 +2,7 @@ id: KP-DECEIVE-TAMPER
 name: Blocked attempt to disable Defender (Tamper Protection on)
 emulates: An attacker with local admin tries to turn off Defender real-time protection with Set-MpPreference while Tamper Protection is on, and is blocked.
 kind: script
-attack: [T1562.001]
+attack: [T1685]
 detections: [DD-006]
 requires:
   - Local administrator on the lab VM

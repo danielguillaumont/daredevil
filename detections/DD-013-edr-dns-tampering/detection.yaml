@@ -3,7 +3,7 @@ name: EDR cloud domains sinkholed
 family: silence
 module: tripwire
 severity: high
-attack: [T1562.001]
+attack: [T1685]
 status: experimental
 description: >
   The EDR's cloud domains resolve to a sinkhole address on a host (hosts file, local DNS
@@ -35,4 +35,4 @@ tests:
 references:
   - https://learn.microsoft.com/en-us/defender-endpoint/configure-environment
   - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
-  - https://attack.mitre.org/techniques/T1562/001/
+  - https://attack.mitre.org/techniques/T1685/

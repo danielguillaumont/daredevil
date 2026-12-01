@@ -348,6 +348,11 @@ Every phase ends with a gate. Don't start the next phase until the gate passes. 
 - [x] Kingpin guard (§7.1) with tests, then KP-DECEIVE-RTP, KP-ERASE-LOG
 - [x] README v0.1 with the pitch, architecture diagram and quickstart
 - **Gate:** offline scenarios `rtp_off` and `log_clear` produce the right findings, and `laptop_sleep` produces none; in the lab, Kingpin detects KP-DECEIVE-RTP and KP-ERASE-LOG. Tag `v0.1.0`.
+  - Gate (offline): ✅ `rtp_off` → DD-005, `log_clear` → DD-009, `laptop_sleep` → no findings (scenario tests in `tests/unit/test_detections.py`).
+- [ ] ⏳ LAB-PENDING: Kingpin run of KP-DECEIVE-RTP on WIN11-LAB-01 raises DD-005 in Sentinel
+- [ ] ⏳ LAB-PENDING: Kingpin run of KP-ERASE-LOG on WIN11-LAB-02 raises DD-009 in Sentinel
+- [ ] ⏳ LAB-PENDING: resolve `// VERIFY-IN-LAB` markers in DD-002, DD-005 and DD-009
+- [ ] ⏳ LIVE-PENDING: `daredevil deploy sentinel --what-if -g <rg> -w <ws>` against a real workspace; live parity tests (`DAREDEVIL_LIVE=1 uv run pytest -m live`)
 
 ### Phase 2 (v0.2) — Tripwires
 - [ ] `security_products.yaml` (binaries, services, cloud domains)

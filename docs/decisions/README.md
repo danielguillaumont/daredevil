@@ -10,3 +10,4 @@ Short records of decisions that shape Daredevil. Format: context, decision, cons
 | [0004](0004-name.md) | Keep the name Daredevil |
 | [0005](0005-radar-offline-data.md) | Radar API serves offline fixture data by default |
 | [0006](0006-license.md) | Apache-2.0 |
+| [0007](0007-verdict-model.md) | Verdict model is configurable; offline fixture by default |

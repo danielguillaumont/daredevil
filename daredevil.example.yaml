@@ -1,0 +1,59 @@
+# Daredevil configuration. Copy to daredevil.yaml (gitignored) or run `daredevil init`.
+# Every value here is the built-in default; environment variables override this file:
+#   DAREDEVIL_<SECTION>__<KEY>=value   e.g. DAREDEVIL_HEARTBEAT__MIN_WINDOWS=3
+#   DAREDEVIL_VERDICT_MODEL, DAREDEVIL_WORKSPACE_ID, DAREDEVIL_TIMESPAN_HOURS (short aliases)
+# Never put tenant IDs, workspace IDs or credentials in a committed file.
+
+heartbeat:                      # BUILD_PLAN §6.1
+  window_minutes: 15            # bucket size for every sense
+  baseline_days: 7              # rolling baseline length
+  fallback_history_days: 3      # below this, baseline on all hours instead of hour-of-week
+  min_history_hours: 48         # a host needs this much history before it can alert
+  min_windows: 2                # consecutive low windows before a gap fires
+  p10_factor: 0.25              # gap threshold = max(p10 * p10_factor, min_floor)
+  min_floor: 1.0
+  senses: [edr, eventlog, sysmon]
+
+echolocation:                   # BUILD_PLAN §6.2
+  min_active_senses: 2          # other senses that must stay active while EDR is silent
+  other_senses: [network, dns, identity, eventlog]
+  tripwire_lookback_minutes: 60
+  base_confidence: 0.5
+  per_extra_sense: 0.15
+  tripwire_bonus: 0.1
+  max_confidence: 0.99
+  min_hostmap_confidence: 0.8   # host identity mappings below this are ignored
+
+correlation:                    # BUILD_PLAN §6.4
+  case_window_minutes: 120
+
+hunt:
+  since_hours: 24.0
+
+kingpin:
+  allowed_hosts: []             # e.g. [WIN11-LAB-01, WIN11-LAB-02]; must also carry lab_marker
+  lab_marker: daredevil-lab
+  audit_log: kingpin/audit.jsonl
+  emulations_dir: lab/emulations
+  evidence_dir: docs/evidence
+  timeout_s: 900
+  poll_interval_s: 30
+  hyperv_host: null
+
+live:
+  workspace_id: null            # set via DAREDEVIL_WORKSPACE_ID, not in a committed file
+  timespan_hours: 192.0
+  query_timeout_s: 120
+
+verdict:
+  model: claude-sonnet-5-5
+  max_tokens: 4096
+  max_tool_calls: 8
+
+paths:
+  detections: null              # default: <repo>/detections
+  fixtures: null                # default: <repo>/tests/fixtures
+  products: null                # default: packaged security_products.yaml
+
+maintenance_windows: []         # - {host_id: WIN11-LAB-01, start: ..., end: ..., reason: patching}
+ignore_tag: daredevil-ignore

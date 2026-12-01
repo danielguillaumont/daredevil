@@ -1,0 +1,221 @@
+"""Configuration: ``daredevil.yaml`` plus ``DAREDEVIL_*`` environment variables.
+
+Precedence (highest first): explicit init kwargs, environment variables, the YAML file,
+then the defaults below. The defaults mirror ``daredevil.example.yaml``; a unit test keeps the
+two in sync. Engines never hard-code thresholds; they read them from these models.
+
+Nested environment variables use ``__`` (``DAREDEVIL_HEARTBEAT__MIN_WINDOWS=3``). A few common
+settings also have short aliases, listed in ``ENV_ALIASES``.
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import datetime
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, Field, field_validator
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+    YamlConfigSettingsSource,
+)
+
+from daredevil.models import Sense
+
+CONFIG_ENV = "DAREDEVIL_CONFIG"
+DEFAULT_CONFIG_FILE = "daredevil.yaml"
+
+# Short env var aliases -> dotted settings path.
+ENV_ALIASES: dict[str, str] = {
+    "DAREDEVIL_VERDICT_MODEL": "verdict.model",
+    "DAREDEVIL_WORKSPACE_ID": "live.workspace_id",
+    "DAREDEVIL_TIMESPAN_HOURS": "live.timespan_hours",
+}
+
+
+class HeartbeatConfig(BaseModel):
+    """Per-host, per-sense rate baselines (BUILD_PLAN Â§6.1)."""
+
+    window_minutes: int = Field(15, gt=0)
+    baseline_days: int = Field(7, gt=0)
+    fallback_history_days: int = Field(
+        3, ge=0, description="Below this much history, baseline on all hours, not hour-of-week."
+    )
+    min_history_hours: int = Field(48, ge=0)
+    min_windows: int = Field(2, ge=1, description="Consecutive low windows before a gap fires.")
+    p10_factor: float = Field(0.25, gt=0)
+    min_floor: float = Field(1.0, ge=0)
+    senses: list[Sense] = ["edr", "eventlog", "sysmon"]  # pydantic copies defaults
+
+
+class EcholocationConfig(BaseModel):
+    """Cross-sense comparison (BUILD_PLAN Â§6.2)."""
+
+    min_active_senses: int = Field(2, ge=1)
+    other_senses: list[Sense] = ["network", "dns", "identity", "eventlog"]
+    tripwire_lookback_minutes: int = Field(60, ge=0)
+    base_confidence: float = 0.5
+    per_extra_sense: float = 0.15
+    tripwire_bonus: float = 0.1
+    max_confidence: float = Field(0.99, le=1.0)
+    min_hostmap_confidence: float = Field(0.8, ge=0, le=1)
+
+
+class CorrelationConfig(BaseModel):
+    """Grouping findings into cases (BUILD_PLAN Â§6.4)."""
+
+    case_window_minutes: int = Field(120, gt=0)
+
+
+class HuntConfig(BaseModel):
+    since_hours: float = Field(24.0, gt=0, description="Default look-back for `hunt`.")
+
+
+class MaintenanceWindow(BaseModel):
+    host_id: str = Field(description="Host ID, or '*' for every host.")
+    start: datetime
+    end: datetime
+    reason: str = ""
+
+
+class KingpinConfig(BaseModel):
+    allowed_hosts: list[str] = Field(default_factory=list)
+    lab_marker: str = "daredevil-lab"
+    audit_log: Path = Path("kingpin/audit.jsonl")
+    emulations_dir: Path = Path("lab/emulations")
+    evidence_dir: Path = Path("docs/evidence")
+    timeout_s: int = Field(900, gt=0)
+    poll_interval_s: int = Field(30, gt=0)
+    hyperv_host: str | None = Field(
+        default=None, description="Hyper-V host that owns the lab VMs (None = local)."
+    )
+
+
+class LiveConfig(BaseModel):
+    workspace_id: str | None = None
+    timespan_hours: float = Field(24.0 * 8, gt=0)
+    query_timeout_s: int = Field(120, gt=0)
+
+
+class VerdictConfig(BaseModel):
+    model: str = "claude-sonnet-5-5"
+    max_tokens: int = Field(4096, gt=0)
+    max_tool_calls: int = Field(8, ge=0)
+
+
+class PathsConfig(BaseModel):
+    detections: Path | None = None
+    fixtures: Path | None = None
+    products: Path | None = None
+
+
+class Settings(BaseSettings):
+    """All Daredevil settings."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="DAREDEVIL_",
+        env_nested_delimiter="__",
+        extra="ignore",
+    )
+
+    heartbeat: HeartbeatConfig = Field(default_factory=HeartbeatConfig)
+    echolocation: EcholocationConfig = Field(default_factory=EcholocationConfig)
+    correlation: CorrelationConfig = Field(default_factory=CorrelationConfig)
+    hunt: HuntConfig = Field(default_factory=HuntConfig)
+    kingpin: KingpinConfig = Field(default_factory=KingpinConfig)
+    live: LiveConfig = Field(default_factory=LiveConfig)
+    verdict: VerdictConfig = Field(default_factory=VerdictConfig)
+    paths: PathsConfig = Field(default_factory=PathsConfig)
+    maintenance_windows: list[MaintenanceWindow] = Field(default_factory=list)
+    ignore_tag: str = "daredevil-ignore"
+
+    @field_validator("maintenance_windows", mode="before")
+    @classmethod
+    def _none_is_empty(cls, value: Any) -> Any:
+        return [] if value is None else value
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        yaml_file = config_file_path()
+        sources: list[PydanticBaseSettingsSource] = [init_settings, env_settings]
+        if yaml_file is not None:
+            sources.append(YamlConfigSettingsSource(settings_cls, yaml_file=yaml_file))
+        return tuple(sources)
+
+
+def config_file_path() -> Path | None:
+    """Config file from ``DAREDEVIL_CONFIG``, else ``./daredevil.yaml`` if it exists."""
+    explicit = os.environ.get(CONFIG_ENV)
+    if explicit:
+        return Path(explicit)
+    default = Path.cwd() / DEFAULT_CONFIG_FILE
+    return default if default.is_file() else None
+
+
+def _alias_overrides() -> dict[str, Any]:
+    overrides: dict[str, Any] = {}
+    for env_name, dotted in ENV_ALIASES.items():
+        value = os.environ.get(env_name)
+        if value is None or value == "":
+            continue
+        section, key = dotted.split(".", 1)
+        overrides.setdefault(section, {})[key] = value
+    return overrides
+
+
+def load_settings(**overrides: Any) -> Settings:
+    """Build settings, applying ``ENV_ALIASES`` on top of the normal sources."""
+    base = Settings(**overrides)
+    aliases = _alias_overrides()
+    if not aliases:
+        return base
+    data = base.model_dump()
+    for section, values in aliases.items():
+        data[section].update(values)
+    return Settings.model_validate(data)
+
+
+@cache
+def project_root() -> Path:
+    """Locate the repository root (the folder holding ``detections/`` and ``pyproject.toml``).
+
+    Searches from the working directory upwards, then falls back to the source checkout this
+    package was installed from (editable installs).
+    """
+    candidates = [Path.cwd(), *Path.cwd().parents, Path(__file__).resolve().parents[2]]
+    for candidate in candidates:
+        if (candidate / "detections").is_dir() and (candidate / "pyproject.toml").is_file():
+            return candidate
+    return Path.cwd()
+
+
+def resolve_path(path: Path | None, default: str) -> Path:
+    """Resolve a configured path against the project root, or use ``default`` under it."""
+    if path is None:
+        return project_root() / default
+    return path if path.is_absolute() else project_root() / path
+
+
+def detections_dir(settings: Settings) -> Path:
+    return resolve_path(settings.paths.detections, "detections")
+
+
+def fixtures_dir(settings: Settings) -> Path:
+    return resolve_path(settings.paths.fixtures, "tests/fixtures")
+
+
+def products_file(settings: Settings) -> Path:
+    if settings.paths.products is not None:
+        return resolve_path(settings.paths.products, "")
+    return Path(__file__).parent / "data" / "security_products.yaml"

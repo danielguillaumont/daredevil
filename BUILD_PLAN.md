@@ -332,7 +332,7 @@ Every phase ends with a gate. Don't start the next phase until the gate passes. 
 
 ### Phase 0 — Scaffold (offline only)
 - [x] Repo layout from §1, `pyproject.toml`, ruff/mypy/pytest/pre-commit config
-- [ ] `models.py`, `config.py` (pydantic-settings, `daredevil.yaml` + `DAREDEVIL_*` env vars)
+- [x] `models.py`, `config.py` (pydantic-settings, `daredevil.yaml` + `DAREDEVIL_*` env vars)
 - [ ] `TelemetrySource` protocol, `FixtureSource`, stub `LogAnalyticsSource`
 - [ ] Detection registry + JSON Schema + CI check
 - [ ] Fixture generator `tests/fixtures/gen.py`: 3 hosts × 7 days of synthetic multi-sense telemetry, plus scenario overlays (`blinded_wfp`, `laptop_sleep`, `log_clear`, `rtp_off`, `byovd`, `etw_quiet`)

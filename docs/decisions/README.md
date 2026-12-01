@@ -1,0 +1,12 @@
+# Architecture decision records
+
+Short records of decisions that shape Daredevil. Format: context, decision, consequences.
+
+| ADR | Decision |
+|---|---|
+| [0001](0001-mde-p2.md) | Assume Microsoft Defender for Endpoint P2 (trial), with Event Log / Sysmon fallbacks |
+| [0002](0002-lab-topology.md) | Two Windows 11 Pro Hyper-V VMs; Server 2022 DC optional |
+| [0003](0003-wsc-replay.md) | Emulate fake AV registration with replayed telemetry, not a PoC |
+| [0004](0004-name.md) | Keep the name Daredevil |
+| [0005](0005-radar-offline-data.md) | Radar API serves offline fixture data by default |
+| [0006](0006-license.md) | Apache-2.0 |

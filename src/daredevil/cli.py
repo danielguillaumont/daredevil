@@ -556,6 +556,71 @@ def case_json(case: Case) -> dict[str, object]:
     return data
 
 
+LIGHT_STYLE = {"green": "green", "amber": "yellow", "red": "bold red", "grey": "dim"}
+STATUS_STYLE = {"ok": "green", "asleep": "dim", "alert": "yellow", "blinded": "bold red"}
+
+
+@app.command()
+def hosts(
+    offline: OfflineOpt = None,
+    demo: Annotated[
+        bool, typer.Option("--demo", help="Use the bundled demo scenario (offline).")
+    ] = False,
+) -> None:
+    """Per-host sense status at the end of the window (the text Radar view)."""
+    from daredevil.radar.api import default_offline, load_snapshot
+
+    settings = load_settings()
+    if demo:
+        offline = default_offline(settings)
+    try:
+        snap = load_snapshot(settings, offline, settings.hunt.since_hours)
+    except ValueError as exc:
+        err_console.print(f"[red]{exc}[/]")
+        raise typer.Exit(2) from exc
+    title = f"Radar at {snap.end:%Y-%m-%d %H:%M} UTC ({snap.source})"
+    if snap.simulated:
+        title += " [yellow]SIMULATED[/]"
+    table = Table(title=title)
+    table.add_column("Host")
+    table.add_column("Kind")
+    table.add_column("Status")
+    for sense in ("EDR", "Event log", "Sysmon", "Network", "DNS", "Identity"):
+        table.add_column(sense, justify="right")
+    table.add_column("Cases")
+    for h in snap.hosts:
+        style = STATUS_STYLE[h.status]
+        lights = [f"[{LIGHT_STYLE[c.light]}]{c.count}[/]" for c in h.cells]
+        table.add_row(
+            h.host_id, h.kind, f"[{style}]{h.status}[/]", *lights, ", ".join(h.case_ids) or "-"
+        )
+    console.print(table)
+    console.print(
+        "[dim]counts in the last window; green normal, yellow low, red silenced, dim quiet[/]"
+    )
+
+
+@app.command()
+def serve(
+    offline: OfflineOpt = None,
+    host: Annotated[str, typer.Option(help="Interface to bind.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(help="Port.")] = 8000,
+) -> None:
+    """Serve the Radar API (and the built web UI). Offline demo data unless told otherwise."""
+    import uvicorn
+
+    from daredevil.radar.api import create_app, default_offline
+
+    settings = load_settings()
+    if offline is None and not settings.live.workspace_id:
+        offline = default_offline(settings)
+    console.print(
+        f"Radar on http://{host}:{port}  "
+        f"([yellow]{'offline: ' + str(offline) if offline else 'live workspace'}[/])"
+    )
+    uvicorn.run(create_app(settings, offline), host=host, port=port, log_level="warning")
+
+
 @app.command()
 def hunt(
     offline: OfflineOpt = None,

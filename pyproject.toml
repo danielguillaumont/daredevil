@@ -17,6 +17,7 @@ dependencies = [
     "azure-identity>=1.27.0",
     "azure-monitor-query>=2.0.0",
     "defusedxml>=0.7.1",
+    "fastapi>=0.120",
     "httpx>=0.29.0",
     "jsonschema>=4.26.0",
     "pydantic>=2.14.4",
@@ -26,6 +27,7 @@ dependencies = [
     "rich>=15.0.0",
     "structlog>=26.1.0",
     "typer>=0.29.3",
+    "uvicorn>=0.38",
 ]
 
 [project.scripts]

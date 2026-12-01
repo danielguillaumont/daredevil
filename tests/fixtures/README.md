@@ -65,6 +65,7 @@ describe only what changes:
 |---|---|---|
 | `baseline` | Normal week | nothing |
 | `blinded_wfp` | WFP block filters cut the MDE sensor off on LAB-02 at 14:02 | DD-003, DD-002, DD-001 (critical) |
+| `demo` | The interview demo: LAB-01 (laptop) sleeps 13:00-16:30 while WFP filters blind LAB-02 at 14:02; `daredevil serve` and `demo` use it | DD-003, DD-002, DD-001 (critical) on LAB-02 only |
 | `laptop_sleep` | LAB-01 asleep 13:00-16:30 on a working day | nothing |
 | `log_clear` | Security and System logs cleared on LAB-02 | DD-009 |
 | `rtp_off` | Real-time protection disabled on LAB-01 | DD-005 |

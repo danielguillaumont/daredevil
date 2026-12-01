@@ -20,7 +20,7 @@ Families: **kill** (stop the sensor), **silence** (cut it off), **deceive** (fee
 | [DD-005](#dd-005) | [Defender real-time protection disabled](../detections/DD-005-rtp-disabled/README.md) | deceive | tripwire | high | T1685 | Sentinel, Defender, Sigma | KP-DECEIVE-RTP | 3 |
 | [DD-006](#dd-006) | [Tamper Protection blocked a change](../detections/DD-006-tamper-blocked/README.md) | deceive | tripwire | high | T1685 | Sentinel, Defender, Sigma | KP-DECEIVE-TAMPER | 3 |
 | [DD-007](#dd-007) | [Vulnerable or known-killer driver loaded](../detections/DD-007-vulnerable-driver/README.md) | kill | scent | high | T1068, T1685 | Sentinel, Defender | KP-KILL-DRIVER | 2 |
-| [DD-008](#dd-008) | [Security service stopped or disabled](../detections/DD-008-security-service-stopped/README.md) | kill | tripwire | high | T1685, T1489 | Sentinel, Defender, Sigma | KP-KILL-SVC | 3 |
+| [DD-008](#dd-008) | [Security service stopped or disabled](../detections/DD-008-security-service-stopped/README.md) | kill | tripwire | high | T1685, T1489 | Sentinel, Defender, Sigma | KP-KILL-SVC | 4 |
 | [DD-009](#dd-009) | [Event log cleared](../detections/DD-009-log-cleared/README.md) | erase | tripwire | high | T1685.005 | Sentinel, Defender, Sigma | KP-ERASE-LOG | 2 |
 | [DD-010](#dd-010) | [Audit policy weakened](../detections/DD-010-audit-policy-weakened/README.md) | erase | tripwire | high | T1685.001 | Sentinel, Sigma | KP-ERASE-AUDIT | 1 |
 | [DD-011](#dd-011) | [Sysmon tampering](../detections/DD-011-sysmon-tampering/README.md) | erase | tripwire | high | T1685 | Sentinel, Sigma | KP-ERASE-SYSMON | 2 |

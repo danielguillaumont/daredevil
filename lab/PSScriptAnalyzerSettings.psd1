@@ -1,6 +1,6 @@
 @{
     # Static analysis settings for everything under lab/.
-    Severity     = @('Error', 'Warning')
+    Severity     = @('ParseError', 'Error', 'Warning')
     ExcludeRules = @(
         # Lab scripts print progress for the operator on purpose.
         'PSAvoidUsingWriteHost'

@@ -64,10 +64,11 @@ without it.
    *Windows 10 and 11*, deployment method **Local script**, and download the package.
 3. Run the onboarding script elevated on each VM. Devices show up in *Assets → Devices*
    within about 30 minutes.
-4. **Tamper protection.** Leave it **on** for a first pass: KP-DECEIVE-RTP should then be
-   *blocked* (Defender event 5013), which is a finding in itself. Turn it **off** for the lab
-   devices only (Settings → Endpoints → Advanced features, or an Intune policy scoped to the lab
-   group) to emulate a successful disable.
+4. **Tamper protection.** Run the techniques in two passes. With it **on**, run
+   KP-DECEIVE-TAMPER: the change is *blocked* (Defender event 5013, DD-006), and the script
+   refuses to start if Tamper Protection is off. Then turn it **off** for the lab devices only
+   (Settings → Endpoints → Advanced features, or an Intune policy scoped to the lab group) and
+   run KP-DECEIVE-RTP to emulate a successful disable (DD-005).
 5. In Microsoft Sentinel, enable the **Microsoft Defender XDR** data connector and stream the
    `Device*` tables (DeviceEvents, DeviceProcessEvents, DeviceNetworkEvents,
    DeviceRegistryEvents, DeviceFileEvents, DeviceInfo, DeviceNetworkInfo).

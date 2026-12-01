@@ -1,0 +1,10 @@
+id: KP-DECEIVE-WSC
+name: Fake antivirus registered in Security Center (replay)
+emulates: An attacker registers a fake antivirus product with Windows Security Center so Defender Antivirus steps down into passive mode.
+kind: replay
+attack: [T1562.001]
+detections: [DD-004]
+requires:
+  - Offline - nothing (rows are injected into the fixture source)
+  - Live - a Logs Ingestion API data collection rule for the replay table (VERIFY-IN-LAB)
+revert: Nothing to revert; replayed rows are labelled DaredevilReplay = true and no host is touched.

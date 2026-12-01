@@ -1488,6 +1488,33 @@ def write_scenario(out: Path, sc: Scenario) -> None:
         _dump_jsonl(target / "telemetry.jsonl", sc.telemetry)
 
 
+# Replay techniques (ADR 0003): Kingpin injects these rows instead of touching a host. They are
+# the scenario's own events, re-based to offsets from the first one and with the host left out,
+# so the replay and the offline proof can never drift apart.
+REPLAYS = {"KP-DECEIVE-WSC": "wsc_fake"}
+EMULATIONS = HERE.parent.parent / "lab" / "emulations"
+
+
+def replay_rows(sc: Scenario) -> list[dict[str, Any]]:
+    events = sorted(sc.events, key=lambda e: e["time"])
+    t0 = datetime.fromisoformat(events[0]["time"])
+    rows = []
+    for event in events:
+        row = {k: v for k, v in event.items() if k not in ("time", "host_id")}
+        offset = (datetime.fromisoformat(event["time"]) - t0).total_seconds()
+        rows.append({"offset_s": offset, **row, "DaredevilReplay": True})
+    return rows
+
+
+def replay_files(world: World) -> dict[str, bytes]:
+    files = {}
+    for technique, scenario_name in REPLAYS.items():
+        rows = replay_rows(SCENARIOS[scenario_name](world))
+        text = "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in rows)
+        files[f"{technique}/replay.jsonl"] = text.encode("utf-8")
+    return files
+
+
 def check_catalog() -> None:
     """Fixture constants must agree with the product catalog every detection reads."""
     catalog = load_catalog()
@@ -1508,6 +1535,12 @@ def generate(out: Path) -> list[str]:
         write_scenario(out, factory(world))
         names.append(name)
     return names
+
+
+def build_world() -> World:
+    profiles = build_profiles()
+    telemetry = baseline_telemetry(profiles)
+    return World(profiles, {(r["host_id"], r["window_start"]): r for r in telemetry})
 
 
 def fixture_files(root: Path, names: list[str]) -> dict[str, bytes]:
@@ -1532,11 +1565,19 @@ def main(argv: list[str] | None = None) -> int:
             fresh = fixture_files(Path(tmp), names)
         current = fixture_files(args.out, names)
         stale = sorted(k for k in fresh.keys() | current.keys() if fresh.get(k) != current.get(k))
+        for rel, data in replay_files(build_world()).items():
+            path = EMULATIONS / rel
+            if not path.is_file() or path.read_bytes() != data:
+                stale.append(f"lab/emulations/{rel}")
         for name in stale:
             print(f"stale fixture: {name}", file=sys.stderr)
         return 1 if stale else 0
     names = generate(args.out)
     print(f"wrote {len(names)} fixtures to {args.out}: {', '.join(names)}")
+    for rel, data in replay_files(build_world()).items():
+        (EMULATIONS / rel).parent.mkdir(parents=True, exist_ok=True)
+        (EMULATIONS / rel).write_bytes(data)
+        print(f"wrote replay lab/emulations/{rel}")
     return 0
 
 

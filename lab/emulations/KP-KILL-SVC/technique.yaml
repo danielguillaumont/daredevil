@@ -1,0 +1,10 @@
+id: KP-KILL-SVC
+name: Disable and stop the Sysmon service
+emulates: An attacker with local admin disables and stops a security telemetry service (Sysmon) with the built-in service cmdlets.
+kind: script
+attack: [T1562.001, T1489]
+detections: [DD-008, DD-011, DD-002]
+requires:
+  - Local administrator on the lab VM
+  - Sysmon installed (lab/onboarding/Install-LabSysmon.ps1)
+revert: Restores the saved start type, starts the service and verifies it is running.

@@ -17,9 +17,10 @@ from rich.table import Table
 
 from daredevil import __version__
 from daredevil.config import Settings, detections_dir, load_settings, project_root
+from daredevil.correlate import correlate
 from daredevil.detections.registry import load_detections, validate_directory
 from daredevil.detections.runner import HuntResult, hunt_window, run_detections
-from daredevil.models import SEVERITY_ORDER
+from daredevil.models import SEVERITY_ORDER, Case
 from daredevil.sources import open_source
 
 if TYPE_CHECKING:
@@ -311,6 +312,33 @@ def render_hunt(result: HuntResult) -> None:
     console.print(table)
 
 
+def render_cases(cases: list[Case]) -> None:
+    if not cases:
+        return
+    table = Table(title=f"{len(cases)} case(s), findings grouped per host (BUILD_PLAN §6.4)")
+    for col in ("Case", "Severity", "Host", "Window", "Families", "ATT&CK", "Findings"):
+        table.add_column(col, overflow="fold")
+    for c in cases:
+        style = SEVERITY_STYLE[c.severity]
+        table.add_row(
+            c.case_id,
+            f"[{style}]{c.severity}[/]",
+            c.host_id,
+            f"{c.first_seen:%m-%d %H:%M} → {c.last_seen:%m-%d %H:%M}",
+            ", ".join(c.families),
+            ", ".join(c.attack),
+            ", ".join(dict.fromkeys(f.detection_id for f in c.findings)),
+        )
+    console.print(table)
+
+
+def case_json(case: Case) -> dict[str, object]:
+    data = case.model_dump(mode="json", exclude={"findings"})
+    data["finding_ids"] = [f.finding_id for f in case.findings]
+    data["detections"] = list(dict.fromkeys(f.detection_id for f in case.findings))
+    return data
+
+
 @app.command()
 def hunt(
     offline: OfflineOpt = None,
@@ -329,6 +357,7 @@ def hunt(
     start, end = hunt_window(source, window)
     detections = load_detections(detections_dir(settings))
     result = run_detections(source, settings, detections, start, end, host_id=host)
+    cases = correlate(result.findings, timedelta(minutes=settings.correlation.case_window_minutes))
     if as_json:
         payload = {
             "source": result.source,
@@ -336,11 +365,13 @@ def hunt(
             "start": result.start.isoformat(),
             "end": result.end.isoformat(),
             "findings": [f.model_dump(mode="json") for f in result.findings],
+            "cases": [case_json(c) for c in cases],
             "errors": result.errors,
         }
         console.print_json(json.dumps(payload))
     else:
         render_hunt(result)
+        render_cases(cases)
     if result.errors:
         raise typer.Exit(3)
     worst = max((SEVERITY_ORDER[f.severity] for f in result.findings), default=-1)

@@ -67,6 +67,7 @@ describe only what changes:
 | `rtp_off` | Real-time protection disabled on LAB-01 | DD-005 |
 | `byovd` | Blocklisted (fake test) driver loads, sensor dies on LAB-02 | DD-007, DD-008, DD-002, DD-001 (critical) |
 | `etw_quiet` | PowerShell Operational channel disabled on LAB-02 | DD-012 |
+| `reboot_lag` | LAB-02 reboots; the EDR sensor reconnects one window late | nothing |
 
 The driver hash in `byovd` is `sha256("DAREDEVIL-FAKE-TEST-DRIVER-NOT-A-REAL-HASH")`. It is
 deliberately fake and matches no real file.

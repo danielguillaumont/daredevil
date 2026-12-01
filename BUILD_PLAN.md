@@ -340,7 +340,7 @@ Every phase ends with a gate. Don't start the next phase until the gate passes. 
 - **Gate:** `pytest` green; `daredevil hunt --offline tests/fixtures/baseline` runs and returns zero findings.
 
 ### Phase 1 (v0.1) — Hear the silence
-- [ ] Heartbeat engine (§6.1) + DD-002 (reference, KQL, README)
+- [x] Heartbeat engine (§6.1) + DD-002 (reference, KQL, README)
 - [ ] DD-005 (RTP disabled), DD-009 (log cleared): reference, KQL, Sigma, README
 - [ ] `LogAnalyticsSource` live implementation + `daredevil doctor`
 - [ ] Bicep: DCRs (Security events, System, Defender Operational, Sysmon), analytics rules for DD-002/005/009, Sentinel workbook (Radar v0)

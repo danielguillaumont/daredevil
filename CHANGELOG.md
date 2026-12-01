@@ -8,3 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 - Repository scaffold: Python 3.12 package, uv, ruff, mypy (strict), pytest, pre-commit.
+- Core models, layered configuration, telemetry source protocol and offline fixture source.
+- Detection registry with JSON Schema validation and a scenario test harness.
+- Synthetic telemetry generator: 3 lab hosts x 7 days plus attack and false-positive scenarios.
+- Heartbeat engine and DD-002 per-source heartbeat gap.

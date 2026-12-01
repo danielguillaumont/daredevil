@@ -1,0 +1,91 @@
+// DD-002 Per-source heartbeat gap
+// Sentinel scheduled rule: run every 15 minutes, look back 8 days (baseline needs 7 days).
+// Mirrors reference.py. Thresholds match daredevil.example.yaml (heartbeat.*).
+//
+// A host-local source (EDR, event log, Sysmon) fell below max(p10 * 0.25, 1) of its own
+// same-slot baseline for the last 2 complete windows, while another host-local source on the
+// same host kept reporting. If every source went quiet, the host is asleep or offline: no alert.
+//
+// Cost note: for large estates, precompute per-host 15-minute counts with a Sentinel summary
+// rule and point `counts` at the summary table instead of the raw tables.
+let BinSize = 15m;
+let BaselineDays = 7d;
+let MinHistory = 48h;
+let BaselineGuard = 24h;                           // an ongoing outage must not lower its own bar
+let P10Factor = 0.25;
+let MinFloor = 1.0;
+let MinBaselineP10 = 4.0;
+let MinSeasonalSamples = 8;
+let MinWindows = 2;
+let MinOtherActive = 1;
+let Now = bin(now(), BinSize);                     // start of the current (incomplete) window
+let EvalStart = Now - MinWindows * BinSize;        // the last MinWindows complete windows
+let HistoryStart = EvalStart - BaselineDays;
+let BaselineEnd = EvalStart - BaselineGuard;
+// Normalise host names: Device* tables use lower-case FQDNs, AMA tables use Computer.
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let counts = union
+    (union DeviceEvents, DeviceProcessEvents, DeviceNetworkEvents, DeviceRegistryEvents, DeviceFileEvents
+        | where TimeGenerated between (HistoryStart .. Now)
+        | summarize Count = count() by Host = ShortHost(DeviceName), Window = bin(TimeGenerated, BinSize)
+        | extend Sense = "edr"),
+    (SecurityEvent
+        | where TimeGenerated between (HistoryStart .. Now)
+        | summarize Count = count() by Host = ShortHost(Computer), Window = bin(TimeGenerated, BinSize)
+        | extend Sense = "eventlog"),
+    (Event
+        | where TimeGenerated between (HistoryStart .. Now)
+        // VERIFY-IN-LAB: Source value for Sysmon rows collected through an AMA DCR
+        | extend Sense = iff(Source == "Microsoft-Windows-Sysmon", "sysmon", "eventlog")
+        | summarize Count = count() by Host = ShortHost(Computer), Window = bin(TimeGenerated, BinSize), Sense)
+    | summarize Count = sum(Count) by Host, Sense, Window;
+// Zero-fill: a window with no rows is a window of silence, and silence is the signal.
+let series = counts
+    | make-series Count = sum(Count) default = 0 on Window from HistoryStart to Now step BinSize by Host, Sense
+    | mv-expand Window to typeof(datetime), Count to typeof(long)
+    | extend Slot = strcat(iff(dayofweek(Window) in (0d, 6d), "weekend", "weekday"), "-", hourofday(Window));
+// Eligibility: the stream has reported for at least MinHistory.
+let firstSeen = series
+    | where Count > 0
+    | summarize FirstSeen = min(Window) by Host, Sense;
+let history = series | where Window < BaselineEnd;
+let slotBaseline = history
+    | summarize SlotP10 = percentile(Count, 10), SlotP50 = percentile(Count, 50), SlotSamples = count()
+        by Host, Sense, Slot;
+let allBaseline = history
+    | summarize AllP10 = percentile(Count, 10), AllP50 = percentile(Count, 50) by Host, Sense;
+let evaluated = series
+    | where Window >= EvalStart and Window < Now
+    | join kind=inner firstSeen on Host, Sense
+    | where Window - FirstSeen >= MinHistory
+    | join kind=leftouter slotBaseline on Host, Sense, Slot
+    | join kind=inner allBaseline on Host, Sense
+    | extend UseSlot = SlotSamples >= MinSeasonalSamples
+    | extend P10 = iff(UseSlot, SlotP10, AllP10), P50 = iff(UseSlot, SlotP50, AllP50)
+    | extend Low = P10 >= MinBaselineP10 and Count < max_of(P10 * P10Factor, MinFloor);
+// Which senses on each host were alive in each evaluated window.
+let alive = series
+    | where Window >= EvalStart and Window < Now and Count > 0
+    | summarize ActiveSenses = make_set(Sense) by Host, Window;
+let aliveAny = alive
+    | mv-expand ActiveSense = ActiveSenses to typeof(string)
+    | summarize AliveSenses = make_set(ActiveSense) by Host;
+evaluated
+| join kind=leftouter alive on Host, Window
+| extend OtherActive = array_length(set_difference(coalesce(ActiveSenses, dynamic([])), pack_array(Sense)))
+| summarize
+    Windows = count(),
+    LowWindows = countif(Low),
+    LeastOtherActive = min(OtherActive),
+    Observed = sum(Count),
+    ExpectedP50 = sum(P50),
+    GapStart = min(Window)
+    by Host, Sense
+| where Windows == MinWindows and LowWindows == MinWindows     // every recent window is low
+| where LeastOtherActive >= MinOtherActive                     // ...and the host is not just offline
+| join kind=leftouter aliveAny on Host
+| extend OtherSenses = set_difference(AliveSenses, pack_array(Sense))
+| extend Summary = strcat(Sense, " silent since ", format_datetime(GapStart, "HH:mm"),
+    " UTC (", Observed, " events vs ~", round(ExpectedP50), " expected) while ",
+    strcat_array(OtherSenses, ", "), " kept reporting")
+| project GapStart, Host, Sense, Observed, ExpectedP50, OtherSenses, Summary

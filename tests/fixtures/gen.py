@@ -703,10 +703,22 @@ class Scenario:
     notes: str = ""
 
 
-SCENARIOS: dict[str, Callable[[list[Profile]], Scenario]] = {}
+@dataclass
+class World:
+    """What scenario factories can see: host profiles and the baseline telemetry rows."""
+
+    profiles: list[Profile]
+    rows: dict[tuple[str, str], dict[str, Any]]
+
+    def row(self, host_id: str, window: datetime) -> dict[str, Any]:
+        return json.loads(json.dumps(self.rows[(host_id, iso(window))]))  # deep copy
 
 
-def scenario(fn: Callable[[list[Profile]], Scenario]) -> Callable[[list[Profile]], Scenario]:
+ScenarioFactory = Callable[[World], Scenario]
+SCENARIOS: dict[str, ScenarioFactory] = {}
+
+
+def scenario(fn: ScenarioFactory) -> ScenarioFactory:
     SCENARIOS[fn.__name__] = fn
     return fn
 
@@ -734,7 +746,7 @@ def wfp_block(host_id: str, t: datetime, binary: str) -> dict[str, Any]:
 
 
 @scenario
-def blinded_wfp(profiles: list[Profile]) -> Scenario:
+def blinded_wfp(world: World) -> Scenario:
     host = "WIN11-LAB-02"
     t0 = at(DAY, "14:02", 9)
     return Scenario(
@@ -756,7 +768,7 @@ def blinded_wfp(profiles: list[Profile]) -> Scenario:
 
 
 @scenario
-def laptop_sleep(profiles: list[Profile]) -> Scenario:
+def laptop_sleep(world: World) -> Scenario:
     host = "WIN11-LAB-01"
     return Scenario(
         name="laptop_sleep",
@@ -778,7 +790,7 @@ def laptop_sleep(profiles: list[Profile]) -> Scenario:
 
 
 @scenario
-def log_clear(profiles: list[Profile]) -> Scenario:
+def log_clear(world: World) -> Scenario:
     host = "WIN11-LAB-02"
     t0 = at(DAY, "15:20", 44)
     return Scenario(
@@ -809,7 +821,7 @@ def log_clear(profiles: list[Profile]) -> Scenario:
 
 
 @scenario
-def rtp_off(profiles: list[Profile]) -> Scenario:
+def rtp_off(world: World) -> Scenario:
     host = "WIN11-LAB-01"
     t0 = at(DAY, "10:41", 5)
     key = r"HKLM\SOFTWARE\Microsoft\Windows Defender\Real-Time Protection"
@@ -845,7 +857,7 @@ def rtp_off(profiles: list[Profile]) -> Scenario:
 
 
 @scenario
-def byovd(profiles: list[Profile]) -> Scenario:
+def byovd(world: World) -> Scenario:
     host = "WIN11-LAB-02"
     t0 = at(DAY, "11:15", 22)
     path = r"C:\Users\labadmin\AppData\Local\Temp\ddtest.sys"
@@ -894,7 +906,7 @@ def byovd(profiles: list[Profile]) -> Scenario:
 
 
 @scenario
-def etw_quiet(profiles: list[Profile]) -> Scenario:
+def etw_quiet(world: World) -> Scenario:
     host = "WIN11-LAB-02"
     t0 = at(DAY, "09:30")
     return Scenario(
@@ -903,6 +915,58 @@ def etw_quiet(profiles: list[Profile]) -> Scenario:
         "That channel goes to zero while every other channel on the host keeps logging.",
         expect=[{"detection": "DD-012", "host": host}],
         mask=[mask(host, t0, channels=[CH_POWERSHELL], reason="channel disabled")],
+    )
+
+
+@scenario
+def reboot_lag(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    t0 = at(DAY, "10:00")
+    boot = world.row(host, t0)
+    for key in ("senses", "channels"):
+        for name in boot[key]:
+            boot[key][name] = int(boot[key][name] * 0.5)
+    boot["channels"][CH_SYSTEM] += 38
+    boot["senses"]["eventlog"] += 38
+    lag = world.row(host, t0 + WINDOW)
+    lag["senses"]["edr"] = 0  # sensor still starting: one silent window
+    return Scenario(
+        name="reboot_lag",
+        description="WIN11-LAB-02 reboots for an update at 10:00 and the MDE sensor takes one "
+        "full window to reconnect. One silent EDR window is not a gap.",
+        expect_absent=["*"],
+        mask=[
+            mask(host, t0 + WINDOW, t0 + 2 * WINDOW, tables=EDR_TABLES, reason="sensor starting")
+        ],
+        telemetry=[boot, lag],
+        events=[
+            ev(
+                t0 + timedelta(minutes=1),
+                host,
+                "Event",
+                6006,
+                channel=CH_SYSTEM,
+                provider="EventLog",
+            ),
+            ev(
+                t0 + timedelta(minutes=4),
+                host,
+                "Event",
+                6005,
+                channel=CH_SYSTEM,
+                provider="EventLog",
+            ),
+        ]
+        + [
+            driver_load(
+                host,
+                t0 + timedelta(minutes=4, seconds=i),
+                name,
+                synthetic_hash(f"{host}:{name}"),
+                signer,
+            )
+            for i, (name, signer) in enumerate(BOOT_DRIVERS)
+        ],
     )
 
 
@@ -919,7 +983,7 @@ def _dump_yaml(path: Path, data: dict[str, Any]) -> None:
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
-def write_baseline(out: Path, profiles: list[Profile]) -> None:
+def write_baseline(out: Path, profiles: list[Profile], telemetry: list[dict[str, Any]]) -> None:
     target = out / "baseline"
     target.mkdir(parents=True, exist_ok=True)
     _dump_yaml(
@@ -938,7 +1002,7 @@ def write_baseline(out: Path, profiles: list[Profile]) -> None:
         },
     )
     _dump_jsonl(target / "hosts.jsonl", [p.host_row() for p in profiles])
-    _dump_jsonl(target / "telemetry.jsonl", baseline_telemetry(profiles))
+    _dump_jsonl(target / "telemetry.jsonl", telemetry)
     _dump_jsonl(target / "events.jsonl", baseline_events(profiles))
 
 
@@ -969,10 +1033,12 @@ def write_scenario(out: Path, sc: Scenario) -> None:
 
 def generate(out: Path) -> list[str]:
     profiles = build_profiles()
-    write_baseline(out, profiles)
+    telemetry = baseline_telemetry(profiles)
+    write_baseline(out, profiles, telemetry)
+    world = World(profiles, {(r["host_id"], r["window_start"]): r for r in telemetry})
     names = ["baseline"]
     for name, factory in SCENARIOS.items():
-        write_scenario(out, factory(profiles))
+        write_scenario(out, factory(world))
         names.append(name)
     return names
 

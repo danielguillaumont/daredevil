@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
+import sys
 from datetime import timedelta
 from pathlib import Path
 from typing import Annotated
@@ -19,6 +21,18 @@ from daredevil.detections.registry import load_detections, validate_directory
 from daredevil.detections.runner import HuntResult, hunt_window, run_detections
 from daredevil.models import SEVERITY_ORDER
 from daredevil.sources import open_source
+
+
+def _ensure_utf8_output() -> None:
+    """Legacy Windows consoles default to cp1252; make Rich output survive arrows and dashes."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            with contextlib.suppress(ValueError, OSError):
+                reconfigure(encoding="utf-8", errors="replace")
+
+
+_ensure_utf8_output()
 
 app = typer.Typer(
     name="daredevil",

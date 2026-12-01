@@ -6,12 +6,20 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from daredevil.config import Settings
 from daredevil.models import Finding
 from daredevil.radar import state
-from daredevil.radar.api import RadarService, create_app, default_offline, load_snapshot
+from daredevil.radar.api import (
+    RadarService,
+    allowed_hosts_for,
+    create_app,
+    default_offline,
+    load_snapshot,
+)
 from daredevil.radar.state import RadarSnapshot
 
 SETTINGS = Settings()
@@ -127,7 +135,8 @@ def client(snap: RadarSnapshot, tmp_path_factory: pytest.TempPathFactory) -> Tes
     (web / "index.html").write_text("<html>radar</html>", encoding="utf-8")
     (web / "assets" / "app.js").write_text("console.log(1)", encoding="utf-8")
     service = RadarService(SETTINGS, DEMO, snapshot=snap)
-    return TestClient(create_app(SETTINGS, service=service, static_dir=web))
+    app = create_app(SETTINGS, service=service, static_dir=web)
+    return TestClient(app, base_url="http://127.0.0.1:8000")
 
 
 def test_api_routes(client: TestClient, snap: RadarSnapshot) -> None:
@@ -155,12 +164,31 @@ def test_api_routes(client: TestClient, snap: RadarSnapshot) -> None:
 
 
 def test_api_is_read_only_and_serves_the_spa(client: TestClient) -> None:
-    for path in ("/api/hosts", "/api/cases", "/api/scorecard"):
+    app = client.app
+    assert isinstance(app, FastAPI)
+    routes = [r for r in app.routes if isinstance(r, APIRoute)]
+    assert len(routes) >= 10
+    for route in routes:
+        assert route.methods <= {"GET", "HEAD"}, route.path
+    for path in ("/api/hosts", "/api/cases", "/api/scorecard", "/api/verdict/x"):
         assert client.post(path).status_code == 405
     assert client.get("/").text == "<html>radar</html>"
     assert client.get("/cases/C-123").text == "<html>radar</html>"  # client-side route
     assert client.get("/assets/app.js").text == "console.log(1)"
-    assert client.get("/../pyproject.toml").text == "<html>radar</html>"
+    # Encoded so the HTTP client doesn't normalise it away: the server sees "../".
+    for path in ("/%2e%2e/pyproject.toml", "/..%2fpyproject.toml", "/%2e%2e/%2e%2e/README.md"):
+        response = client.get(path)
+        assert response.text == "<html>radar</html>", path
+
+
+def test_host_header_must_name_this_machine(client: TestClient) -> None:
+    assert client.get("/api/health").status_code == 200
+    assert client.get("/api/health", headers={"host": "localhost:8000"}).status_code == 200
+    rebind = client.get("/api/health", headers={"host": "attacker.example"})
+    assert rebind.status_code == 400
+    assert allowed_hosts_for("127.0.0.1") == ("127.0.0.1", "localhost")
+    assert allowed_hosts_for("radar.lab.internal")[-1] == "radar.lab.internal"
+    assert allowed_hosts_for("0.0.0.0") == ("*",)
 
 
 def test_service_builds_lazily_once(monkeypatch: pytest.MonkeyPatch, snap: RadarSnapshot) -> None:

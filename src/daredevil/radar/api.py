@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import threading
+from collections.abc import Sequence
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from daredevil import __version__
 from daredevil.config import Settings, detections_dir, fixtures_dir, project_root
@@ -97,12 +99,23 @@ class RadarService:
         return self._verdicts[case_id]
 
 
+LOCAL_HOSTS = ("127.0.0.1", "localhost")
+
+
+def allowed_hosts_for(bind: str) -> tuple[str, ...]:
+    """Host headers to accept when serving on ``bind``."""
+    if bind in ("0.0.0.0", "::"):  # noqa: S104 - every interface: the proxy in front decides
+        return ("*",)
+    return tuple(dict.fromkeys((*LOCAL_HOSTS, bind)))
+
+
 def create_app(
     settings: Settings,
     offline: Path | None = None,
     *,
     service: RadarService | None = None,
     static_dir: Path | None = None,
+    allowed_hosts: Sequence[str] = LOCAL_HOSTS,
 ) -> FastAPI:
     svc = service or RadarService(settings, offline)
     app = FastAPI(
@@ -110,6 +123,9 @@ def create_app(
         version=__version__,
         description="Read-only view of every host's senses, findings and cases.",
     )
+    # A web page on another site can't reach this API through DNS rebinding: the Host header
+    # must name this machine.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(allowed_hosts))
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

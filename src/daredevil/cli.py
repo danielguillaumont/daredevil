@@ -700,7 +700,7 @@ def serve(
     """Serve the Radar API (and the built web UI). Offline demo data unless told otherwise."""
     import uvicorn
 
-    from daredevil.radar.api import create_app, default_offline
+    from daredevil.radar.api import allowed_hosts_for, create_app, default_offline
 
     settings = load_settings()
     if offline is None and not settings.live.workspace_id:
@@ -709,7 +709,8 @@ def serve(
         f"Radar on http://{host}:{port}  "
         f"([yellow]{'offline: ' + str(offline) if offline else 'live workspace'}[/])"
     )
-    uvicorn.run(create_app(settings, offline), host=host, port=port, log_level="warning")
+    radar = create_app(settings, offline, allowed_hosts=allowed_hosts_for(host))
+    uvicorn.run(radar, host=host, port=port, log_level="warning")
 
 
 @app.command()

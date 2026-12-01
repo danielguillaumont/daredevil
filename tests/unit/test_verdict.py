@@ -244,7 +244,8 @@ def test_mode_credentials_and_model_override(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_api_verdict_route(snap: RadarSnapshot, case_id: str) -> None:
-    client = TestClient(create_app(SETTINGS, service=RadarService(SETTINGS, DEMO, snapshot=snap)))
+    app = create_app(SETTINGS, service=RadarService(SETTINGS, DEMO, snapshot=snap))
+    client = TestClient(app, base_url="http://127.0.0.1:8000")
     body = client.get(f"/api/verdict/{case_id}").json()
     assert body["generated_by"] == cf.OFFLINE_GENERATOR
     assert body["senses"][0]["state"] == "silent"

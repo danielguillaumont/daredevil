@@ -103,7 +103,8 @@ This backs up the current policy to `%ProgramData%\Daredevil\auditpol-backup.csv
 | Subcategory | Success | Failure | Used by |
 |---|---|---|---|
 | Audit Policy Change | ✔ | ✔ | DD-010 (4719) |
-| Filtering Platform Policy Change | ✔ | | DD-003 (5447) |
+| Other Policy Change Events | ✔ | | DD-003 (5447) |
+| Filtering Platform Policy Change | ✔ | | DD-003 context (5441, VERIFY-IN-LAB) |
 | Security State Change | ✔ | | boot/shutdown context |
 | Security System Extension | ✔ | | DD-008 context (4697) |
 | Other System Events | ✔ | ✔ | context |

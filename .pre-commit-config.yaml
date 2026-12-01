@@ -24,3 +24,9 @@ repos:
         language: system
         files: ^(detections/|src/daredevil/detections/schema\.json)
         pass_filenames: false
+      - id: rules-bicep-drift
+        name: analytics rules Bicep up to date
+        entry: uv run pytest -q -p no:cacheprovider tests/unit/test_deploy.py::test_committed_rules_bicep_is_current
+        language: system
+        files: ^(detections/|src/daredevil/deploy\.py|deploy/rules/)
+        pass_filenames: false

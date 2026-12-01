@@ -153,6 +153,195 @@ evaluated
   }
 }
 
+resource rule_DD_003 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: '3c64a73f-aee9-5f22-95c0-b5e2c5f100e1'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-003 WFP filter targeting a security process'
+    description: 'A Windows Filtering Platform block filter was added whose conditions name an EDR or antivirus binary (EDRSilencer-style silencing). The product keeps running but can no longer reach its cloud, so the console sees a healthy-looking but silent device.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-003 WFP filter targeting a security process
+// Sentinel scheduled rule: every 5 minutes, 1-hour look-back. Mirrors reference.py.
+// Needs "Audit Other Policy Change Events" (success) for 5447 (lab/onboarding/Set-LabAuditPolicy.ps1).
+// The binary list mirrors src/daredevil/data/security_products.yaml (EDRSilencer's targets + Sysmon).
+let Lookback = 1h;
+let BurstGap = 10m;
+let SecurityBinaries = dynamic(["mssense.exe", "senseir.exe", "sensendr.exe", "sensecncproxy.exe",
+    "sensesampleuploader.exe", "msmpeng.exe", "sysmon64.exe", "sysmon.exe", "winlogbeat.exe",
+    "elastic-agent.exe", "elastic-endpoint.exe", "filebeat.exe", "xagt.exe", "qualysagent.exe",
+    "sentinelagent.exe", "sentinelagentworker.exe", "sentinelservicehost.exe",
+    "sentinelstaticengine.exe", "logprocessorservice.exe", "sentinelstaticenginescanner.exe",
+    "sentinelhelperservice.exe", "sentinelbrowsernativehost.exe", "cylancesvc.exe", "amsvc.exe",
+    "cramtray.exe", "crssvc.exe", "executionpreventionsvc.exe", "cybereasonav.exe", "cb.exe",
+    "repmgr.exe", "reputils.exe", "repux.exe", "repwav.exe", "repwsc.exe", "taniumclient.exe",
+    "taniumcx.exe", "taniumdetectengine.exe", "traps.exe", "cyserver.exe", "cyveraservice.exe",
+    "cyvrfsflt.exe", "fortiedr.exe", "sfc.exe", "eiconnector.exe", "ekrn.exe", "hurukai.exe",
+    "cetasvc.exe", "wscommunicator.exe", "endpointbasecamp.exe", "tmlisten.exe", "ntrtscan.exe",
+    "tmwscsvc.exe", "pccntmon.exe", "tmbmsrv.exe", "cntaosmgr.exe", "tmccsf.exe"]);
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+SecurityEvent
+| where TimeGenerated > ago(Lookback)
+// VERIFY-IN-LAB: 5441 field layout (5441's Learn page is gone); assumed to match 5447.
+| where EventID in (5447, 5441)
+// VERIFY-IN-LAB: SecurityEvent may not expand these as columns; read them from EventData.
+| extend ChangeType = extract(@"<Data Name=""ChangeType"">([^<]*)</Data>", 1, EventData),
+    Action = extract(@"<Data Name=""Action"">([^<]*)</Data>", 1, EventData),
+    FilterName = extract(@"<Data Name=""FilterName"">([^<]*)</Data>", 1, EventData),
+    Conditions = extract(@"<Data Name=""Conditions"">([^<]*)</Data>", 1, EventData)
+// VERIFY-IN-LAB: rendered values of ChangeType ("Add") and Action ("Block") in raw EventData.
+| where ChangeType !contains "delet" and Action contains "block"
+| extend Binaries = set_intersect(extract_all(@"([\w\.-]+\.exe)", tolower(Conditions)), SecurityBinaries)
+| where array_length(Binaries) > 0
+| project TimeGenerated, Host = ShortHost(Computer), Binaries, FilterName, Conditions
+| sort by Host asc, TimeGenerated asc
+| extend NewBurst = iff(Host != prev(Host) or TimeGenerated - prev(TimeGenerated) > BurstGap, 1, 0)
+| extend Burst = row_cumsum(NewBurst)
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+    Binaries = make_set(Binaries), FilterNames = make_set(FilterName, 10)
+    by Host, Burst
+| extend KnownTool = set_has_element(FilterNames, "Custom Outbound Filter")
+| extend Summary = strcat("WFP block filter added for ", strcat_array(Binaries, ", "),
+    iff(KnownTool, " (EDRSilencer filter name)", ""))
+| project FirstSeen, LastSeen, Host, Severity = "High", Summary, Binaries, FilterNames
+'''
+    queryFrequency: 'PT5M'
+    queryPeriod: 'PT1H'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+    ]
+    techniques: [
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+resource rule_DD_004 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: '3fd81455-7b10-575a-b455-e1d1da03461a'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-004 Fake AV registered in Security Center'
+    description: 'A product other than Microsoft Defender registered itself with Windows Security Center as an active antivirus without a matching software install, and Defender stepped down. Registering a fake AV makes Windows switch Defender Antivirus off by design, so no tampering alert fires.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-004 Fake AV registered in Security Center
+// Sentinel scheduled rule: every 15 minutes over 1 day (install evidence looks back 24 hours).
+// Mirrors reference.py. Known AV names mirror security_products.yaml (wsc_known + Defender).
+let Lookback = 1d;
+let RuleWindow = 15m;
+let StepDown = 30m;
+let DefenderNames = dynamic(["windows defender", "microsoft defender antivirus"]);
+let KnownAv = dynamic(["bitdefender antivirus"]);
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let registrations = Event
+    | where TimeGenerated > ago(RuleWindow)
+    // VERIFY-IN-LAB: Source and message of the Security Center status event in `Event`.
+    | where EventLog == "Application" and Source == "SecurityCenter" and EventID == 15
+    | where RenderedDescription has "SECURITY_PRODUCT_STATE_ON"
+    | extend Product = extract(@"Updated (.+) status successfully", 1, RenderedDescription)
+    | where isnotempty(Product) and tolower(Product) !in (DefenderNames)
+    | project RegisteredAt = TimeGenerated, Host = ShortHost(Computer), Product;
+let installs = Event
+    | where TimeGenerated > ago(Lookback)
+    // VERIFY-IN-LAB: MsiInstaller 11707 / 1033 wording.
+    | where EventLog == "Application" and Source == "MsiInstaller" and EventID in (11707, 1033)
+    | project InstalledAt = TimeGenerated, Host = ShortHost(Computer), InstallText = RenderedDescription;
+let stepdowns = Event
+    | where TimeGenerated > ago(RuleWindow + StepDown)
+    | where EventLog == "Microsoft-Windows-Windows Defender/Operational"
+    // VERIFY-IN-LAB: which Defender events mark the switch to passive/disabled.
+    | where EventID in (5001, 5010, 5012)
+    | project SteppedDownAt = TimeGenerated, Host = ShortHost(Computer), DefenderEvent = EventID;
+registrations
+| join kind=leftouter installs on Host
+| extend Installed = InstalledAt between ((RegisteredAt - Lookback) .. RegisteredAt)
+    and InstallText has Product
+| summarize Installed = max(toint(Installed)) by RegisteredAt, Host, Product
+| extend Known = tolower(Product) in (KnownAv)
+| where not(Known and Installed == 1)
+| join kind=leftouter stepdowns on Host
+| extend StepDownHit = SteppedDownAt between (RegisteredAt .. (RegisteredAt + StepDown))
+| summarize SteppedDown = max(toint(StepDownHit)), DefenderEvents = make_set_if(DefenderEvent, StepDownHit)
+    by RegisteredAt, Host, Product, Known
+| extend Severity = iff(SteppedDown == 1 or not(Known), "High", "Medium")
+| extend Summary = strcat("'", Product, "' registered as antivirus in Security Center (",
+    iff(Known, "no matching install", "unknown product"), ")",
+    iff(SteppedDown == 1, "; Defender stepped down", ""))
+| project FirstSeen = RegisteredAt, Host, Severity, Summary, Product, DefenderEvents
+'''
+    queryFrequency: 'PT15M'
+    queryPeriod: 'P1D'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+    ]
+    techniques: [
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
 resource rule_DD_005 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
   scope: workspace
   name: '97ede7b3-4968-524d-8964-6e066af95b28'
@@ -222,6 +411,213 @@ union defenderLog, registry
       'DefenseEvasion'
     ]
     techniques: [
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+resource rule_DD_006 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: '20d8bc7a-fc09-5cca-8949-d73049f6424d'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-006 Tamper Protection blocked a change'
+    description: 'Defender Tamper Protection blocked an attempt to change a protected Defender Antivirus setting (Defender Operational 5013, or a TamperingAttempt in Defender for Endpoint). The attempt failed, but it shows someone with administrative rights trying to switch protection off.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-006 Tamper Protection blocked a change
+// Sentinel scheduled rule: every 5 minutes, 1-hour look-back. Mirrors reference.py.
+// Same setting blocked on >= FleetMinHosts hosts within FleetWindow = policy conflict, dropped.
+let Lookback = 1h;
+let BurstGap = 10m;
+let FleetMinHosts = 3;
+let FleetWindow = 30m;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let blocks = union
+    (Event
+        | where TimeGenerated > ago(Lookback)
+        | where EventLog == "Microsoft-Windows-Windows Defender/Operational" and EventID == 5013
+        // VERIFY-IN-LAB: the 5013 Data element that names the blocked setting ("Value" assumed).
+        | extend Setting = extract(@"<Data Name=""Value"">([^<]*)</Data>", 1, EventData)
+        | project TimeGenerated, Host = ShortHost(Computer), Setting, Source = "5013"),
+    (DeviceEvents
+        | where TimeGenerated > ago(Lookback)
+        // VERIFY-IN-LAB: TamperingAttempt AdditionalFields keys (Target, Status, TamperingAction).
+        | where ActionType == "TamperingAttempt"
+        | extend Setting = tostring(parse_json(AdditionalFields).Target)
+        | project TimeGenerated, Host = ShortHost(DeviceName), Setting, Source = "TamperingAttempt")
+    | extend SettingKey = tolower(trim(@"[\\ ]+", tostring(split(tostring(split(Setting, "=")[0]), @"\")[-1])));
+let conflicts = blocks
+    | where isnotempty(SettingKey)
+    | summarize Hosts = dcount(Host) by SettingKey, Slot = bin(TimeGenerated, FleetWindow)
+    | where Hosts >= FleetMinHosts;
+blocks
+| extend Slot = bin(TimeGenerated, FleetWindow)
+| join kind=leftanti conflicts on SettingKey, Slot
+| sort by Host asc, TimeGenerated asc
+| extend NewBurst = iff(Host != prev(Host) or TimeGenerated - prev(TimeGenerated) > BurstGap, 1, 0)
+| extend Burst = row_cumsum(NewBurst)
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+    Settings = make_set_if(SettingKey, isnotempty(SettingKey)), Sources = make_set(Source)
+    by Host, Burst
+| extend Summary = strcat("Tamper Protection blocked a change to ",
+    iff(array_length(Settings) > 0, strcat_array(Settings, ", "), "a Defender setting"))
+| project FirstSeen, LastSeen, Host, Severity = "High", Summary, Settings, Sources
+'''
+    queryFrequency: 'PT5M'
+    queryPeriod: 'PT1H'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+    ]
+    techniques: [
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+resource rule_DD_008 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: 'e1919313-e3b1-5180-b452-4b86041863aa'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-008 Security service stopped or disabled'
+    description: 'A security or telemetry service (Defender Antivirus, Defender for Endpoint, Sysmon, Windows Event Log) was set to disabled, stopped outside a restart or shutdown, or terminated unexpectedly. Killing the service is the bluntest way to blind a host.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-008 Security service stopped or disabled
+// Sentinel scheduled rule: every 5 minutes, 1-hour look-back. Mirrors reference.py.
+// Service names mirror security_products.yaml (services, drivers, display names).
+let Lookback = 1h;
+let BurstGap = 10m;
+let RestartGrace = 5m;
+let ShutdownGrace = 5m;
+// VERIFY-IN-LAB: service and display names (Learn's Defender pages do not list them).
+let SecurityServices = dynamic(["sense", "windefend", "wdnissvc", "mdcoresvc", "wdfilter", "wdboot",
+    "wdnisdrv", "sysmon64", "sysmon", "sysmondrv", "eventlog", "wscsvc", "azuremonitoragent",
+    "windows defender advanced threat protection service", "microsoft defender antivirus service",
+    "microsoft defender antivirus network inspection service", "microsoft defender core service",
+    "windows event log", "security center"]);
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let scm = Event
+    | where TimeGenerated > ago(Lookback)
+    | where EventLog == "System" and Source == "Service Control Manager"
+    | where EventID in (7036, 7040, 7034)
+    // VERIFY-IN-LAB: param1..param4 as named Data elements in EventData.
+    | extend P1 = extract(@"<Data Name=""param1"">([^<]*)</Data>", 1, EventData),
+        P2 = extract(@"<Data Name=""param2"">([^<]*)</Data>", 1, EventData),
+        P3 = extract(@"<Data Name=""param3"">([^<]*)</Data>", 1, EventData),
+        P4 = extract(@"<Data Name=""param4"">([^<]*)</Data>", 1, EventData)
+    | where tolower(P1) in (SecurityServices) or tolower(P4) in (SecurityServices)
+    | extend Kind = case(
+        EventID == 7040 and tolower(P3) == "disabled", "disabled",
+        EventID == 7034, "crashed",
+        EventID == 7036 and tolower(P2) == "stopped", "stopped",
+        EventID == 7036 and tolower(P2) == "running", "running",
+        "")
+    | where isnotempty(Kind)
+    | project TimeGenerated, Host = ShortHost(Computer), Kind, Service = tolower(P1);
+let sysmonState = Event
+    | where TimeGenerated > ago(Lookback)
+    | where Source == "Microsoft-Windows-Sysmon" and EventID == 4
+    // VERIFY-IN-LAB: Sysmon 4 "State" element.
+    | extend State = extract(@"<Data Name=""State"">([^<]*)</Data>", 1, EventData)
+    | where State in ("Stopped", "Started")
+    | project TimeGenerated, Host = ShortHost(Computer),
+        Kind = iff(State == "Stopped", "stopped", "running"), Service = "sysmon64";
+let changes = union scm, sysmonState
+    | extend Product = iff(Service startswith "sysmon", "sysmon", Service);
+let shutdowns = Event
+    | where TimeGenerated > ago(Lookback + ShutdownGrace)
+    | where EventLog == "System" and (EventID == 6006 or (EventID == 1074 and Source == "User32"))
+    | project ShutdownAt = TimeGenerated, Host = ShortHost(Computer);
+let restarts = changes | where Kind == "running" | project RunningAt = TimeGenerated, Host, Product;
+changes
+| where Kind != "running"
+| join kind=leftouter restarts on Host, Product
+| extend Restarted = Kind == "stopped" and RunningAt between (TimeGenerated .. (TimeGenerated + RestartGrace))
+| summarize Restarted = max(toint(Restarted)) by TimeGenerated, Host, Kind, Product
+| join kind=leftouter shutdowns on Host
+| extend ShuttingDown = Kind == "stopped"
+    and ShutdownAt between ((TimeGenerated - ShutdownGrace) .. (TimeGenerated + ShutdownGrace))
+| summarize ShuttingDown = max(toint(ShuttingDown)) by TimeGenerated, Host, Kind, Product, Restarted
+| where Restarted == 0 and ShuttingDown == 0
+| sort by Host asc, TimeGenerated asc
+| extend NewBurst = iff(Host != prev(Host) or TimeGenerated - prev(TimeGenerated) > BurstGap, 1, 0)
+| extend Burst = row_cumsum(NewBurst)
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+    Kinds = make_set(Kind), Products = make_set(Product) by Host, Burst
+| extend Severity = iff(array_length(Kinds) == 1 and Kinds[0] == "crashed", "Medium", "High")
+| extend Summary = strcat(strcat_array(Products, ", "), " ", strcat_array(Kinds, " and "))
+| project FirstSeen, LastSeen, Host, Severity, Summary, Kinds, Products
+'''
+    queryFrequency: 'PT5M'
+    queryPeriod: 'PT1H'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+      'Impact'
+    ]
+    techniques: [
+      'T1489'
       'T1562'
     ]
     entityMappings: [
@@ -336,4 +732,4 @@ union securityCleared, otherCleared
   }
 }
 
-output ruleCount int = 3
+output ruleCount int = 7

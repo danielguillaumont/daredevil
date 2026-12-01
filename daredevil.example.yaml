@@ -21,6 +21,18 @@ heartbeat:                      # BUILD_PLAN §6.1
 
 tripwire:                       # BUILD_PLAN §6.3
   burst_minutes: 10             # hits on one host closer than this become one finding
+  fleet_min_hosts: 3            # same change on >= this many hosts in fleet_window = fleet change
+  fleet_window_minutes: 30
+  restart_grace_minutes: 5      # security service running again this soon = restart (DD-008/011)
+  shutdown_grace_minutes: 5     # service stops this close before shutdown (6006/1074) are benign
+  audit_tuning_subcategories:   # removing these is tuning, not weakening (DD-010)
+    - "{0CCE9225-69AE-11D9-BED3-505054503030}"   # Filtering Platform Packet Drop
+    - "{0CCE9226-69AE-11D9-BED3-505054503030}"   # Filtering Platform Connection
+  sysmon_config_hashes: []      # approved Sysmon config SHA256 hashes (DD-011)
+  av_install_lookback_hours: 24 # DD-004: install evidence before a Security Center registration
+  defender_stepdown_minutes: 30 # DD-004: Defender stepping down after the registration
+  dns_vanish_minutes: 120       # DD-013: EDR domains absent from DNS this long after a hosts edit
+  dns_min_prior_queries: 3      # DD-013: prior-24h EDR-domain queries needed to expect more
 
 echolocation:                   # BUILD_PLAN §6.2
   min_active_senses: 2          # other senses that must stay active while EDR is silent

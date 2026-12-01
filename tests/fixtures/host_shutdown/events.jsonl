@@ -1,0 +1,4 @@
+{"time":"2026-11-09T17:30:10+00:00","host_id":"WIN11-LAB-01","table":"Event","event_id":1074,"channel":"System","provider":"User32","fields":{"param1":"C:\\Windows\\System32\\RuntimeBroker.exe","param5":"power off"}}
+{"time":"2026-11-09T17:30:30+00:00","host_id":"WIN11-LAB-01","table":"Event","event_id":7036,"channel":"System","provider":"Service Control Manager","fields":{"param1":"Sysmon64","param2":"stopped","ServiceName":"Sysmon64"}}
+{"time":"2026-11-09T17:30:31+00:00","host_id":"WIN11-LAB-01","table":"Event","event_id":7036,"channel":"System","provider":"Service Control Manager","fields":{"param1":"Microsoft Defender Antivirus Service","param2":"stopped","ServiceName":"WinDefend"}}
+{"time":"2026-11-09T17:30:50+00:00","host_id":"WIN11-LAB-01","table":"Event","event_id":6006,"channel":"System","provider":"EventLog","fields":{}}

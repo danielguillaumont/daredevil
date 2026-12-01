@@ -510,6 +510,42 @@ def synthetic_hash(label: str) -> str:
     return hashlib.sha256(f"daredevil-synthetic:{label}".encode()).hexdigest()
 
 
+def app_event(
+    host_id: str, t: datetime, event_id: int, provider: str, **fields: Any
+) -> dict[str, Any]:
+    return ev(t, host_id, "Event", event_id, channel=CH_APPLICATION, provider=provider, **fields)
+
+
+def wsc_status(host_id: str, t: datetime, product: str) -> dict[str, Any]:
+    """Security Center: "Updated <product> status successfully to SECURITY_PRODUCT_STATE_ON"."""
+    # VERIFY-IN-LAB: event 15 EventData layout (two unnamed Data elements assumed: name, state).
+    return app_event(
+        host_id, t, 15, "SecurityCenter", param1=product, param2="SECURITY_PRODUCT_STATE_ON"
+    )
+
+
+def sysmon_config_event(host_id: str, t: datetime, sha256: str) -> dict[str, Any]:
+    # VERIFY-IN-LAB: Sysmon 16 field names (Configuration, ConfigurationFileHash).
+    return sysmon_event(
+        host_id,
+        t,
+        16,
+        Configuration=r"C:\ProgramData\Daredevil\sysmon-config.xml",
+        ConfigurationFileHash=f"SHA256={sha256.upper()}",
+    )
+
+
+def service_state(
+    host_id: str, t: datetime, display: str, state: str, service: str
+) -> dict[str, Any]:
+    return system_event(host_id, t, 7036, param1=display, param2=state, ServiceName=service)
+
+
+SYSMON_CONFIG_SHA256 = synthetic_hash("sysmon-config.xml v1")
+SYSMON_CONFIG_V2_SHA256 = synthetic_hash("sysmon-config.xml v2")
+MDAV_DISPLAY = "Microsoft Defender Antivirus Service"  # VERIFY-IN-LAB
+
+
 BOOT_DRIVERS = (
     ("ndis.sys", "Microsoft Windows"),
     ("tcpip.sys", "Microsoft Windows"),
@@ -680,11 +716,22 @@ def baseline_events(profiles: list[Profile]) -> list[dict[str, Any]]:
                     ProcessId=1460,
                     ChangeType="Add",
                     FilterName="Core Networking - DNS (UDP-Out)",
-                    FilterType="Permit",
+                    Action="Permit",
                     LayerName="ALE Connect v4",
                     Conditions=r"Application ID: \device\harddiskvolume3\windows\system32"
                     r"\svchost.exe",
                 )
+            )
+    for profile in profiles:
+        # Sysmon configuration re-applied nightly by the deployment tool: same hash every time.
+        for offset in range(DAYS):
+            t = at(START + timedelta(days=offset), "02:05", 30)
+            if profile.awake_at(t):
+                events.append(sysmon_config_event(profile.host_id, t, SYSMON_CONFIG_SHA256))
+        # Security Center reports Defender healthy after each boot.
+        for reboot in profile.reboots:
+            events.append(
+                wsc_status(profile.host_id, reboot + timedelta(minutes=3), "Windows Defender")
             )
     events.sort(key=lambda e: (e["time"], e["host_id"], e["table"]))
     return events
@@ -740,8 +787,10 @@ def wfp_block(host_id: str, t: datetime, binary: str) -> dict[str, Any]:
         5447,
         ProcessId=7312,
         ChangeType="Add",
-        FilterName="Block outbound",
-        FilterType="Block",
+        # EDRSilencer's own filter and provider names (from its source).
+        FilterName="Custom Outbound Filter",
+        ProviderName="Microsoft Corporation",
+        Action="Block",
         LayerName="ALE Connect v4",
         Conditions=f"Application ID: {MDE_BINARIES[binary]}",
     )
@@ -1015,6 +1064,366 @@ def log_rollover(world: World) -> Scenario:
                 BackupPath=r"C:\Windows\System32\Winevt\Logs\Archive-Security-2026-11-09-06-30-02-117.evtx",
             )
         ],
+    )
+
+
+# --------------------------------------------------------------------------- Phase 2 scenarios
+
+
+@scenario
+def edr_upgrade(world: World) -> Scenario:
+    host = "WIN11-LAB-01"
+    t0 = at(DAY, "09:40", 12)
+    return Scenario(
+        name="edr_upgrade",
+        description="A Defender platform update on WIN11-LAB-01 re-registers *permit* filters "
+        "for its own binaries. WFP filters naming a security binary are normal when they allow "
+        "it; only block filters are silencing.",
+        expect_absent=["*"],
+        events=[
+            security_event(
+                host,
+                t0 + timedelta(seconds=i),
+                5447,
+                ProcessId=3120,
+                ChangeType="Add",
+                FilterName=f"Defender platform allow ({binary})",
+                Action="Permit",
+                LayerName="ALE Connect v4",
+                Conditions=f"Application ID: {MDE_BINARIES[binary]}",
+            )
+            for i, binary in enumerate(("MsSense.exe", "MsMpEng.exe"))
+        ],
+    )
+
+
+@scenario
+def wsc_fake(world: World) -> Scenario:
+    host = "WIN11-LAB-01"
+    t0 = at(DAY, "14:05", 33)
+    return Scenario(
+        name="wsc_fake",
+        description="A fake antivirus registers with Windows Security Center on WIN11-LAB-01 "
+        "without any software install, and Defender steps down. KP-DECEIVE-WSC replays this.",
+        expect=[{"detection": "DD-004", "host": host}],
+        events=[
+            wsc_status(host, t0, "Daredevil Test AV"),
+            # VERIFY-IN-LAB: which Defender events mark the step down to passive mode.
+            defender_event(host, t0 + timedelta(seconds=20), 5010),
+            defender_event(host, t0 + timedelta(seconds=21), 5012),
+        ],
+    )
+
+
+@scenario
+def av_install(world: World) -> Scenario:
+    host = "WIN11-LAB-01"
+    t0 = at(DAY, "10:15", 2)
+    product = "Bitdefender Antivirus"
+    return Scenario(
+        name="av_install",
+        description="Bitdefender is installed on WIN11-LAB-01 (Windows Installer success), "
+        "registers with Security Center and Defender steps down, as designed.",
+        expect_absent=["*"],
+        events=[
+            # VERIFY-IN-LAB: MsiInstaller 11707 message layout.
+            app_event(
+                host,
+                t0,
+                11707,
+                "MsiInstaller",
+                param1=f"Product: {product} -- Installation completed successfully.",
+            ),
+            wsc_status(host, t0 + timedelta(minutes=3), product),
+            defender_event(host, t0 + timedelta(minutes=3, seconds=15), 5010),
+            defender_event(host, t0 + timedelta(minutes=3, seconds=16), 5012),
+        ],
+    )
+
+
+TAMPER_VALUE = (
+    r"HKLM\SOFTWARE\Microsoft\Windows Defender\Real-Time Protection"
+    r"\DisableRealtimeMonitoring = 0x1"
+)
+
+
+@scenario
+def tamper_blocked(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    t0 = at(DAY, "16:12", 8)
+    return Scenario(
+        name="tamper_blocked",
+        description="Someone on WIN11-LAB-02 tries to turn off real-time protection; Tamper "
+        "Protection blocks it (Defender 5013).",
+        expect=[{"detection": "DD-006", "host": host}],
+        events=[
+            # VERIFY-IN-LAB: 5013 field names; Learn says it states the blocked setting.
+            defender_event(host, t0, 5013, Value=TAMPER_VALUE),
+            ev(
+                t0 + timedelta(seconds=1),
+                host,
+                "DeviceEvents",
+                ActionType="TamperingAttempt",
+                InitiatingProcessFileName="powershell.exe",
+                AdditionalFields='{"TamperingAction":"RegistryModification",'
+                '"Status":"Blocked","Target":"DisableRealtimeMonitoring"}',
+            ),
+        ],
+    )
+
+
+@scenario
+def tp_policy_conflict(world: World) -> Scenario:
+    t0 = at(DAY, "11:30", 4)
+    return Scenario(
+        name="tp_policy_conflict",
+        description="A stale Group Policy tries to set a Defender switch that Tamper Protection "
+        "protects. Every host blocks the same change at the same refresh: a policy conflict, "
+        "not an intrusion.",
+        expect_absent=["*"],
+        events=[
+            defender_event(p.host_id, t0 + timedelta(seconds=7 * i), 5013, Value=TAMPER_VALUE)
+            for i, p in enumerate(world.profiles)
+        ],
+    )
+
+
+@scenario
+def svc_stop(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    t0 = at(DAY, "13:10", 21)
+    return Scenario(
+        name="svc_stop",
+        description="Sysmon is disabled and stopped on WIN11-LAB-02 (KP-KILL-SVC). The Sysmon "
+        "channel goes silent while every other source keeps reporting.",
+        expect=[
+            {"detection": "DD-008", "host": host},
+            {"detection": "DD-011", "host": host},
+            {"detection": "DD-002", "host": host},
+            {"detection": "DD-012", "host": host},
+        ],
+        mask=[
+            mask(
+                host,
+                floor_window(t0) + WINDOW,
+                channels=[CH_SYSMON],
+                reason="Sysmon service stopped",
+            )
+        ],
+        events=[
+            system_event(
+                host,
+                t0,
+                7040,
+                param1="Sysmon64",
+                param2="auto start",
+                param3="disabled",
+                param4="Sysmon64",
+                ServiceName="Sysmon64",
+            ),
+            # VERIFY-IN-LAB: Sysmon 4 field names (State, Version, SchemaVersion).
+            sysmon_event(host, t0 + timedelta(seconds=4), 4, State="Stopped", Version="15.15"),
+            service_state(host, t0 + timedelta(seconds=5), "Sysmon64", "stopped", "Sysmon64"),
+        ],
+    )
+
+
+@scenario
+def service_restart(world: World) -> Scenario:
+    host = "WIN11-LAB-01"
+    t0 = at(DAY, "11:02", 40)
+    return Scenario(
+        name="service_restart",
+        description="Sysmon is upgraded on WIN11-LAB-01: the service stops and is running again "
+        "90 seconds later with the same configuration.",
+        expect_absent=["*"],
+        events=[
+            sysmon_event(host, t0, 4, State="Stopped", Version="15.14"),
+            service_state(host, t0 + timedelta(seconds=1), "Sysmon64", "stopped", "Sysmon64"),
+            service_state(host, t0 + timedelta(seconds=90), "Sysmon64", "running", "Sysmon64"),
+            sysmon_event(host, t0 + timedelta(seconds=91), 4, State="Started", Version="15.15"),
+            sysmon_config_event(host, t0 + timedelta(seconds=92), SYSMON_CONFIG_SHA256),
+        ],
+    )
+
+
+@scenario
+def host_shutdown(world: World) -> Scenario:
+    host = "WIN11-LAB-01"
+    t0 = at(DAY, "17:30", 10)
+    return Scenario(
+        name="host_shutdown",
+        description="WIN11-LAB-01 is shut down at 17:30. Security services stop as part of the "
+        "shutdown and the laptop goes silent on every sense.",
+        expect_absent=["*"],
+        mask=[
+            mask(
+                host,
+                floor_window(t0) + WINDOW,
+                senses=["*"],
+                tables=["*"],
+                reason="powered off",
+            )
+        ],
+        events=[
+            ev(
+                t0,
+                host,
+                "Event",
+                1074,
+                channel=CH_SYSTEM,
+                provider="User32",
+                param1="C:\\Windows\\System32\\RuntimeBroker.exe",
+                param5="power off",
+            ),
+            service_state(host, t0 + timedelta(seconds=20), "Sysmon64", "stopped", "Sysmon64"),
+            service_state(host, t0 + timedelta(seconds=21), MDAV_DISPLAY, "stopped", "WinDefend"),
+            ev(
+                t0 + timedelta(seconds=40),
+                host,
+                "Event",
+                6006,
+                channel=CH_SYSTEM,
+                provider="EventLog",
+            ),
+        ],
+    )
+
+
+LOGON_GUID = "{0CCE9215-69AE-11D9-BED3-505054503030}"
+FP_CONNECTION_GUID = "{0CCE9226-69AE-11D9-BED3-505054503030}"  # VERIFY-IN-LAB
+
+
+@scenario
+def audit_weakened(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    t0 = at(DAY, "15:02", 17)
+    return Scenario(
+        name="audit_weakened",
+        description="Success auditing for Logon is removed on WIN11-LAB-02 (KP-ERASE-AUDIT).",
+        expect=[{"detection": "DD-010", "host": host}],
+        events=[
+            security_event(
+                host,
+                t0,
+                4719,
+                SubjectUserName="labadmin",
+                SubcategoryGuid=LOGON_GUID,
+                Subcategory="Logon",
+                AuditPolicyChanges="%%8448",
+            )
+        ],
+    )
+
+
+@scenario
+def audit_tuning(world: World) -> Scenario:
+    host = "SRV22-LAB-DC"
+    t0 = at(DAY, "10:30", 5)
+    return Scenario(
+        name="audit_tuning",
+        description="The DC team turns off success auditing for Filtering Platform Connection, "
+        "a notoriously noisy subcategory. Tuning noise is not weakening security auditing.",
+        expect_absent=["*"],
+        events=[
+            security_event(
+                host,
+                t0,
+                4719,
+                SubjectUserName="SRV22-LAB-DC$",
+                SubcategoryGuid=FP_CONNECTION_GUID,
+                Subcategory="Filtering Platform Connection",
+                AuditPolicyChanges="%%8448",
+            )
+        ],
+    )
+
+
+@scenario
+def sysmon_config(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    t0 = at(DAY, "12:20", 45)
+    return Scenario(
+        name="sysmon_config",
+        description="A minimal Sysmon configuration with an unknown hash is applied on "
+        "WIN11-LAB-02 only (KP-ERASE-SYSMON).",
+        expect=[{"detection": "DD-011", "host": host}],
+        events=[sysmon_config_event(host, t0, synthetic_hash("sysmon-minimal.xml"))],
+    )
+
+
+@scenario
+def sysmon_update(world: World) -> Scenario:
+    t0 = at(DAY, "11:45", 0)
+    return Scenario(
+        name="sysmon_update",
+        description="A new Sysmon configuration is rolled out to every host within a few "
+        "minutes: an approved fleet change, not tampering on one host.",
+        expect_absent=["*"],
+        events=[
+            sysmon_config_event(p.host_id, t0 + timedelta(minutes=2 * i), SYSMON_CONFIG_V2_SHA256)
+            for i, p in enumerate(world.profiles)
+        ],
+    )
+
+
+def hosts_write(host_id: str, t: datetime, image: str) -> dict[str, Any]:
+    return sysmon_event(
+        host_id,
+        t,
+        11,
+        Image=image,
+        TargetFilename=r"C:\Windows\System32\drivers\etc\hosts",
+    )
+
+
+@scenario
+def dns_sinkhole(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    t0 = at(DAY, "13:40", 3)
+    return Scenario(
+        name="dns_sinkhole",
+        description="The hosts file on WIN11-LAB-02 is edited to point the MDE and Defender "
+        "cloud domains at 0.0.0.0 (KP-SILENCE-DNS). The sensor loses its cloud and the EDR "
+        "domains vanish from corporate DNS, while the host's other DNS traffic carries on.",
+        expect=[
+            {"detection": "DD-013", "host": host},
+            {"detection": "DD-002", "host": host},
+            {"detection": "DD-001", "host": host, "min_severity": "critical"},
+        ],
+        mask=[
+            silence_edr(host, floor_window(t0) + WINDOW, "sensor cloud sinkholed"),
+            mask(host, t0, tables=["DnsEvents"], reason="EDR domains resolved from hosts file"),
+        ],
+        events=[
+            hosts_write(host, t0, r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"),
+        ]
+        + [
+            # VERIFY-IN-LAB: Sysmon 22 QueryResults format for hosts-file answers.
+            sysmon_event(
+                host,
+                t0 + timedelta(seconds=30 + i),
+                22,
+                QueryName=domain,
+                QueryStatus="0",
+                QueryResults="::ffff:0.0.0.0;",
+                Image=MDE_BINARIES["MsSense.exe"],
+            )
+            for i, domain in enumerate(EDR_DOMAINS)
+        ],
+    )
+
+
+@scenario
+def hosts_admin_entry(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    t0 = at(DAY, "10:05", 51)
+    return Scenario(
+        name="hosts_admin_entry",
+        description="An administrator adds an intranet test entry to the hosts file on "
+        "WIN11-LAB-02 with Notepad. EDR cloud domains keep resolving through DNS.",
+        expect_absent=["*"],
+        events=[hosts_write(host, t0, r"C:\Windows\System32\notepad.exe")],
     )
 
 

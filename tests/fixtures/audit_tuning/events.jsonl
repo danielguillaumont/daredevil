@@ -1,0 +1,1 @@
+{"time":"2026-11-09T10:30:05+00:00","host_id":"SRV22-LAB-DC","table":"SecurityEvent","event_id":4719,"channel":"Security","provider":"Microsoft-Windows-Security-Auditing","fields":{"SubjectUserName":"SRV22-LAB-DC$","SubcategoryGuid":"{0CCE9226-69AE-11D9-BED3-505054503030}","Subcategory":"Filtering Platform Connection","AuditPolicyChanges":"%%8448"}}

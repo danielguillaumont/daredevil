@@ -1,0 +1,43 @@
+// DD-003 WFP filter targeting a security process
+// Sentinel scheduled rule: every 5 minutes, 1-hour look-back. Mirrors reference.py.
+// Needs "Audit Other Policy Change Events" (success) for 5447 (lab/onboarding/Set-LabAuditPolicy.ps1).
+// The binary list mirrors src/daredevil/data/security_products.yaml (EDRSilencer's targets + Sysmon).
+let Lookback = 1h;
+let BurstGap = 10m;
+let SecurityBinaries = dynamic(["mssense.exe", "senseir.exe", "sensendr.exe", "sensecncproxy.exe",
+    "sensesampleuploader.exe", "msmpeng.exe", "sysmon64.exe", "sysmon.exe", "winlogbeat.exe",
+    "elastic-agent.exe", "elastic-endpoint.exe", "filebeat.exe", "xagt.exe", "qualysagent.exe",
+    "sentinelagent.exe", "sentinelagentworker.exe", "sentinelservicehost.exe",
+    "sentinelstaticengine.exe", "logprocessorservice.exe", "sentinelstaticenginescanner.exe",
+    "sentinelhelperservice.exe", "sentinelbrowsernativehost.exe", "cylancesvc.exe", "amsvc.exe",
+    "cramtray.exe", "crssvc.exe", "executionpreventionsvc.exe", "cybereasonav.exe", "cb.exe",
+    "repmgr.exe", "reputils.exe", "repux.exe", "repwav.exe", "repwsc.exe", "taniumclient.exe",
+    "taniumcx.exe", "taniumdetectengine.exe", "traps.exe", "cyserver.exe", "cyveraservice.exe",
+    "cyvrfsflt.exe", "fortiedr.exe", "sfc.exe", "eiconnector.exe", "ekrn.exe", "hurukai.exe",
+    "cetasvc.exe", "wscommunicator.exe", "endpointbasecamp.exe", "tmlisten.exe", "ntrtscan.exe",
+    "tmwscsvc.exe", "pccntmon.exe", "tmbmsrv.exe", "cntaosmgr.exe", "tmccsf.exe"]);
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+SecurityEvent
+| where TimeGenerated > ago(Lookback)
+// VERIFY-IN-LAB: 5441 field layout (5441's Learn page is gone); assumed to match 5447.
+| where EventID in (5447, 5441)
+// VERIFY-IN-LAB: SecurityEvent may not expand these as columns; read them from EventData.
+| extend ChangeType = extract(@"<Data Name=""ChangeType"">([^<]*)</Data>", 1, EventData),
+    Action = extract(@"<Data Name=""Action"">([^<]*)</Data>", 1, EventData),
+    FilterName = extract(@"<Data Name=""FilterName"">([^<]*)</Data>", 1, EventData),
+    Conditions = extract(@"<Data Name=""Conditions"">([^<]*)</Data>", 1, EventData)
+// VERIFY-IN-LAB: rendered values of ChangeType ("Add") and Action ("Block") in raw EventData.
+| where ChangeType !contains "delet" and Action contains "block"
+| extend Binaries = set_intersect(extract_all(@"([\w\.-]+\.exe)", tolower(Conditions)), SecurityBinaries)
+| where array_length(Binaries) > 0
+| project TimeGenerated, Host = ShortHost(Computer), Binaries, FilterName, Conditions
+| sort by Host asc, TimeGenerated asc
+| extend NewBurst = iff(Host != prev(Host) or TimeGenerated - prev(TimeGenerated) > BurstGap, 1, 0)
+| extend Burst = row_cumsum(NewBurst)
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+    Binaries = make_set(Binaries), FilterNames = make_set(FilterName, 10)
+    by Host, Burst
+| extend KnownTool = set_has_element(FilterNames, "Custom Outbound Filter")
+| extend Summary = strcat("WFP block filter added for ", strcat_array(Binaries, ", "),
+    iff(KnownTool, " (EDRSilencer filter name)", ""))
+| project FirstSeen, LastSeen, Host, Severity = "High", Summary, Binaries, FilterNames

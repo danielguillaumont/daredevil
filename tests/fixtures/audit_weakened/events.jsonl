@@ -1,0 +1,1 @@
+{"time":"2026-11-09T15:02:17+00:00","host_id":"WIN11-LAB-02","table":"SecurityEvent","event_id":4719,"channel":"Security","provider":"Microsoft-Windows-Security-Auditing","fields":{"SubjectUserName":"labadmin","SubcategoryGuid":"{0CCE9215-69AE-11D9-BED3-505054503030}","Subcategory":"Logon","AuditPolicyChanges":"%%8448"}}

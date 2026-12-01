@@ -1,0 +1,37 @@
+id: DD-003
+name: WFP filter targeting a security process
+family: silence
+module: tripwire
+severity: high
+attack: [T1562.001]
+status: experimental
+description: >
+  A Windows Filtering Platform block filter was added whose conditions name an EDR or antivirus
+  binary (EDRSilencer-style silencing). The product keeps running but can no longer reach its
+  cloud, so the console sees a healthy-looking but silent device.
+data_sources:
+  - SecurityEvent (5447; 5441 at Base Filtering Engine start)
+requires: [ama]
+queries:
+  sentinel: sentinel.kql
+  defender: null
+  sigma: sigma.yml
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT5M
+  period: PT1H
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: Group Policy re-applying Windows Firewall permit rules (a normal week)
+    scenario: baseline
+  - description: A security product upgrade re-registering permit filters for its own binaries
+    scenario: edr_upgrade
+tests:
+  true_positive: [blinded_wfp]
+references:
+  - https://www.trendmicro.com/en_ca/research/24/j/edrsilencer-disrupting-endpoint-security-solutions.html
+  - https://github.com/netero1010/EDRSilencer
+  - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-5447
+  - https://attack.mitre.org/techniques/T1562/001/

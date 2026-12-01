@@ -1,0 +1,40 @@
+id: DD-008
+name: Security service stopped or disabled
+family: kill
+module: tripwire
+severity: high
+attack: [T1562.001, T1489]
+status: experimental
+description: >
+  A security or telemetry service (Defender Antivirus, Defender for Endpoint, Sysmon, Windows
+  Event Log) was set to disabled, stopped outside a restart or shutdown, or terminated
+  unexpectedly. Killing the service is the bluntest way to blind a host.
+data_sources:
+  - Event (System 7036, 7040, 7034 from Service Control Manager; 1074, 6006 for shutdowns)
+  - Event (Microsoft-Windows-Sysmon/Operational 4)
+  - DeviceProcessEvents (sc.exe, Stop-Service, Set-Service; MDE P2)
+requires: [ama]
+queries:
+  sentinel: sentinel.kql
+  defender: defender.kql
+  sigma: sigma.yml
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT5M
+  period: PT1H
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: Routine service churn and a BITS start-type change (a normal week)
+    scenario: baseline
+  - description: Sysmon upgraded in place (stopped, running again 90 s later)
+    scenario: service_restart
+  - description: Security services stopping as the host shuts down
+    scenario: host_shutdown
+tests:
+  true_positive: [svc_stop, byovd]
+references:
+  - https://attack.mitre.org/techniques/T1562/001/
+  - https://attack.mitre.org/techniques/T1489/
+  - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon

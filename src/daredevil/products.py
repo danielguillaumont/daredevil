@@ -23,6 +23,7 @@ class Product(BaseModel):
     binaries: tuple[str, ...] = ()
     services: tuple[str, ...] = ()
     drivers: tuple[str, ...] = ()
+    service_display_names: tuple[str, ...] = ()
     wsc_names: tuple[str, ...] = ()
     cloud_domains: tuple[str, ...] = ()
 
@@ -33,6 +34,7 @@ class Catalog(BaseModel):
     products: tuple[Product, ...]
     wsc_known: tuple[str, ...] = ()
     telemetry_services: tuple[str, ...] = Field(default=())
+    telemetry_service_display_names: tuple[str, ...] = Field(default=())
 
     # -- lookups ---------------------------------------------------------------------------
 
@@ -41,9 +43,14 @@ class Catalog(BaseModel):
         return {b.lower(): p for p in self.products for b in p.binaries}
 
     def services(self) -> dict[str, str]:
-        """Lower-case service or driver name -> product name (plus telemetry services)."""
-        out = {s.lower(): p.name for p in self.products for s in (*p.services, *p.drivers)}
-        out.update({s.lower(): "Windows telemetry" for s in self.telemetry_services})
+        """Lower-case service/driver/display name -> product name (plus telemetry services)."""
+        out = {
+            s.lower(): p.name
+            for p in self.products
+            for s in (*p.services, *p.drivers, *p.service_display_names)
+        }
+        telemetry = (*self.telemetry_services, *self.telemetry_service_display_names)
+        out.update({s.lower(): "Windows telemetry" for s in telemetry})
         return out
 
     def domain_patterns(self) -> tuple[str, ...]:

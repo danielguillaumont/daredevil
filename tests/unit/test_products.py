@@ -35,6 +35,8 @@ def test_services_and_drivers() -> None:
     assert CATALOG.service("Sysmon64") == "Sysinternals Sysmon"
     assert CATALOG.service("SysmonDrv") == "Sysinternals Sysmon"
     assert CATALOG.service("EventLog") == "Windows telemetry"
+    assert CATALOG.service("Microsoft Defender Antivirus Service") == "Microsoft Defender Antivirus"
+    assert CATALOG.service("Windows Event Log") == "Windows telemetry"
     assert CATALOG.service("BITS") is None
 
 

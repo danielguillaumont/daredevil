@@ -24,6 +24,7 @@ products:
     vendor: Microsoft
     binaries: [MsSense.exe, SenseIR.exe, SenseNdr.exe, SenseCncProxy.exe, SenseSampleUploader.exe]  # [edrsilencer]
     services: [Sense]                       # VERIFY-IN-LAB (not named on Learn's Defender pages)
+    service_display_names: [Windows Defender Advanced Threat Protection Service]  # VERIFY-IN-LAB
     cloud_domains:                          # [mde-urls]
       - "*.endpoint.security.microsoft.com" # streamlined, core services
       - winatp-gw-cus.microsoft.com
@@ -51,6 +52,10 @@ products:
     binaries: [MsMpEng.exe]                 # [edrsilencer]
     services: [WinDefend, WdNisSvc, MDCoreSvc]  # VERIFY-IN-LAB (Learn names msmpsvc/nissrv only)
     drivers: [WdFilter, WdBoot, WdNisDrv]       # VERIFY-IN-LAB
+    service_display_names:                       # VERIFY-IN-LAB
+      - Microsoft Defender Antivirus Service
+      - Microsoft Defender Antivirus Network Inspection Service
+      - Microsoft Defender Core Service
     wsc_names: [Windows Defender, Microsoft Defender Antivirus]  # VERIFY-IN-LAB
     cloud_domains:                          # [mde-urls] MAPS / cloud-delivered protection
       - "*.wdcp.microsoft.com"
@@ -63,6 +68,7 @@ products:
     binaries: [Sysmon64.exe, Sysmon.exe]
     services: [Sysmon64, Sysmon]            # default service names: [sysmon] (-i installs Sysmon64 on x64)
     drivers: [SysmonDrv]
+    service_display_names: [Sysmon64, Sysmon]
 
   - id: elastic
     name: Elastic EDR
@@ -147,3 +153,4 @@ wsc_known:
 
 # Telemetry plumbing that is itself a target (DD-008): stopping it blinds the event-log sense.
 telemetry_services: [EventLog, wscsvc, AzureMonitorAgent]  # VERIFY-IN-LAB (AMA service name)
+telemetry_service_display_names: [Windows Event Log, Security Center]  # VERIFY-IN-LAB

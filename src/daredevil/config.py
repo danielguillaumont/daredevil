@@ -38,7 +38,7 @@ ENV_ALIASES: dict[str, str] = {
 
 
 class HeartbeatConfig(BaseModel):
-    """Per-host, per-sense rate baselines (BUILD_PLAN Â§6.1)."""
+    """Per-host, per-sense rate baselines (BUILD_PLAN §6.1)."""
 
     window_minutes: int = Field(15, gt=0)
     baseline_days: int = Field(7, gt=0)
@@ -102,7 +102,7 @@ class TripwireConfig(BaseModel):
 
 
 class EcholocationConfig(BaseModel):
-    """Cross-sense comparison (BUILD_PLAN Â§6.2)."""
+    """Cross-sense comparison (BUILD_PLAN §6.2)."""
 
     min_active_senses: int = Field(2, ge=1)
     other_senses: list[Sense] = ["network", "dns", "identity", "eventlog"]
@@ -115,7 +115,7 @@ class EcholocationConfig(BaseModel):
 
 
 class CorrelationConfig(BaseModel):
-    """Grouping findings into cases (BUILD_PLAN Â§6.4)."""
+    """Grouping findings into cases (BUILD_PLAN §6.4)."""
 
     case_window_minutes: int = Field(120, gt=0)
 

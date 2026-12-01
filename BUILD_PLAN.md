@@ -342,7 +342,7 @@ Every phase ends with a gate. Don't start the next phase until the gate passes. 
 ### Phase 1 (v0.1) — Hear the silence
 - [x] Heartbeat engine (§6.1) + DD-002 (reference, KQL, README)
 - [x] DD-005 (RTP disabled), DD-009 (log cleared): reference, KQL, Sigma, README
-- [ ] `LogAnalyticsSource` live implementation + `daredevil doctor`
+- [x] `LogAnalyticsSource` live implementation + `daredevil doctor`
 - [ ] Bicep: DCRs (Security events, System, Defender Operational, Sysmon), analytics rules for DD-002/005/009, Sentinel workbook (Radar v0)
 - [ ] `lab/README.md`: Hyper-V lab build (1–2 Windows 11 Pro VMs + optional Server 2022), MDE trial onboarding, Sysmon, AMA, audit policy
 - [ ] Kingpin guard (§7.1) with tests, then KP-DECEIVE-RTP, KP-ERASE-LOG

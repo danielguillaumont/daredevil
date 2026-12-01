@@ -14,3 +14,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Heartbeat engine and DD-002 per-source heartbeat gap.
 - Tripwire helpers, DD-005 Defender real-time protection disabled and DD-009 event log cleared
   (Sentinel KQL, Defender XDR KQL, Sigma).
+- Live `LogAnalyticsSource` (read-only queries, zero-filled readings, EventData parsing) and
+  `daredevil doctor` (config, detections, fixtures, workspace mode, DCRs, lab reachability).

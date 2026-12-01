@@ -99,6 +99,26 @@ def init(
     console.print(f"[green]wrote[/] {path}")
 
 
+DOCTOR_STYLE = {"ok": "green", "warn": "yellow", "fail": "red", "skip": "dim"}
+
+
+@app.command()
+def doctor(offline: OfflineOpt = None) -> None:
+    """Check config, detections, fixtures, live workspace tables/DCRs and lab reachability."""
+    from daredevil.doctor import run_doctor
+
+    checks = run_doctor(load_settings(), offline)
+    table = Table(title="daredevil doctor")
+    for col in ("Check", "Status", "Detail"):
+        table.add_column(col, overflow="fold")
+    for check in checks:
+        style = DOCTOR_STYLE[check.status]
+        table.add_row(check.name, f"[{style}]{check.status}[/]", check.detail)
+    console.print(table)
+    if any(c.status == "fail" for c in checks):
+        raise typer.Exit(1)
+
+
 @detections_app.command("validate")
 def detections_validate(
     directory: Annotated[

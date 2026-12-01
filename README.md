@@ -21,6 +21,11 @@ It ships as detection content for **Microsoft Defender for Endpoint / Defender X
 Microsoft Sentinel** (KQL, Bicep), with Sigma for portability, plus a small Python service.
 Nothing runs on the endpoint, so there is no agent for an attacker to kill.
 
+![Radar replay of the demo day (SIMULATED — fixture replay, not lab evidence): a laptop sleeps and stays quiet, then WFP filters cut WIN11-LAB-02's EDR off, DD-003 and DD-001 fire, the host pulses red, and the Verdict case file opens](docs/img/radar-demo.gif)
+
+*Above: `daredevil serve` replaying the bundled demo day. **SIMULATED — fixture replay, not
+lab evidence.** The 3-minute walkthrough is in [`docs/demo.md`](docs/demo.md).*
+
 ## How it works
 
 ```mermaid
@@ -61,7 +66,8 @@ flowchart LR
 | **Echolocation** | Is the host still active on network/DNS/identity while its EDR is silent? (flagship) | ✅ DD-001 |
 | **Scent** | Is a known EDR killer or vulnerable driver on the box? | ✅ DD-007 (LOLDrivers + Microsoft blocklist snapshot) |
 | **Kingpin** | Safe, reversible lab emulation that proves each detection | guard + 11 techniques (1 replay) |
-| **Radar / Verdict** | Live sense map; case file with containment advice | Radar API ✅ (`serve`, `hosts`); Verdict ✅ (`verdict`, offline without an API key); Radar web UI ✅ (`web/`, served by `serve`) |
+| **Radar** | Live map of every host and the state of each sense | ✅ web UI (`serve`), text view (`hosts`) |
+| **Verdict** | Case file: timeline, senses that disagreed, ATT&CK, containment advice | ✅ Claude with read-only tools, or rule-based offline |
 
 ## Quickstart (offline, no Azure needed)
 
@@ -76,8 +82,10 @@ uv run daredevil hunt --offline tests/fixtures/svc_stop      # Sysmon killed: fi
 uv run daredevil export sigma                                # pySigma-validated rules -> sigma-export/
 uv run daredevil hosts --demo                                # text Radar: one laptop asleep, one host blinded
 uv run daredevil verdict --demo                              # case file: senses, timeline, containment via network/identity
-uv run daredevil serve                                       # Radar API on http://127.0.0.1:8000/api (demo data)
 uv run daredevil doctor
+
+cd web && npm ci && npm run build && cd ..                   # once: build the Radar view
+uv run daredevil serve                                       # http://127.0.0.1:8000 (demo data)
 ```
 
 ```text
@@ -127,6 +135,29 @@ ATT&CK v20.1 ([ADR 0010](docs/decisions/0010-attack-v20.md)); `detections valida
 revoked IDs. Findings on one host within two hours are grouped into a **case** with one
 timeline.
 
+## Radar and Verdict
+
+The Radar view replays the hunt window frame by frame. Each host is a node with a ring of six
+sense segments: green at baseline, amber below it, red when silenced *and* explained by a
+detection, grey when quiet. A blinded host pulses red; a sleeping laptop just greys out.
+
+| Before the attack | Blinded vs asleep |
+|---|---|
+| ![Radar at 12:00, SIMULATED fixture replay: three hosts, every sense green](docs/img/radar-normal.png) | ![Radar at 15:00, SIMULATED fixture replay: WIN11-LAB-02 blinded with a red EDR segment, WIN11-LAB-01 asleep](docs/img/radar-blinded.png) |
+
+Clicking a case opens the **Verdict** case file: the timeline, which senses disagreed,
+ATT&CK, and containment that assumes the EDR can't act (network quarantine, identity session
+revocation), plus evidence preservation and the next KQL queries.
+
+![Verdict case file, SIMULATED fixture replay: headline, sense states, recommended containment and timeline](docs/img/radar-case.png)
+
+With `ANTHROPIC_API_KEY` set, Verdict asks Claude (`verdict.model`, default
+`claude-sonnet-5-5`) with read-only, case-scoped tools and a structured-output schema. The
+timeline always comes from the case, and nothing it recommends is executed. Without a key,
+or if the call fails, a rule-based builder writes the same case file
+([ADR 0012](docs/decisions/0012-verdict-loop.md); prompt-injection risks in the
+[threat model](docs/threat-model.md#verdict-ai-case-file)).
+
 ## Kingpin: prove it, don't claim it
 
 Every detection gets a lab emulation that uses only built-in Windows tooling, saves state
@@ -161,20 +192,32 @@ Safety is enforced in code, not by convention ([ADR 0009](docs/decisions/0009-ki
 ## Project layout
 
 ```
-src/daredevil/   CLI, config, models, sources (fixture + Log Analytics), senses, detections, kingpin
+src/daredevil/   CLI, config, models, sources, senses, detections, correlate, radar, verdict, kingpin
 detections/      DD-XXX-*/ detection content (YAML, KQL, Sigma, reference.py, README)
 deploy/          Bicep: DCR, generated analytics rules, Radar v0 workbook
+web/             Radar view (React, Vite, TypeScript strict, D3) + Playwright checks
 lab/             Hyper-V lab build, onboarding, Kingpin emulations, Pester tests
 tests/           unit + scenario tests, fixtures and their generator, live parity (opt-in)
-docs/decisions/  architecture decision records
-docs/architecture.md, docs/detections.md (generated), docs/threat-model.md, docs/demo.md
+docs/            architecture, detection catalog, threat model, demo script, ADRs, scorecards
 ```
+
+## Documentation
+
+| Doc | What |
+|---|---|
+| [Architecture](docs/architecture.md) | Senses, data flow, the four forms of a detection, the Kingpin loop |
+| [Detection catalog](docs/detections.md) | All 13 detections, generated from the detection folders |
+| [Threat model](docs/threat-model.md) | How an attacker would evade Daredevil, and the risks Daredevil adds |
+| [Demo script](docs/demo.md) | The 3-minute interview walkthrough |
+| [Decisions](docs/decisions/README.md) | Architecture decision records |
+| [Build report](docs/BUILD_REPORT.md) | What was built, test numbers, and what is still lab-pending |
 
 ## Development
 
 ```bash
 uv sync && uv run pre-commit install
 uv run ruff check . && uv run ruff format --check . && uv run mypy src && uv run pytest
+cd web && npm run lint && npm run typecheck && npm run build && npx playwright test   # Radar view
 ./lab/tools/Invoke-LabLint.ps1          # PowerShell static analysis (never executes lab scripts)
 ```
 

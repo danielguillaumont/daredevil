@@ -389,7 +389,7 @@ Every phase ends with a gate. Don't start the next phase until the gate passes. 
 - [x] Verdict: evidence bundle → Anthropic API with **read-only** KQL tools → JSON case file (summary, timeline, senses, ATT&CK, containment via network/identity controls since the agent is blind) → markdown render. Offline mode uses a canned response fixture.
 - [x] `daredevil demo`: offline end-to-end story from §11
 - [x] docs: architecture, detection catalog (generated), threat model, demo script
-- [ ] Record demo GIF/video; polish README (badges, scorecard, screenshots)
+- [x] Record demo GIF/video; polish README (badges, scorecard, screenshots)
 - **Gate:** `daredevil demo` runs clean on a fresh clone with no Azure; live demo runs in the lab in under 3 minutes. Tag `v1.0.0`.
 
 ---

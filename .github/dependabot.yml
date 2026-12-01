@@ -10,12 +10,19 @@ updates:
       python-minor:
         update-types: [minor, patch]
 
+  # Major npm bumps usually need migration work (TypeScript 7 broke typescript-eslint's peer
+  # range, PR #7), so they are skipped here and done by hand. Minor and patch bumps arrive as
+  # one weekly PR.
   - package-ecosystem: npm
     directory: /web
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
     groups:
       web-minor:
+        patterns: ["*"]
         update-types: [minor, patch]
 
   - package-ecosystem: github-actions

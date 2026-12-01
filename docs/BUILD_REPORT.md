@@ -16,7 +16,7 @@ below is a fixture replay.
 | 0 + 1: Hear the silence | [v0.1.0](https://github.com/danielguillaumont/daredevil/releases/tag/v0.1.0) | [#1](https://github.com/danielguillaumont/daredevil/pull/1) | 21 | 173 | Scaffold, models, fixture generator, registry and scenario harness, Heartbeat + DD-002, DD-005, DD-009, Log Analytics source, `doctor`, Bicep deploy, Kingpin guard, lab scripts |
 | 2: Tripwires | [v0.2.0](https://github.com/danielguillaumont/daredevil/releases/tag/v0.2.0) | [#2](https://github.com/danielguillaumont/daredevil/pull/2) | 18 | 264 | Security products catalog, DD-003/004/006/008/010/011/013, 7 Kingpin techniques, case correlation, Sigma export, ATT&CK v20.1 snapshot |
 | 3: See without eyes | [v0.3.0](https://github.com/danielguillaumont/daredevil/releases/tag/v0.3.0) | [#3](https://github.com/danielguillaumont/daredevil/pull/3) | 9 | 325 | Host identity, Echolocation + DD-001, Scent + DD-007, DD-012, KP-KILL-DRIVER (source only), KP-ERASE-ETW, `kingpin run/all`, scorecards |
-| 4: Fight back | v1.0.0 | #4 | PHASE4_COMMITS | 361 | Radar API and web view, Verdict, `daredevil demo`, docs, screenshots and GIF |
+| 4: Fight back | v1.0.0 | #4 | 26 | 364 | Radar API and web view, Verdict, `daredevil demo`, docs, screenshots and GIF |
 
 The pytest counts come from `pytest --collect-only` at each tag (the 3 opt-in live tests are
 excluded). Commit counts exclude merge commits.
@@ -25,19 +25,19 @@ excluded). Commit counts exclude merge commits.
 
 | Check | Result |
 |---|---|
-| pytest (offline suite) | ubuntu-latest: 361 passed, 3 deselected (the opt-in live tests), none skipped. windows-latest: 361 passed, 3 deselected, none skipped |
-| Coverage, total (statements and branches, `src/daredevil` and `detections/`) | 92% (4031 statements, 253 missed; 1078 branches, 85 partial), the same on both OSes |
+| pytest (offline suite) | ubuntu-latest: 364 passed, 3 deselected (the opt-in live tests), none skipped. windows-latest: 364 passed, 3 deselected, none skipped |
+| Coverage, total (statements and branches, `src/daredevil` and `detections/`) | 92% (4055 statements, 254 missed; 1082 branches, 85 partial), the same on both OSes |
 | Coverage gate: `senses/`, `detections/` (package and the 13 `reference.py`), `kingpin/guard.py` (≥ 85%) | 97% (1309 statements, 28 missed). Per file: senses `echolocation` 99%, `heartbeat` 100%, `scent` 96%, `tripwire` 98%; detections `context` 100%, `registry` 99%, `runner` 97%, `reference.py` files 89% to 100%. A per-directory total is not reported |
-| `kingpin/guard.py` | 100% (110 statements, 26 branches, none missed) |
+| `kingpin/guard.py` | 100% (110 statements, 26 branches, none missed), enforced by its own `--fail-under=100` gate |
 | ruff, ruff format, mypy `--strict` on `src/` | clean |
 | PSScriptAnalyzer on `lab/` | clean (CI, pwsh 7) |
-| Pester (every system-changing cmdlet mocked) | 107 tests in 73 `It` blocks, green on CI |
+| Pester (every system-changing cmdlet mocked) | 107 passed, 0 failed, 0 skipped |
 | Radar view | ESLint, strict `tsc`, Vite build, 4 Playwright checks of the demo story |
 | Detection schema, Sigma (pySigma), scorecards, fixtures, catalog | all `--check`s pass in CI |
 | `daredevil deploy sentinel --what-if` | 13 analytics rules generated; `bicep build` ok |
 | Fresh clone (`uv sync`, `uv run daredevil demo`, `npm ci && npm run build`) | passes, with `DAREDEVIL_WORKSPACE_ID` and `ANTHROPIC_API_KEY` unset |
 
-Figures are from the CI run of PR #4 (run 46681724716, commit `f19566f`). CI runs on ubuntu-latest and windows-latest (pytest), windows-latest (PowerShell) and
+Figures are from the final CI run of PR #4 (run 46691552388, commit `063738f`). CI runs on ubuntu-latest and windows-latest (pytest), windows-latest (PowerShell) and
 ubuntu-latest (lint, Bicep, web).
 
 ## What is still pending

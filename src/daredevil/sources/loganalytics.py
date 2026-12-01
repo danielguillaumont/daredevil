@@ -8,7 +8,6 @@ Queries are read-only.
 
 from __future__ import annotations
 
-import ipaddress
 import json
 from collections import defaultdict
 from collections.abc import Iterable
@@ -18,9 +17,13 @@ from typing import Any, Protocol
 import structlog
 from defusedxml import ElementTree
 
+from daredevil.config import HostMapConfig
 from daredevil.models import SENSES, Host, Sense, SenseReading, TelemetryEvent
 from daredevil.sources import kql
 from daredevil.sources.fixture import channel_sense
+from daredevil.sources.hostmap import HostMap, IdentityFact, is_ip, short_host
+
+__all__ = ["LogAnalyticsSource", "parse_event_data", "short_host"]
 
 log = structlog.get_logger(__name__)
 
@@ -66,18 +69,6 @@ class AzureLogsRunner:
         return rows
 
 
-def short_host(name: str) -> str:
-    return name.split(".")[0].upper() if name else ""
-
-
-def _is_ip(value: str) -> bool:
-    try:
-        ipaddress.ip_address(value)
-    except ValueError:
-        return False
-    return True
-
-
 def _as_datetime(value: Any) -> datetime:
     if isinstance(value, datetime):
         return value if value.tzinfo else value.replace(tzinfo=UTC)
@@ -120,6 +111,7 @@ class LogAnalyticsSource:
         runner: QueryRunner | None = None,
         timeout_s: int = 120,
         now: datetime | None = None,
+        hostmap: HostMapConfig | None = None,
     ) -> None:
         if not workspace_id:
             raise ValueError("workspace_id is required for live mode")
@@ -130,6 +122,8 @@ class LogAnalyticsSource:
         self._runner = runner
         self._now = now
         self._hosts: list[Host] | None = None
+        self._hostmap_cfg = hostmap
+        self._host_map: HostMap | None = None
 
     @property
     def runner(self) -> QueryRunner:
@@ -181,7 +175,7 @@ class LogAnalyticsSource:
             if str(row.get("DeviceType") or "").lower() == "server":
                 entry["kind"] = "server"
             ip = str(row.get("Ip") or "")
-            if ip and _is_ip(ip):
+            if ip and is_ip(ip):
                 entry["ips"].add(ip)
             entry["tags"].update(_parse_tags(row.get("Tags")))
         self._hosts = [
@@ -192,20 +186,29 @@ class LogAnalyticsSource:
         ]
         return self._hosts
 
-    def _resolver(self) -> dict[str, str]:
-        mapping: dict[str, str] = {}
-        for host in self.hosts():
-            mapping[host.host_id] = host.host_id
-            for ip in host.ips:
-                mapping[ip] = host.host_id
-        return mapping
-
-    def _resolve(self, key: str, mapping: dict[str, str]) -> str | None:
-        if not key:
-            return None
-        if _is_ip(key):
-            return mapping.get(key)  # unknown IPs are not attributed to any host
-        return short_host(key)
+    def host_map(self) -> HostMap:
+        """Inventory plus time-stamped IP claims (BUILD_PLAN §3.2)."""
+        if self._host_map is not None:
+            return self._host_map
+        start, end = self.time_range()
+        known = {h.host_id for h in self.hosts()}
+        facts = []
+        for row in self.runner.run(
+            kql.ip_claims_query(start, end, self._window_minutes), start, end
+        ):
+            host_id, ip = short_host(str(row.get("Name") or "")), str(row.get("Ip") or "")
+            if host_id in known and is_ip(ip):
+                facts.append(
+                    IdentityFact(
+                        time=_as_datetime(row["Time"]),
+                        host_id=host_id,
+                        kind="ip",
+                        value=ip,
+                        source=str(row.get("Source") or "live"),
+                    )
+                )
+        self._host_map = HostMap(self.hosts(), facts, self._hostmap_cfg)
+        return self._host_map
 
     # ------------------------------------------------------------------ readings
 
@@ -221,20 +224,24 @@ class LogAnalyticsSource:
         wanted = [s for s in SENSES if senses is None or s in set(senses)]
         if by_channel:
             wanted = [s for s in wanted if s in ("eventlog", "sysmon")]
-        mapping = self._resolver()
+        host_map = self.host_map()
         host_ids = [host_id] if host_id else [h.host_id for h in self.hosts()]
         start, end = self._floor(start), end
         counts: dict[tuple[str, str, str, datetime], int] = defaultdict(int)
+        confidence: dict[tuple[str, str, str, datetime], float] = {}
         channels: dict[str, set[str]] = defaultdict(set)
         for sense in wanted:
             query = kql.sense_counts(sense, start, end, self._window_minutes)
             for row in self.runner.run(query, start, end):
-                hid = self._resolve(str(row.get("HostKey") or ""), mapping)
+                window = self._floor(_as_datetime(row["Window"]))
+                res = host_map.attribute(str(row.get("HostKey") or ""), window)
+                hid = res.host_id
                 if hid is None or hid not in host_ids:
                     continue
                 channel = str(row.get("Channel") or "")
-                window = self._floor(_as_datetime(row["Window"]))
-                counts[(hid, sense, channel if by_channel else "", window)] += int(row["Count"])
+                key = (hid, sense, channel if by_channel else "", window)
+                counts[key] += int(row["Count"])
+                confidence[key] = min(confidence.get(key, 1.0), res.confidence)
                 if by_channel and channel:
                     channels[hid].add(channel)
         out: list[SenseReading] = []
@@ -262,6 +269,7 @@ class LogAnalyticsSource:
                             sense=sense,
                             window_start=window,
                             event_count=counts.get((hid, sense, "", window), 0),
+                            mapping_confidence=confidence.get((hid, sense, "", window), 1.0),
                         )
                         for sense in wanted
                     )
@@ -279,14 +287,15 @@ class LogAnalyticsSource:
         tables: Iterable[str] | None = None,
         event_ids: Iterable[int] | None = None,
     ) -> list[TelemetryEvent]:
-        mapping = self._resolver()
+        host_map = self.host_map()
         ids = list(event_ids) if event_ids is not None else None
         out: list[TelemetryEvent] = []
         for table in tables if tables is not None else kql.NOTABLE_TABLES:
             if table not in kql.HOST_COLUMN:
                 continue  # tables this source can't serve (e.g. fixture-only) return nothing
             for row in self.runner.run(kql.events_query(table, start, end, ids), start, end):
-                hid = self._resolve(str(row.get("HostKey") or ""), mapping)
+                at = _as_datetime(row["Time"]) if row.get("Time") else None
+                hid = host_map.attribute(str(row.get("HostKey") or ""), at).host_id
                 if hid is None or (host_id is not None and hid != host_id):
                     continue
                 out.append(_row_to_event(table, hid, row))

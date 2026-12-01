@@ -368,7 +368,7 @@ Every phase ends with a gate. Don't start the next phase until the gate passes. 
 - [ ] ⏳ LIVE-PENDING: Sentinel accepts the ATT&CK v16 translation (T1562 / DefenseEvasion) of the v20.1 IDs (ADR 0010)
 
 ### Phase 3 (v0.3) — See without eyes
-- [ ] Host identity resolution (§3.2)
+- [x] Host identity resolution (§3.2)
 - [ ] Echolocation engine (§6.2) + DD-001 (flagship; extra tests for the laptop-sleep, VPN-off and reboot false-positive cases)
 - [ ] Scent: `scent update`, DD-007, benign test driver + KP-KILL-DRIVER (document test-signing setup)
 - [ ] DD-012 + KP-ERASE-ETW

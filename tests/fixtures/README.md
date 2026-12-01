@@ -45,6 +45,9 @@ for Windows services.
   hosts.jsonl       one Host per line
   telemetry.jsonl   {"host_id", "window_start", "senses": {...}, "channels": {...}}
   events.jsonl      one TelemetryEvent per line (Sentinel-shaped: table, event_id, fields)
+  identities.jsonl  optional: IdentityFact rows (host X claimed IP Y at time T)
+  observations.jsonl optional: counts keyed by a raw host key (IP, FQDN, device ID); resolved
+                    through sources/hostmap.py exactly like live rows
 ```
 
 A window with no telemetry row means zero on every sense. Scenarios set `base: ../baseline` and

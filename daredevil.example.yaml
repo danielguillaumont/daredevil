@@ -44,6 +44,15 @@ echolocation:                   # BUILD_PLAN §6.2
   max_confidence: 0.99
   min_hostmap_confidence: 0.8   # host identity mappings below this are ignored
 
+hostmap:                        # BUILD_PLAN §3.2: how far to trust each host key
+  ip_fresh_minutes: 30          # an IP claimed this recently by one host is trusted
+  ip_window_minutes: 120        # older IP claims attribute nothing
+  ip_fresh: 0.85                # confidence: one recent claimant
+  ip_stale: 0.65                # one claimant, older than ip_fresh_minutes
+  ip_shared: 0.55               # several hosts claimed the IP in the window (DHCP/VPN reuse)
+  ip_static: 0.6                # IP known only from an untimed inventory snapshot
+  min_confidence: 0.5           # rows resolved below this are not attributed to any host
+
 correlation:                    # BUILD_PLAN §6.4
   case_window_minutes: 120
 

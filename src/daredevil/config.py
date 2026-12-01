@@ -114,6 +114,22 @@ class EcholocationConfig(BaseModel):
     min_hostmap_confidence: float = Field(0.8, ge=0, le=1)
 
 
+class HostMapConfig(BaseModel):
+    """How far to trust each kind of host key (BUILD_PLAN §3.2, ``sources/hostmap.py``)."""
+
+    ip_fresh_minutes: int = Field(30, gt=0, description="An IP claim this recent is trusted.")
+    ip_window_minutes: int = Field(
+        120, gt=0, description="Claims older than this no longer attribute an IP at all."
+    )
+    ip_fresh: float = Field(0.85, ge=0, le=1)
+    ip_stale: float = Field(0.65, ge=0, le=1)
+    ip_shared: float = Field(0.55, ge=0, le=1)
+    ip_static: float = Field(0.6, ge=0, le=1)
+    min_confidence: float = Field(
+        0.5, ge=0, le=1, description="Rows resolved below this are not attributed to any host."
+    )
+
+
 class CorrelationConfig(BaseModel):
     """Grouping findings into cases (BUILD_PLAN §6.4)."""
 
@@ -174,6 +190,7 @@ class Settings(BaseSettings):
     heartbeat: HeartbeatConfig = Field(default_factory=HeartbeatConfig)
     tripwire: TripwireConfig = Field(default_factory=TripwireConfig)
     echolocation: EcholocationConfig = Field(default_factory=EcholocationConfig)
+    hostmap: HostMapConfig = Field(default_factory=HostMapConfig)
     correlation: CorrelationConfig = Field(default_factory=CorrelationConfig)
     hunt: HuntConfig = Field(default_factory=HuntConfig)
     kingpin: KingpinConfig = Field(default_factory=KingpinConfig)

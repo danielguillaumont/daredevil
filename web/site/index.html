@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#09090c" />
+    <title>Daredevil: detect EDR blinding by treating silence as a signal</title>
+    <meta
+      name="description"
+      content="Open-source detection content for Microsoft Sentinel and Defender XDR that catches attacks which kill, silence, deceive or erase the EDR, by cross-checking independent telemetry senses. Every detection is proven by a safe lab emulation."
+    />
+    <link rel="canonical" href="%SITE_URL%" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Daredevil" />
+    <meta property="og:title" content="Daredevil: silence is a signal" />
+    <meta
+      property="og:description"
+      content="Detects EDR blinding (kill, silence, deceive, erase) by cross-checking independent telemetry senses in Microsoft Sentinel and Defender XDR."
+    />
+    <meta property="og:url" content="%SITE_URL%" />
+    <meta property="og:image" content="%SITE_URL%social-preview.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="Daredevil: silence is a signal. Sonar rings with one host's EDR gone silent." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Daredevil: silence is a signal" />
+    <meta
+      name="twitter:description"
+      content="Detects EDR blinding by cross-checking independent telemetry senses in Microsoft Sentinel and Defender XDR."
+    />
+    <meta name="twitter:image" content="%SITE_URL%social-preview.png" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script type="module" src="./site.ts"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="nav">
+      <a class="logo" href="./" aria-label="Daredevil home">
+        <img src="../src/assets/logo-mark.svg" alt="" width="32" height="32" />
+        <span>DARE<b>DEVIL</b></span>
+      </a>
+      <nav aria-label="Sections">
+        <a href="#problem">Problem</a>
+        <a href="#how">How it works</a>
+        <a href="#catalog">Detections</a>
+        <a href="#status">Status</a>
+        <a href="https://github.com/danielguillaumont/daredevil">GitHub</a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Detection engineering · Sentinel + Defender XDR</p>
+          <h1>Silence is <em>a signal.</em></h1>
+          <p class="lede">
+            Attackers blind the EDR before they act. Daredevil notices the silence: it cross-checks independent telemetry
+            senses and flags a host that has stopped talking to its EDR while it keeps talking to everything else.
+          </p>
+          <div class="cta">
+            <a class="btn primary" href="demo/">Try the live demo</a>
+            <a class="btn" href="https://github.com/danielguillaumont/daredevil">View on GitHub</a>
+            <a class="btn ghost" href="https://github.com/danielguillaumont/daredevil/releases/latest">Release v%VERSION%</a>
+          </div>
+          <p class="fine">Open source (Apache-2.0). Runs offline on synthetic fixtures; no Azure needed to try it.</p>
+        </div>
+        <figure class="sonar" aria-labelledby="sonar-cap">
+          <div class="sonar-stage">
+          <svg viewBox="0 0 400 400" role="img" aria-labelledby="sonar-title">
+            <title id="sonar-title">
+              A sonar sweep over three hosts: one healthy, one asleep and silent on every sense, one blinded, whose EDR is
+              silent while its other senses keep answering.
+            </title>
+            <g class="rings" fill="none">
+              <circle cx="200" cy="200" r="180" />
+              <circle cx="200" cy="200" r="130" />
+              <circle cx="200" cy="200" r="80" class="dark" />
+              <circle cx="200" cy="200" r="30" />
+            </g>
+            <circle cx="200" cy="200" r="6" class="core" />
+            <g class="host ok" transform="translate(98 128)">
+              <circle r="15" class="host-bg" />
+              <circle r="10" class="seg" />
+              <text y="34">DC · ok</text>
+            </g>
+            <g class="host asleep" transform="translate(300 116)">
+              <circle r="15" class="host-bg" />
+              <circle r="10" class="seg" />
+              <text y="34">LAB-01 · asleep</text>
+            </g>
+            <g class="host blinded" transform="translate(262 302)">
+              <circle r="15" class="host-bg" />
+              <path class="seg edr" d="M0 -10 A10 10 0 0 1 8.66 -5" />
+              <path class="seg live" d="M8.66 -5 A10 10 0 1 1 0 -10" />
+              <text y="38">LAB-02 · blinded</text>
+            </g>
+          </svg>
+          <!-- Animated layers are HTML elements so the browser composites them off the main thread. -->
+          <div class="sweep-layer" aria-hidden="true">
+            <svg viewBox="0 0 400 400">
+              <defs>
+                <linearGradient id="sweep-grad" gradientUnits="userSpaceOnUse" x1="200" y1="20" x2="40" y2="120">
+                  <stop offset="0" class="stop-a" />
+                  <stop offset="1" class="stop-b" />
+                </linearGradient>
+              </defs>
+              <path d="M200 200 L200 20 A180 180 0 0 0 44.1 110 Z" fill="url(#sweep-grad)" />
+              <line x1="200" y1="200" x2="200" y2="20" />
+            </svg>
+          </div>
+          <div class="pulse-layer" aria-hidden="true"></div>
+          </div>
+          <figcaption id="sonar-cap">
+            Green: senses answering. Grey: asleep, quiet everywhere. Red: the EDR alone has gone silent.
+          </figcaption>
+        </figure>
+      </section>
+
+      <section id="problem" class="band">
+        <h2>The problem: blind the EDR, then act</h2>
+        <p class="section-lede">
+          An attacker who wants to stay hidden goes after the sensor first. Once it is blind, the EDR console looks calm,
+          because the one component that would raise the alarm can no longer speak. There are four ways to do it, and all
+          four are used in real intrusions.
+        </p>
+        <ol class="families">
+          <li>
+            <h3><span>01</span> Kill</h3>
+            <p class="what">Stop the sensor: stop its service, or load a vulnerable signed driver to terminate it from the kernel.</p>
+            <p>
+              AuKill loads an outdated Microsoft-signed Process Explorer driver to end EDR processes before ransomware runs
+              (<a href="https://www.sophos.com/en-us/blog/aukill-edr-killer-malware-abuses-process-explorer-driver">Sophos X-Ops</a>).
+              EDRKillShifter does the same for RansomHub and, later, several other ransomware groups
+              (<a href="https://www.sophos.com/en-us/blog/edr-kill-shifter">Sophos X-Ops</a>).
+            </p>
+            <p class="covered">Covered by <!-- @family:kill --></p>
+          </li>
+          <li>
+            <h3><span>02</span> Silence</h3>
+            <p class="what">Cut it off: the sensor keeps running but can no longer reach its cloud.</p>
+            <p>
+              EDRSilencer adds Windows Filtering Platform rules that block EDR processes' outbound traffic, and was seen in
+              the wild in 2024
+              (<a href="https://www.trendmicro.com/en_ca/research/24/j/edrsilencer-disrupting-endpoint-security-solutions.html">Trend Micro</a>).
+            </p>
+            <p class="covered">Covered by <!-- @family:silence --></p>
+          </li>
+          <li>
+            <h3><span>03</span> Deceive</h3>
+            <p class="what">Feed it a lie: switch protections off, or convince Windows a different product is in charge.</p>
+            <p>
+              defendnot registers a fake antivirus with Windows Security Center, so Defender Antivirus steps aside on its
+              own
+              (<a href="https://www.huntress.com/blog/defendnot-detecting-malicious-security-product-bypass-techniques">Huntress</a>).
+            </p>
+            <p class="covered">Covered by <!-- @family:deceive --></p>
+          </li>
+          <li>
+            <h3><span>04</span> Erase</h3>
+            <p class="what">Remove what it wrote: clear logs, weaken audit policy, tamper with Sysmon.</p>
+            <p>
+              Clearing Windows event logs is documented for APT28, APT41, Volt Typhoon, BlackCat and NotPetya, among dozens
+              of others (<a href="https://attack.mitre.org/techniques/T1685/005/">MITRE ATT&amp;CK T1685.005</a>).
+            </p>
+            <p class="covered">Covered by <!-- @family:erase --></p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="how" class="band">
+        <h2>Silence is the signal</h2>
+        <div class="split">
+          <div>
+            <p>
+              When an EDR goes quiet, the Defender portal shows the device as inactive. That is also exactly what a laptop
+              in a backpack looks like. Daredevil resolves the ambiguity with one observation:
+            </p>
+            <blockquote>
+              A sleeping or powered-off machine is silent on <strong>every</strong> sense at once. A blinded one keeps
+              talking.
+            </blockquote>
+            <p>
+              Each Windows host is observed through independent <em>senses</em> that an attacker on the box can't all
+              switch off: the EDR itself, Windows event logs, Sysmon, network, DNS and identity. The last three are
+              recorded by other machines (firewalls, DNS servers, Entra ID), so the host keeps leaving tracks there even when
+              its own sensor is dead. Daredevil doesn't need to know <em>how</em> the EDR was blinded, so it also catches
+              techniques no specific rule covers.
+            </p>
+          </div>
+          <div class="table-wrap">
+            <table class="senses">
+              <caption>
+                Two quiet EDR consoles, two different stories
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Sense</th>
+                  <th scope="col">Laptop, lid closed</th>
+                  <th scope="col">Blinded host</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">EDR</th><td class="q">silent</td><td class="x">silent</td></tr>
+                <tr><th scope="row">Event logs</th><td class="q">silent</td><td class="y">active</td></tr>
+                <tr><th scope="row">Sysmon</th><td class="q">silent</td><td class="y">active</td></tr>
+                <tr><th scope="row">Network</th><td class="q">silent</td><td class="y">active</td></tr>
+                <tr><th scope="row">DNS</th><td class="q">silent</td><td class="y">active</td></tr>
+                <tr><th scope="row">Identity</th><td class="q">silent</td><td class="y">active</td></tr>
+              </tbody>
+              <tfoot>
+                <tr><th scope="row">Verdict</th><td>asleep, no alert</td><td class="x">blinded: DD-001</td></tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
+        <h3 class="sub">Four modules, one question each</h3>
+        <ul class="modules">
+          <li>
+            <h4>Echolocation</h4>
+            <p>Is the host still active on network, DNS or identity while its EDR is silent? The flagship cross-sense rule.</p>
+          </li>
+          <li>
+            <h4>Heartbeat</h4>
+            <p>Has one of a host's sources gone quieter than its own baseline while the others carry on?</p>
+          </li>
+          <li>
+            <h4>Tripwire</h4>
+            <p>Did someone touch the controls used to blind sensors: WFP filters, Security Center, Defender settings, audit policy, logs?</p>
+          </li>
+          <li>
+            <h4>Scent</h4>
+            <p>Is a known EDR killer or vulnerable driver on the box, by LOLDrivers and Microsoft's driver blocklist?</p>
+          </li>
+        </ul>
+        <p class="aside">
+          Around them: <strong>Radar</strong> maps every host and the state of each sense, <strong>Verdict</strong> writes
+          the case file (timeline, the senses that disagreed, ATT&amp;CK, containment through network and identity, since
+          the EDR can't be trusted), and <strong>Kingpin</strong> proves every rule in a lab. Verdict only recommends; it
+          never acts.
+        </p>
+      </section>
+
+      <section id="architecture" class="band">
+        <h2>Architecture</h2>
+        <p class="section-lede">
+          There is no Daredevil agent on the endpoint. It reads the telemetry that Defender, the Azure Monitor Agent and
+          Sysmon already send, and watches those pipelines for going quiet too.
+        </p>
+        <figure class="arch">
+          <div class="arch-scroll">
+            <svg viewBox="0 0 960 420" role="img" aria-labelledby="arch-title">
+              <title id="arch-title">
+                Windows hosts and the network, DNS and identity services around them send telemetry to Sentinel and Log
+                Analytics. KQL analytics rules raise Sentinel incidents. The Daredevil service runs read-only queries (or
+                reads offline fixtures) through Heartbeat, Tripwire, Echolocation and Scent, producing findings grouped
+                into cases, a Verdict case file and the Radar view. Kingpin lab emulations prove the alerts.
+              </title>
+              <defs>
+                <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M0 0 L10 5 L0 10 z" class="arrowhead" />
+                </marker>
+              </defs>
+              <g class="grp">
+                <rect x="20" y="20" width="200" height="180" rx="12" />
+                <text x="36" y="44">Windows host (no agent)</text>
+                <rect x="20" y="220" width="200" height="180" rx="12" />
+                <text x="36" y="244">Around the host</text>
+                <rect x="510" y="110" width="270" height="290" rx="12" class="dd" />
+                <text x="526" y="134" class="dd-title">Daredevil service (read-only)</text>
+              </g>
+              <g class="node">
+                <rect x="40" y="60" width="160" height="34" rx="7" /><text x="120" y="82">MDE sensor</text>
+                <rect x="40" y="106" width="160" height="34" rx="7" /><text x="120" y="128">Event logs</text>
+                <rect x="40" y="152" width="160" height="34" rx="7" /><text x="120" y="174">Sysmon</text>
+                <rect x="40" y="260" width="160" height="34" rx="7" /><text x="120" y="282">Firewall / network</text>
+                <rect x="40" y="306" width="160" height="34" rx="7" /><text x="120" y="328">DNS server</text>
+                <rect x="40" y="352" width="160" height="34" rx="7" /><text x="120" y="374">Entra ID / AD</text>
+                <rect x="290" y="170" width="150" height="60" rx="9" class="store" /><text x="365" y="196">Sentinel /</text><text x="365" y="214">Log Analytics</text>
+                <rect x="290" y="40" width="150" height="46" rx="9" /><text x="365" y="68">Sentinel incidents</text>
+                <rect x="290" y="330" width="150" height="46" rx="9" class="store" /><text x="365" y="358">Offline fixtures</text>
+                <rect x="510" y="30" width="270" height="46" rx="9" class="kp" /><text x="645" y="58">Kingpin: lab emulations</text>
+                <rect x="530" y="148" width="230" height="52" rx="8" /><text x="645" y="170" class="b">Echolocation</text><text x="645" y="188" class="s">alive, but EDR-silent</text>
+                <rect x="530" y="208" width="230" height="52" rx="8" /><text x="645" y="230" class="b">Heartbeat</text><text x="645" y="248" class="s">quieter than its baseline</text>
+                <rect x="530" y="268" width="230" height="52" rx="8" /><text x="645" y="290" class="b">Tripwire</text><text x="645" y="308" class="s">controls touched</text>
+                <rect x="530" y="328" width="230" height="52" rx="8" /><text x="645" y="350" class="b">Scent</text><text x="645" y="368" class="s">killer drivers</text>
+                <rect x="820" y="140" width="125" height="52" rx="8" class="out" /><text x="882" y="162" class="b">Findings</text><text x="882" y="180" class="s">grouped into cases</text>
+                <rect x="820" y="220" width="125" height="52" rx="8" class="out" /><text x="882" y="242" class="b">Verdict</text><text x="882" y="260" class="s">case file</text>
+                <rect x="820" y="300" width="125" height="52" rx="8" class="out" /><text x="882" y="322" class="b">Radar</text><text x="882" y="340" class="s">host map</text>
+              </g>
+              <g class="edge" marker-end="url(#arrow)">
+                <path d="M200 77 L290 192" />
+                <path d="M200 123 L290 198" />
+                <path d="M200 169 L290 204" />
+                <path d="M200 277 L290 212" />
+                <path d="M200 323 L290 218" />
+                <path d="M200 369 L290 224" />
+                <path d="M365 170 L365 88" />
+                <path d="M440 200 L510 200" />
+                <path d="M440 353 L510 353" />
+                <path d="M780 200 L818 170" />
+                <path d="M780 250 L818 246" />
+                <path d="M780 300 L818 324" />
+              </g>
+              <path class="edge dashed" marker-end="url(#arrow)" d="M510 53 L442 60" />
+              <g class="label">
+                <text x="372" y="134">KQL rules</text>
+                <text x="475" y="192">read-only KQL</text>
+                <text x="452" y="44">proves</text>
+              </g>
+            </svg>
+          </div>
+        </figure>
+      </section>
+
+      <section id="kingpin" class="band">
+        <h2>Every detection is proven by Kingpin</h2>
+        <p class="section-lede">
+          A detection that has never fired is a hypothesis. Kingpin runs a safe, reversible emulation of each technique on a
+          lab host, waits for the expected alert, and records the result in a scorecard.
+        </p>
+        <ol class="steps">
+          <li>
+            <h3>Lab hosts only</h3>
+            <p>
+              A guard refuses any host that isn't both on the configured allow-list and carrying the
+              <code>daredevil-lab</code> marker. There is no <code>--force</code> flag.
+            </p>
+          </li>
+          <li>
+            <h3>Built-in tools, no offensive code</h3>
+            <p>
+              Emulations use Windows' own cmdlets and tools (firewall cmdlets, <code>Set-MpPreference</code>,
+              <code>wevtutil</code>, <code>auditpol</code>, service control). The driver technique uses a benign, self-built,
+              test-signed driver: no real vulnerable driver is ever included or loaded.
+            </p>
+          </li>
+          <li>
+            <h3>Reversible and audited</h3>
+            <p>
+              Each technique ships a <code>revert.ps1</code>, and the runner refuses one without it. Every run is appended to
+              an audit log.
+            </p>
+          </li>
+          <li>
+            <h3>Scored, never assumed</h3>
+            <p>
+              The lab scorecard holds only real runs. Fixture replays go in a separate scorecard, labelled
+              <strong>SIMULATED: fixture replay, not lab evidence</strong>.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="catalog" class="band">
+        <h2>Detection catalog</h2>
+        <p class="section-lede">
+          %DETECTIONS% detections, generated from each <code>detection.yaml</code> when this page was built. Each folder
+          holds the Sentinel KQL, a Python reference implementation, scenario tests, a Kingpin mapping and a README with
+          triage steps.
+        </p>
+        <ul class="catalog">
+          <!-- @catalog -->
+        </ul>
+      </section>
+
+      <section id="status" class="band">
+        <h2>Status, honestly</h2>
+        <p class="section-lede">
+          What is proven offline and what still needs a lab. The lab scorecard only counts real Kingpin runs, and nothing
+          simulated is ever presented as lab evidence.
+        </p>
+        <ul class="stats">
+          <!-- @status -->
+        </ul>
+        <p class="aside">
+          Also LIVE-PENDING: the Azure paths (<code>hunt --since</code>, <code>doctor</code>, the Bicep deployment) and
+          Verdict's Claude tool loop are tested against mocked clients only. The full list is in the
+          <a href="https://github.com/danielguillaumont/daredevil/blob/main/docs/BUILD_REPORT.md">build report</a>.
+        </p>
+      </section>
+
+      <section id="quickstart" class="band">
+        <h2>Quickstart</h2>
+        <p class="section-lede">
+          Offline, on synthetic fixtures. You need <a href="https://docs.astral.sh/uv/">uv</a> and git; Node.js 20+ for the
+          Radar web view.
+        </p>
+        <pre><code>git clone https://github.com/danielguillaumont/daredevil.git
+cd daredevil
+uv sync
+uv run daredevil demo                                      # the 3-minute story
+uv run daredevil hunt --offline tests/fixtures/blinded_wfp  # EDR silenced, host still busy
+uv run daredevil hunt --offline tests/fixtures/laptop_sleep # lid closed: no alert
+uv run daredevil verdict --demo                             # the case file</code></pre>
+        <ul class="links">
+          <li><a href="https://github.com/danielguillaumont/daredevil#readme">README</a></li>
+          <li><a href="https://github.com/danielguillaumont/daredevil/blob/main/docs/detections.md">Detection catalog</a></li>
+          <li><a href="https://github.com/danielguillaumont/daredevil/blob/main/docs/threat-model.md">Threat model</a></li>
+          <li><a href="https://github.com/danielguillaumont/daredevil/blob/main/docs/demo.md">Demo script</a></li>
+          <li><a href="https://github.com/danielguillaumont/daredevil/blob/main/deploy/README.md">Deploy to Sentinel</a></li>
+          <li><a href="https://github.com/danielguillaumont/daredevil/releases">Releases</a></li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p>
+        <img src="../src/assets/logo-mark.svg" alt="" width="20" height="20" />
+        Daredevil v%VERSION% · Apache-2.0 ·
+        <a href="https://github.com/danielguillaumont/daredevil">github.com/danielguillaumont/daredevil</a>
+      </p>
+      <p class="fine">
+        An independent open-source project, not affiliated with or endorsed by Microsoft or Marvel. Demo data is
+        synthetic.
+      </p>
+    </footer>
+  </body>
+</html>

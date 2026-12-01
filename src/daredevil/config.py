@@ -14,7 +14,7 @@ import os
 from datetime import datetime
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import (
@@ -195,8 +195,16 @@ class LiveConfig(BaseModel):
 
 
 class VerdictConfig(BaseModel):
-    model: str = "claude-sonnet-5-5"
-    max_tokens: int = Field(4096, gt=0)
+    """Verdict case files (BUILD_PLAN Phase 4). Read-only tools; recommendations only."""
+
+    model: str = Field(
+        "claude-sonnet-5-5", description="Overridden by DAREDEVIL_VERDICT_MODEL when set."
+    )
+    mode: Literal["auto", "offline", "live"] = Field(
+        "auto", description="auto: use the model when an Anthropic credential is set."
+    )
+    effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
+    max_tokens: int = Field(16000, gt=0)
     max_tool_calls: int = Field(8, ge=0)
 
 

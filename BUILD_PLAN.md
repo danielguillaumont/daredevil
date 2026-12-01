@@ -386,7 +386,7 @@ Every phase ends with a gate. Don't start the next phase until the gate passes. 
 ### Phase 4 (v1.0) — Fight back
 - [x] FastAPI `radar/api.py`
 - [ ] `web/` Radar view: radial "radar" of hosts, each host a ring of sense segments (green/amber/red), pulse animation on a blinded host, click-through to case timeline. Dark, red-accented Daredevil look.
-- [ ] Verdict: evidence bundle → Anthropic API with **read-only** KQL tools → JSON case file (summary, timeline, senses, ATT&CK, containment via network/identity controls since the agent is blind) → markdown render. Offline mode uses a canned response fixture.
+- [x] Verdict: evidence bundle → Anthropic API with **read-only** KQL tools → JSON case file (summary, timeline, senses, ATT&CK, containment via network/identity controls since the agent is blind) → markdown render. Offline mode uses a canned response fixture.
 - [ ] `daredevil demo`: offline end-to-end story from §11
 - [ ] docs: architecture, detection catalog (generated), threat model, demo script
 - [ ] Record demo GIF/video; polish README (badges, scorecard, screenshots)

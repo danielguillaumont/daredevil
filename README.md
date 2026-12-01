@@ -61,7 +61,7 @@ flowchart LR
 | **Echolocation** | Is the host still active on network/DNS/identity while its EDR is silent? (flagship) | ✅ DD-001 |
 | **Scent** | Is a known EDR killer or vulnerable driver on the box? | ✅ DD-007 (LOLDrivers + Microsoft blocklist snapshot) |
 | **Kingpin** | Safe, reversible lab emulation that proves each detection | guard + 11 techniques (1 replay) |
-| **Radar / Verdict** | Live sense map; case file with containment advice | Radar API ✅ (`serve`, `hosts`); web UI and Verdict in Phase 4 |
+| **Radar / Verdict** | Live sense map; case file with containment advice | Radar API ✅ (`serve`, `hosts`); Verdict ✅ (`verdict`, offline without an API key); web UI in Phase 4 |
 
 ## Quickstart (offline, no Azure needed)
 
@@ -74,6 +74,7 @@ uv run daredevil hunt --offline tests/fixtures/laptop_sleep  # lid closed: no al
 uv run daredevil hunt --offline tests/fixtures/svc_stop      # Sysmon killed: findings grouped into one case
 uv run daredevil export sigma                                # pySigma-validated rules -> sigma-export/
 uv run daredevil hosts --demo                                # text Radar: one laptop asleep, one host blinded
+uv run daredevil verdict --demo                              # case file: senses, timeline, containment via network/identity
 uv run daredevil serve                                       # Radar API on http://127.0.0.1:8000/api (demo data)
 uv run daredevil doctor
 ```

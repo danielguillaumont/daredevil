@@ -85,10 +85,12 @@ live:
   timespan_hours: 192.0
   query_timeout_s: 120
 
-verdict:
-  model: claude-sonnet-5-5
-  max_tokens: 4096
-  max_tool_calls: 8
+verdict:                        # case files; read-only tools, recommendations only
+  model: claude-sonnet-5-5      # or DAREDEVIL_VERDICT_MODEL
+  mode: auto                    # auto (model if ANTHROPIC_API_KEY is set) | offline | live
+  effort: medium                # low | medium | high | xhigh | max
+  max_tokens: 16000
+  max_tool_calls: 8             # read-only tool calls per case file
 
 paths:
   detections: null              # default: <repo>/detections

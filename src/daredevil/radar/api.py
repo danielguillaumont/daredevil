@@ -1,8 +1,9 @@
-"""Radar API (FastAPI): hosts, frames, findings, cases and scorecards.
+"""Radar API (FastAPI): hosts, frames, findings, cases, scorecards and Verdict case files.
 
 Offline by default: ``create_app`` takes a fixture directory (the ``demo`` scenario unless told
 otherwise) and never needs Azure. With no fixture and a configured workspace it reads live data
-through ``LogAnalyticsSource``. Everything here is read-only: there are no POST routes.
+through ``LogAnalyticsSource``. Everything here is read-only: there are no POST routes, and
+Verdict only *recommends* containment.
 
 The built web UI (``web/dist``) is served at ``/`` when present.
 """
@@ -23,6 +24,7 @@ from daredevil import __version__
 from daredevil.config import Settings, detections_dir, fixtures_dir, project_root
 from daredevil.detections.registry import load_detections
 from daredevil.detections.runner import hunt_window
+from daredevil.models import CaseFile
 from daredevil.radar.state import RadarSnapshot, build_snapshot
 from daredevil.sources import open_source
 from daredevil.sources.fixture import FixtureSource
@@ -56,7 +58,7 @@ def load_scorecards(docs: Path) -> dict[str, Any]:
 
 
 class RadarService:
-    """Builds the snapshot once, lazily and thread-safe."""
+    """Builds the snapshot once (lazily, thread-safe) and caches Verdict case files."""
 
     def __init__(
         self,
@@ -67,6 +69,7 @@ class RadarService:
         self.settings = settings
         self.offline = offline
         self._snapshot = snapshot
+        self._verdicts: dict[str, CaseFile] = {}
         self._lock = threading.Lock()
 
     def snapshot(self) -> RadarSnapshot:
@@ -76,6 +79,22 @@ class RadarService:
                     self.settings, self.offline, self.settings.hunt.since_hours
                 )
             return self._snapshot
+
+    def verdict(self, case_id: str) -> CaseFile:
+        """The case's Verdict case file (offline unless a model credential is configured)."""
+        from daredevil.verdict.llm import verdict_for
+
+        snap = self.snapshot()
+        if snap.case(case_id) is None:
+            raise KeyError(case_id)
+        if case_id not in self._verdicts:
+            self._verdicts[case_id] = verdict_for(
+                snap,
+                case_id,
+                self.settings,
+                source_factory=lambda: open_source(self.settings, self.offline),
+            )
+        return self._verdicts[case_id]
 
 
 def create_app(
@@ -135,6 +154,13 @@ def create_app(
         if found is None:
             raise HTTPException(status_code=404, detail=f"no case {case_id}")
         return found.model_dump(mode="json")
+
+    @app.get("/api/verdict/{case_id}")
+    def verdict(case_id: str) -> dict[str, Any]:
+        try:
+            return svc.verdict(case_id).model_dump(mode="json")
+        except KeyError:
+            raise HTTPException(status_code=404, detail=f"no case {case_id}") from None
 
     @app.get("/api/scorecard")
     def scorecard() -> dict[str, Any]:

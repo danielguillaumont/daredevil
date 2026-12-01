@@ -601,6 +601,61 @@ def hosts(
 
 
 @app.command()
+def verdict(
+    case_id: Annotated[
+        str | None, typer.Argument(help="Case ID from `hunt` (default: the most severe case).")
+    ] = None,
+    offline: OfflineOpt = None,
+    demo: Annotated[
+        bool, typer.Option("--demo", help="Use the bundled demo scenario (offline).")
+    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Print the case file as JSON.")] = False,
+    out: Annotated[
+        Path | None, typer.Option(help="Also write the markdown case file here.")
+    ] = None,
+) -> None:
+    """Write the Verdict case file for a case (read-only; recommends, never acts)."""
+    from daredevil.radar.api import default_offline, load_snapshot
+    from daredevil.verdict.casefile import render_markdown
+    from daredevil.verdict.llm import use_model, verdict_for
+
+    settings = load_settings()
+    if demo:
+        offline = default_offline(settings)
+    try:
+        snap = load_snapshot(settings, offline, settings.hunt.since_hours)
+    except ValueError as exc:
+        err_console.print(f"[red]{exc}[/]")
+        raise typer.Exit(2) from exc
+    if not snap.cases:
+        console.print("No cases in this window: nothing for Verdict to write.")
+        return
+    chosen = case_id or max(snap.cases, key=lambda c: SEVERITY_ORDER[c.severity]).case_id
+    if snap.case(chosen) is None:
+        err_console.print(
+            f"[red]no case {chosen}[/] (cases: {', '.join(c.case_id for c in snap.cases)})"
+        )
+        raise typer.Exit(2)
+    if not use_model(settings):
+        err_console.print(
+            "[dim]Verdict offline: no Anthropic credential, deterministic case file[/]"
+        )
+    case_file = verdict_for(
+        snap, chosen, settings, source_factory=lambda: open_source(settings, offline)
+    )
+    markdown = render_markdown(case_file)
+    if out:
+        out.write_text(markdown, encoding="utf-8")
+        err_console.print(f"[green]wrote[/] {out}")
+    if as_json:
+        console.print_json(case_file.model_dump_json())
+    else:
+        from rich.markdown import Markdown
+
+        console.print(Markdown(markdown))
+
+
+@app.command()
 def serve(
     offline: OfflineOpt = None,
     host: Annotated[str, typer.Option(help="Interface to bind.")] = "127.0.0.1",

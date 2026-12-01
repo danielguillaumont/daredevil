@@ -1,0 +1,38 @@
+id: DD-006
+name: Tamper Protection blocked a change
+family: deceive
+module: tripwire
+severity: high
+attack: [T1562.001]
+status: experimental
+description: >
+  Defender Tamper Protection blocked an attempt to change a protected Defender Antivirus
+  setting (Defender Operational 5013, or a TamperingAttempt in Defender for Endpoint). The
+  attempt failed, but it shows someone with administrative rights trying to switch protection
+  off.
+data_sources:
+  - Event (Microsoft-Windows-Windows Defender/Operational 5013 via AMA)
+  - DeviceEvents (ActionType TamperingAttempt; MDE P2)
+requires: [ama]
+queries:
+  sentinel: sentinel.kql
+  defender: defender.kql
+  sigma: sigma.yml
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT5M
+  period: PT1H
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: A normal week (no tamper blocks)
+    scenario: baseline
+  - description: A stale policy fighting Tamper Protection on every host at the same refresh
+    scenario: tp_policy_conflict
+tests:
+  true_positive: [tamper_blocked]
+references:
+  - https://learn.microsoft.com/en-us/defender-endpoint/prevent-changes-to-security-settings-with-tamper-protection
+  - https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+  - https://attack.mitre.org/techniques/T1562/001/

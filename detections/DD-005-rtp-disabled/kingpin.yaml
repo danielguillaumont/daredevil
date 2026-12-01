@@ -1,0 +1,8 @@
+technique: KP-DECEIVE-RTP
+host: WIN11-LAB-01
+expect:
+  detection: DD-005
+  alert_name: "Daredevil DD-005 Defender real-time protection disabled"
+  timeout_s: 1800
+offline:
+  scenario: rtp_off

@@ -68,6 +68,8 @@ describe only what changes:
 | `byovd` | Blocklisted (fake test) driver loads, sensor dies on LAB-02 | DD-007, DD-008, DD-002, DD-001 (critical) |
 | `etw_quiet` | PowerShell Operational channel disabled on LAB-02 | DD-012 |
 | `reboot_lag` | LAB-02 reboots; the EDR sensor reconnects one window late | nothing |
+| `rtp_restore` | Admin turns real-time protection back on for LAB-01 | nothing |
+| `log_rollover` | DC Security log archived automatically when full (1105) | nothing |
 
 The driver hash in `byovd` is `sha256("DAREDEVIL-FAKE-TEST-DRIVER-NOT-A-REAL-HASH")`. It is
 deliberately fake and matches no real file.

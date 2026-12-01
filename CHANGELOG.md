@@ -12,3 +12,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Detection registry with JSON Schema validation and a scenario test harness.
 - Synthetic telemetry generator: 3 lab hosts x 7 days plus attack and false-positive scenarios.
 - Heartbeat engine and DD-002 per-source heartbeat gap.
+- Tripwire helpers, DD-005 Defender real-time protection disabled and DD-009 event log cleared
+  (Sentinel KQL, Defender XDR KQL, Sigma).

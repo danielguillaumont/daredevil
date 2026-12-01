@@ -1,0 +1,8 @@
+technique: KP-ERASE-LOG
+host: WIN11-LAB-02
+expect:
+  detection: DD-009
+  alert_name: "Daredevil DD-009 Event log cleared"
+  timeout_s: 900
+offline:
+  scenario: log_clear

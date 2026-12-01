@@ -67,6 +67,12 @@ class HeartbeatConfig(BaseModel):
     senses: list[Sense] = ["edr", "eventlog", "sysmon"]  # pydantic copies defaults
 
 
+class TripwireConfig(BaseModel):
+    """Event-match detections (BUILD_PLAN §6.3)."""
+
+    burst_minutes: int = Field(10, gt=0, description="Hits closer than this form one finding.")
+
+
 class EcholocationConfig(BaseModel):
     """Cross-sense comparison (BUILD_PLAN Â§6.2)."""
 
@@ -138,6 +144,7 @@ class Settings(BaseSettings):
     )
 
     heartbeat: HeartbeatConfig = Field(default_factory=HeartbeatConfig)
+    tripwire: TripwireConfig = Field(default_factory=TripwireConfig)
     echolocation: EcholocationConfig = Field(default_factory=EcholocationConfig)
     correlation: CorrelationConfig = Field(default_factory=CorrelationConfig)
     hunt: HuntConfig = Field(default_factory=HuntConfig)

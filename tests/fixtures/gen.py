@@ -970,6 +970,52 @@ def reboot_lag(world: World) -> Scenario:
     )
 
 
+@scenario
+def rtp_restore(world: World) -> Scenario:
+    host = "WIN11-LAB-01"
+    t0 = at(DAY, "09:12", 40)
+    key = r"HKLM\SOFTWARE\Microsoft\Windows Defender\Real-Time Protection"
+    return Scenario(
+        name="rtp_restore",
+        description="An administrator turns real-time protection back on for WIN11-LAB-01 "
+        "(5007 from 0x1 to 0x0, then 5000). Re-enabling protection is not tampering.",
+        expect_absent=["*"],
+        events=[
+            defender_event(
+                host,
+                t0,
+                5007,
+                **{
+                    "Old Value": rf"{key}\DisableRealtimeMonitoring = 0x1",
+                    "New Value": rf"{key}\DisableRealtimeMonitoring = 0x0",
+                },
+            ),
+            defender_event(host, t0 + timedelta(seconds=1), 5000),
+        ],
+    )
+
+
+@scenario
+def log_rollover(world: World) -> Scenario:
+    host = "SRV22-LAB-DC"
+    t0 = at(DAY, "06:30", 2)
+    return Scenario(
+        name="log_rollover",
+        description="The domain controller's Security log fills up and is archived "
+        "automatically (Security 1105). Retention working as designed is not log clearing.",
+        expect_absent=["*"],
+        events=[
+            security_event(
+                host,
+                t0,
+                1105,
+                Channel="Security",
+                BackupPath=r"C:\Windows\System32\Winevt\Logs\Archive-Security-2026-11-09-06-30-02-117.evtx",
+            )
+        ],
+    )
+
+
 # --------------------------------------------------------------------------- writer
 
 

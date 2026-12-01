@@ -1,0 +1,1 @@
+{"time":"2026-11-09T06:30:02+00:00","host_id":"SRV22-LAB-DC","table":"SecurityEvent","event_id":1105,"channel":"Security","provider":"Microsoft-Windows-Security-Auditing","fields":{"Channel":"Security","BackupPath":"C:\\Windows\\System32\\Winevt\\Logs\\Archive-Security-2026-11-09-06-30-02-117.evtx"}}

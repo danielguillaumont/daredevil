@@ -19,6 +19,9 @@ heartbeat:                      # BUILD_PLAN §6.1
   min_other_active: 1           # DD-002: other senses still active (else host is just offline)
   senses: [edr, eventlog, sysmon]
 
+tripwire:                       # BUILD_PLAN §6.3
+  burst_minutes: 10             # hits on one host closer than this become one finding
+
 echolocation:                   # BUILD_PLAN §6.2
   min_active_senses: 2          # other senses that must stay active while EDR is silent
   other_senses: [network, dns, identity, eventlog]

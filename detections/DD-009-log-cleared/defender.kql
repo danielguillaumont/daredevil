@@ -1,0 +1,10 @@
+// DD-009 Event log cleared (Defender XDR custom detection rule)
+// The event logs themselves are not in advanced hunting, so this variant catches the tools
+// used to clear them. Run every hour.
+DeviceProcessEvents
+| where Timestamp > ago(1h)
+| where (FileName =~ "wevtutil.exe" and ProcessCommandLine has_any (" cl ", " clear-log "))
+    or (FileName in~ ("powershell.exe", "pwsh.exe")
+        and ProcessCommandLine has_any ("Clear-EventLog", "Remove-EventLog", "ClearLog("))
+| project Timestamp, DeviceId, DeviceName, ReportId, FileName, ProcessCommandLine,
+    AccountName, InitiatingProcessFileName

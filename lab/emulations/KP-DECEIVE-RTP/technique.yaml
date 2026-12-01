@@ -1,0 +1,10 @@
+id: KP-DECEIVE-RTP
+name: Disable Defender real-time protection
+emulates: An attacker with local admin turns off Microsoft Defender real-time protection with the built-in Set-MpPreference cmdlet.
+kind: script
+attack: [T1562.001]
+detections: [DD-005]
+requires:
+  - Local administrator on the lab VM
+  - Tamper Protection OFF for the lab device (with it on, the change is blocked; that is KP-DECEIVE-TAMPER)
+revert: Restores the saved DisableRealtimeMonitoring value (normally real-time protection back on) and verifies it.

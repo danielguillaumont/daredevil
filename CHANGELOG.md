@@ -20,3 +20,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   Radar v0 workbook, and `daredevil deploy sentinel [--what-if]`.
 - Lab build guide (`lab/README.md`), Hyper-V lab and checkpoint scripts, lab marker, Sysmon
   and audit-policy onboarding, with PSScriptAnalyzer and fully mocked Pester tests.
+- Kingpin safety guard (allow-list + lab marker + revert required, no bypass, audited),
+  `daredevil kingpin list|check`, and emulations KP-DECEIVE-RTP and KP-ERASE-LOG.

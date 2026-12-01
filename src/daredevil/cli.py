@@ -8,7 +8,7 @@ import re
 import sys
 from datetime import timedelta
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 import yaml
@@ -21,6 +21,9 @@ from daredevil.detections.registry import load_detections, validate_directory
 from daredevil.detections.runner import HuntResult, hunt_window, run_detections
 from daredevil.models import SEVERITY_ORDER
 from daredevil.sources import open_source
+
+if TYPE_CHECKING:
+    from daredevil.kingpin.guard import MarkerProbe
 
 
 def _ensure_utf8_output() -> None:
@@ -44,6 +47,10 @@ detections_app = typer.Typer(help="Inspect and validate detection content.", no_
 app.add_typer(detections_app, name="detections")
 deploy_app = typer.Typer(help="Deploy detection content.", no_args_is_help=True)
 app.add_typer(deploy_app, name="deploy")
+kingpin_app = typer.Typer(
+    help="Kingpin: safe, reversible lab emulations (lab hosts only).", no_args_is_help=True
+)
+app.add_typer(kingpin_app, name="kingpin")
 
 console = Console()
 err_console = Console(stderr=True)
@@ -174,6 +181,71 @@ def deploy_sentinel(
     console.print(result.output)
     if not result.ok:
         raise typer.Exit(1)
+
+
+def _marker_probe(settings: Settings) -> MarkerProbe:
+    """Registry marker over WinRM, plus MDE device tags when a live workspace is configured."""
+    from daredevil.kingpin.probes import RemotingMarkerProbe
+    from daredevil.sources.loganalytics import LogAnalyticsSource
+
+    source = None
+    if settings.live.workspace_id:
+        source = LogAnalyticsSource(
+            settings.live.workspace_id,
+            timespan_hours=settings.live.timespan_hours,
+            timeout_s=settings.live.query_timeout_s,
+        )
+    return RemotingMarkerProbe(source)
+
+
+@kingpin_app.command("list")
+def kingpin_list() -> None:
+    """List emulation techniques and the detections they prove."""
+    from daredevil.config import resolve_path
+    from daredevil.kingpin import catalog
+
+    settings = load_settings()
+    folders = catalog.technique_folders(
+        resolve_path(settings.kingpin.emulations_dir, "lab/emulations")
+    )
+    proofs: dict[str, list[str]] = {}
+    for det in load_detections(detections_dir(settings)):
+        if det.kingpin:
+            test = catalog.load_kingpin_test(det.path(det.kingpin))
+            proofs.setdefault(test.technique, []).append(det.id)
+    table = Table(title="Kingpin techniques")
+    for column in ("Technique", "Kind", "ATT&CK", "Proves", "Status"):
+        table.add_column(column)
+    for technique in sorted(set(folders) | set(proofs)):
+        if technique in folders:
+            spec = catalog.load_technique(folders[technique])
+            kind: str = spec.kind
+            attack = ", ".join(spec.attack)
+            status = "ready (LAB-PENDING)"
+        else:
+            kind, attack, status = "-", "-", "[yellow]not built yet[/]"
+        table.add_row(technique, kind, attack, ", ".join(sorted(proofs.get(technique, []))), status)
+    console.print(table)
+
+
+@kingpin_app.command("check")
+def kingpin_check(
+    host: Annotated[str, typer.Option("--host", help="Lab host to check.")],
+    technique: Annotated[str, typer.Option("--technique", "-t", help="Technique id.")],
+) -> None:
+    """Run the safety guard only (allow-list, lab marker, revert script). Changes nothing."""
+    from daredevil.kingpin.guard import GuardRefusal, authorize
+
+    settings = load_settings()
+    try:
+        clearance = authorize(host, technique, settings, _marker_probe(settings))
+    except GuardRefusal as refusal:
+        err_console.print(f"[red]refused[/] {refusal.code}: {refusal}")
+        raise typer.Exit(3) from None
+    console.print(
+        f"[green]authorized[/] {technique} on {clearance.host.host} "
+        f"(marker via {clearance.host.marker}, kind {clearance.technique.kind})"
+    )
 
 
 @detections_app.command("validate")

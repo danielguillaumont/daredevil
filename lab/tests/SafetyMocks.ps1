@@ -25,7 +25,9 @@ $script:DangerousCommands = @(
     # Networking
     'New-NetIPAddress', 'New-NetNat',
     # Remoting and native executables
-    'Invoke-Command', 'Invoke-LabNative'
+    'Invoke-Command', 'Invoke-LabNative',
+    # Event logs
+    'Clear-EventLog', 'Remove-EventLog', 'Limit-EventLog'
 )
 
 function Register-LabSafetyMock {

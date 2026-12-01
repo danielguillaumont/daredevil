@@ -482,6 +482,30 @@ def scent_watchlist(
     console.print(f"{len(rows)} rows from {', '.join(intel.sources)} -> {out}")
 
 
+@detections_app.command("catalog")
+def detections_catalog(
+    check: Annotated[
+        bool, typer.Option("--check", help="Fail if docs/detections.md is out of date.")
+    ] = False,
+) -> None:
+    """Generate docs/detections.md from the detection folders."""
+    from daredevil.catalog import render
+
+    settings = load_settings()
+    root = project_root()
+    target = root / "docs" / "detections.md"
+    text = render(load_detections(detections_dir(settings)), root)
+    current = target.read_text(encoding="utf-8") if target.is_file() else ""
+    if check:
+        if current != text:
+            err_console.print(f"[red]{target} is stale[/]: run `daredevil detections catalog`")
+            raise typer.Exit(1)
+        console.print(f"[green]ok[/] {target.name} is current")
+        return
+    target.write_bytes(text.encode("utf-8"))
+    console.print(f"[green]wrote[/] {target}")
+
+
 @detections_app.command("list")
 def detections_list() -> None:
     """List the detection catalog."""
@@ -554,6 +578,139 @@ def case_json(case: Case) -> dict[str, object]:
     data["finding_ids"] = [f.finding_id for f in case.findings]
     data["detections"] = list(dict.fromkeys(f.detection_id for f in case.findings))
     return data
+
+
+@app.command()
+def hosts(
+    offline: OfflineOpt = None,
+    demo: Annotated[
+        bool, typer.Option("--demo", help="Use the bundled demo scenario (offline).")
+    ] = False,
+) -> None:
+    """Per-host sense status at the end of the window (the text Radar view)."""
+    from daredevil.radar.api import default_offline, load_snapshot
+
+    settings = load_settings()
+    if demo:
+        offline = default_offline(settings)
+    try:
+        snap = load_snapshot(settings, offline, settings.hunt.since_hours)
+    except ValueError as exc:
+        err_console.print(f"[red]{exc}[/]")
+        raise typer.Exit(2) from exc
+    from daredevil.radar.text import LEGEND, radar_table
+
+    title = f"Radar at {snap.end:%Y-%m-%d %H:%M} UTC ({snap.source})"
+    if snap.simulated:
+        title += f" [yellow]{SIMULATED_LABEL}[/]"
+    console.print(radar_table(snap, title=title))
+    for h in snap.hosts:
+        if h.case_ids:
+            console.print(f"{h.host_id}: case {', '.join(h.case_ids)}")
+    console.print(LEGEND)
+
+
+@app.command()
+def verdict(
+    case_id: Annotated[
+        str | None, typer.Argument(help="Case ID from `hunt` (default: the most severe case).")
+    ] = None,
+    offline: OfflineOpt = None,
+    demo: Annotated[
+        bool, typer.Option("--demo", help="Use the bundled demo scenario (offline).")
+    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Print the case file as JSON.")] = False,
+    out: Annotated[
+        Path | None, typer.Option(help="Also write the markdown case file here.")
+    ] = None,
+) -> None:
+    """Write the Verdict case file for a case (read-only; recommends, never acts)."""
+    from daredevil.radar.api import default_offline, load_snapshot
+    from daredevil.verdict.casefile import render_markdown
+    from daredevil.verdict.llm import use_model, verdict_for
+
+    settings = load_settings()
+    if demo:
+        offline = default_offline(settings)
+    try:
+        snap = load_snapshot(settings, offline, settings.hunt.since_hours)
+    except ValueError as exc:
+        err_console.print(f"[red]{exc}[/]")
+        raise typer.Exit(2) from exc
+    if not snap.cases:
+        console.print("No cases in this window: nothing for Verdict to write.")
+        return
+    chosen = case_id or max(snap.cases, key=lambda c: SEVERITY_ORDER[c.severity]).case_id
+    if snap.case(chosen) is None:
+        err_console.print(
+            f"[red]no case {chosen}[/] (cases: {', '.join(c.case_id for c in snap.cases)})"
+        )
+        raise typer.Exit(2)
+    if not use_model(settings):
+        err_console.print("[dim]Verdict offline: no Anthropic credential, rule-based case file[/]")
+    case_file = verdict_for(
+        snap, chosen, settings, source_factory=lambda: open_source(settings, offline)
+    )
+    markdown = render_markdown(case_file)
+    if out:
+        out.write_text(markdown, encoding="utf-8")
+        err_console.print(f"[green]wrote[/] {out}")
+    if as_json:
+        console.print_json(case_file.model_dump_json())
+    else:
+        from rich.markdown import Markdown
+
+        console.print(Markdown(markdown))
+
+
+@app.command()
+def demo(
+    pace: Annotated[
+        float, typer.Option(help="Seconds to pause between beats (0 for scripts and CI).")
+    ] = 0.0,
+    offline: OfflineOpt = None,
+) -> None:
+    """The offline end-to-end story (BUILD_PLAN §11): radar, WFP silencing, DD-003, DD-001,
+    Verdict, scorecard. Fixture replay, clearly labelled SIMULATED."""
+    from daredevil import demo as story
+    from daredevil.radar.api import default_offline, load_snapshot
+    from daredevil.verdict.llm import verdict_for
+
+    settings = load_settings()
+    fixture = offline or default_offline(settings)
+    with console.status("Replaying the demo day through every detection…"):
+        snap = load_snapshot(settings, fixture, settings.hunt.since_hours)
+        try:
+            beats = story.find_beats(snap)
+        except story.DemoError as exc:
+            err_console.print(f"[red]demo broken:[/] {exc}")
+            raise typer.Exit(1) from exc
+        case_file = verdict_for(
+            snap, beats.case_id, settings, source_factory=lambda: open_source(settings, fixture)
+        )
+    story.run(console, snap, case_file, story.load_scorecards(), pace=pace)
+
+
+@app.command()
+def serve(
+    offline: OfflineOpt = None,
+    host: Annotated[str, typer.Option(help="Interface to bind.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(help="Port.")] = 8000,
+) -> None:
+    """Serve the Radar API (and the built web UI). Offline demo data unless told otherwise."""
+    import uvicorn
+
+    from daredevil.radar.api import allowed_hosts_for, create_app, default_offline
+
+    settings = load_settings()
+    if offline is None and not settings.live.workspace_id:
+        offline = default_offline(settings)
+    console.print(
+        f"Radar on http://{host}:{port}  "
+        f"([yellow]{'offline: ' + str(offline) if offline else 'live workspace'}[/])"
+    )
+    radar = create_app(settings, offline, allowed_hosts=allowed_hosts_for(host))
+    uvicorn.run(radar, host=host, port=port, log_level="warning")
 
 
 @app.command()

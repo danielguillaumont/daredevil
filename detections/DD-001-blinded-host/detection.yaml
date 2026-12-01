@@ -44,7 +44,7 @@ false_positives:
   - description: Only Sysmon stopped; the EDR keeps reporting (DD-008 / DD-011, not a blinded EDR)
     scenario: svc_stop
 tests:
-  true_positive: [blinded_wfp, byovd, dns_sinkhole]
+  true_positive: [blinded_wfp, byovd, dns_sinkhole, demo]
 references:
   - https://attack.mitre.org/techniques/T1685/
   - https://www.trendmicro.com/en_ca/research/24/j/edrsilencer-disrupting-endpoint-security-solutions.html

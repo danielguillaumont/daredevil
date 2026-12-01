@@ -1,6 +1,6 @@
 # 0007: Verdict model is configurable, offline by default
 
-- Status: accepted
+- Status: accepted; offline behaviour amended by [0012](0012-verdict-loop.md)
 - Date: 2026-12-01
 
 ## Context

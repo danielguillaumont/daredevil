@@ -39,6 +39,8 @@ jobs:
         run: |
           uv run daredevil kingpin scorecard --check
           uv run daredevil kingpin scorecard --simulated --check
+      - name: Detection catalog current (docs/detections.md)
+        run: uv run daredevil detections catalog --check
       - name: Fixtures match generator
         run: uv run python tests/fixtures/gen.py --check
       - name: Bicep build (Sentinel deployment, no Azure login needed)
@@ -66,6 +68,9 @@ jobs:
         run: |
           uv run coverage report --fail-under=85 \
             --include="src/daredevil/senses/*,src/daredevil/detections/*,src/daredevil/kingpin/guard.py,detections/*/reference.py"
+      - name: Coverage gate (Kingpin guard = 100%)
+        shell: bash
+        run: uv run coverage report --fail-under=100 --include="src/daredevil/kingpin/guard.py"
       - uses: actions/upload-artifact@v7
         if: matrix.os == 'ubuntu-latest'
         with:
@@ -95,3 +100,33 @@ jobs:
             $config.Output.Verbosity = 'Detailed'
             Invoke-Pester -Configuration $config
           } else { Write-Host 'No Pester tests yet.' }
+
+  web:
+    name: Radar web UI (lint, types, build, Playwright)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+        working-directory: .
+      - run: npm ci
+      - name: ESLint
+        run: npm run lint
+      - name: TypeScript (strict)
+        run: npm run typecheck
+      - name: Vite build
+        run: npm run build
+      - name: Playwright (demo story against `daredevil serve`, offline fixture)
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test

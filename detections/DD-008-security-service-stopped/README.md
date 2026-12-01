@@ -28,6 +28,13 @@ The Defender XDR variant ([`defender.kql`](defender.kql)) catches the command in
 `sc stop|config … start= disabled`, `net stop`, `Stop-Service`, `Set-Service … Disabled`,
 `sysmon -u`.
 
+**The Azure Monitor Agent is a special case.** The System events above reach Sentinel
+*through* AMA, so stopping AMA silences the evidence of its own stop (the Sentinel rule only
+sees it if AMA ships the 7036 before it exits). The Defender variant also watches
+`azuremonitoragent`, because MDE still reports while AMA is down. The other net is DD-002: the
+event log and Sysmon go quiet while the EDR keeps reporting. A change to the data collection
+rule happens in Azure, not on the host, and shows only in the Azure Activity log.
+
 ## Why it matters
 
 Stopping the service is the bluntest blinding technique, and the classic one in ransomware
@@ -57,8 +64,9 @@ the driver load (`byovd` fixture). Sysmon and the Event Log service have no such
 
 ## To verify
 
-- `// VERIFY-IN-LAB`: the service and display names of Defender components (not listed on
-  Learn's Defender pages), and that `param1`…`param4` are named `Data` elements in `EventData`.
+- `// VERIFY-IN-LAB`: the service and display names of Defender components and the Azure
+  Monitor Agent (not listed on Learn's Defender pages), and that `param1`…`param4` are named
+  `Data` elements in `EventData`.
 - Sysmon 4's `State` element and values (`Stopped` / `Started`).
 - Whether SCM logs 7036 for security services during shutdown at all (if not, the shutdown
   suppression is harmless).

@@ -823,6 +823,40 @@ def blinded_wfp(world: World) -> Scenario:
 
 
 @scenario
+def demo(world: World) -> Scenario:
+    sleeper, target = "WIN11-LAB-01", "WIN11-LAB-02"
+    t0 = at(DAY, "14:02", 9)
+    return Scenario(
+        name="demo",
+        description="The interview demo (BUILD_PLAN §11) in one day. WIN11-LAB-01, a laptop, "
+        "sleeps 13:00-16:30: every sense goes quiet together and nothing fires. At 14:02 WFP "
+        "filters cut WIN11-LAB-02's MDE sensor off from the cloud: its EDR goes silent while "
+        "the event log, Sysmon, network, DNS and identity carry on, so DD-003 fires, then "
+        "DD-002 and DD-001 (critical). SRV22-LAB-DC stays healthy throughout.",
+        expect=[
+            {"detection": "DD-003", "host": target},
+            {"detection": "DD-002", "host": target},
+            {"detection": "DD-001", "host": target, "min_severity": "critical"},
+        ],
+        mask=[
+            mask(
+                sleeper,
+                at(DAY, "13:00"),
+                at(DAY, "16:30"),
+                senses=["*"],
+                tables=["*"],
+                reason="laptop asleep",
+            ),
+            silence_edr(target, floor_window(t0) + WINDOW, "sensor traffic blocked by WFP"),
+        ],
+        events=[
+            wfp_block(target, t0 + timedelta(seconds=i), binary)
+            for i, binary in enumerate(MDE_BINARIES)
+        ],
+    )
+
+
+@scenario
 def laptop_sleep(world: World) -> Scenario:
     host = "WIN11-LAB-01"
     return Scenario(

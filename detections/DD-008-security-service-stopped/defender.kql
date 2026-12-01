@@ -1,8 +1,11 @@
 // DD-008 Security service stopped or disabled (Defender XDR custom detection rule)
 // Run every hour. Catches the *command* that stops or disables a security service, since the
 // System log is not in advanced hunting. Custom detections need Timestamp, DeviceId, ReportId.
+// Includes the Azure Monitor Agent: stopping it silences the Sentinel side (Event, Sysmon) while
+// MDE still reports, so this rule is the one that sees it happen.
+// VERIFY-IN-LAB: the AMA service name (azuremonitoragent), as in security_products.yaml.
 let SecurityServices = dynamic(["sense", "windefend", "wdnissvc", "mdcoresvc", "sysmon64",
-    "sysmon", "sysmondrv", "eventlog", "wscsvc"]);
+    "sysmon", "sysmondrv", "eventlog", "wscsvc", "azuremonitoragent"]);
 DeviceProcessEvents
 | where Timestamp > ago(1h)
 | extend Cmd = tolower(ProcessCommandLine)

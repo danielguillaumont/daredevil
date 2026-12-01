@@ -6,9 +6,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-01
+
+Phase 2, "Tripwires". Offline gate passed; lab runs are pending (lab evidence: 0 of 13).
+
 ### Added
-- `security_products.yaml` catalog (security binaries, services, drivers, Security Center
-  names, EDR cloud domains) with sourced entries, and matchers every rule shares.
+- `security_products.yaml` catalog (security binaries, services, drivers, display names,
+  Security Center names, EDR cloud domains) with sourced entries, and matchers every rule shares.
+- Tripwire detections DD-003 (WFP filter targeting a security process), DD-004 (fake AV
+  registered in Security Center), DD-006 (Tamper Protection blocked a change), DD-008 (security
+  service stopped or disabled), DD-010 (audit policy weakened), DD-011 (Sysmon config change or
+  unload) and DD-013 (hosts/DNS tampering for EDR cloud domains), each with Sentinel KQL, Sigma,
+  a Python reference, true-positive and false-positive scenarios, and a README.
+- Kingpin techniques KP-SILENCE-WFP, KP-DECEIVE-TAMPER, KP-DECEIVE-WSC (replay), KP-KILL-SVC,
+  KP-ERASE-AUDIT, KP-ERASE-SYSMON and KP-SILENCE-DNS, using built-in tooling only, with
+  verifying `revert.ps1` scripts, PSScriptAnalyzer and fully mocked Pester tests.
+- Case correlation: findings per host within two hours become one case with a timeline
+  (`hunt` table and `--json`).
+- `daredevil export sigma [OUTDIR] [--check]`: pySigma parsing and validators in CI and
+  pre-commit.
+- Offline ATT&CK snapshot (`src/daredevil/data/attack.json`) and
+  `scripts/update_attack_snapshot.py`; `detections validate` rejects revoked or unknown IDs and
+  Sigma tags that differ from `detection.yaml`.
+
+### Changed
+- Detections map to ATT&CK v20.1: T1562.x and T1070.001 were revoked, so rules now use T1685,
+  T1685.001, T1685.005 and T1686.003. The Sentinel Bicep translates them to the v16 IDs it
+  documents (ADR 0010).
 
 ## [0.1.0] - 2026-12-01
 
@@ -38,5 +62,6 @@ Phase 1, "Hear the silence". Offline gate passed; lab and live checks are pendin
   `// VERIFY-IN-LAB` markers in DD-002, DD-005 and DD-009.
 - LIVE-PENDING: Azure what-if/deploy against a real workspace; live parity tests.
 
-[Unreleased]: https://github.com/danielguillaumont/daredevil/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/danielguillaumont/daredevil/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/danielguillaumont/daredevil/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/danielguillaumont/daredevil/releases/tag/v0.1.0

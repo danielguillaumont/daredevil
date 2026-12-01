@@ -1,0 +1,8 @@
+technique: KP-ERASE-AUDIT
+host: WIN11-LAB-02
+expect:
+  detection: DD-010
+  alert_name: "Daredevil DD-010 Audit policy weakened"
+  timeout_s: 900
+offline:
+  scenario: audit_weakened

@@ -732,4 +732,88 @@ union securityCleared, otherCleared
   }
 }
 
-output ruleCount int = 7
+resource rule_DD_010 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: 'bcafe976-afda-5162-ad61-1ea86372cf15'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-010 Audit policy weakened'
+    description: 'Success or failure auditing was removed from a Windows audit subcategory (Security 4719). The host keeps logging, but the events an investigator needs (logons, process creation, policy changes) quietly stop being written.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-010 Audit policy weakened
+// Sentinel scheduled rule: every 5 minutes, 1-hour look-back. Mirrors reference.py.
+// Tuning list mirrors tripwire.audit_tuning_subcategories in daredevil.example.yaml.
+let Lookback = 1h;
+let BurstGap = 10m;
+let TuningSubcategories = dynamic(["{0CCE9225-69AE-11D9-BED3-505054503030}",  // Filtering Platform Packet Drop
+    "{0CCE9226-69AE-11D9-BED3-505054503030}"]);                                // Filtering Platform Connection
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+SecurityEvent
+| where TimeGenerated > ago(Lookback)
+| where EventID == 4719
+// VERIFY-IN-LAB: whether SubcategoryGuid / AuditPolicyChanges are populated columns for 4719,
+// and whether AuditPolicyChanges holds the %%8448 codes or rendered text ("Success removed").
+| extend Guid = toupper(coalesce(SubcategoryGuid,
+        extract(@"<Data Name=""SubcategoryGuid"">([^<]*)</Data>", 1, EventData))),
+    Changes = coalesce(AuditPolicyChanges,
+        extract(@"<Data Name=""AuditPolicyChanges"">([^<]*)</Data>", 1, EventData))
+| where Guid !in (TuningSubcategories)
+| extend SuccessRemoved = Changes has "%%8448" or Changes has "Success removed",
+    FailureRemoved = Changes has "%%8450" or Changes has "Failure removed"
+| where SuccessRemoved or FailureRemoved
+| extend Removed = strcat(iff(SuccessRemoved, "success", ""),
+    iff(SuccessRemoved and FailureRemoved, "/", ""), iff(FailureRemoved, "failure", ""))
+| project TimeGenerated, Host = ShortHost(Computer), Subcategory = coalesce(SubcategoryId, Guid),
+    Removed, Actor = SubjectUserName
+| sort by Host asc, TimeGenerated asc
+| extend NewBurst = iff(Host != prev(Host) or TimeGenerated - prev(TimeGenerated) > BurstGap, 1, 0)
+| extend Burst = row_cumsum(NewBurst)
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+    Changes = make_set(strcat(Subcategory, " (", Removed, ")")), Actors = make_set(Actor)
+    by Host, Burst
+| extend Summary = strcat("Audit policy weakened: auditing removed for ", strcat_array(Changes, "; "))
+| project FirstSeen, LastSeen, Host, Severity = "High", Summary, Changes, Actors
+'''
+    queryFrequency: 'PT5M'
+    queryPeriod: 'PT1H'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+    ]
+    techniques: [
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+output ruleCount int = 8

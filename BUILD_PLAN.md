@@ -371,7 +371,7 @@ Every phase ends with a gate. Don't start the next phase until the gate passes. 
 - [x] Host identity resolution (§3.2)
 - [x] Echolocation engine (§6.2) + DD-001 (flagship; extra tests for the laptop-sleep, VPN-off and reboot false-positive cases)
 - [x] Scent: `scent update`, DD-007, benign test driver + KP-KILL-DRIVER (document test-signing setup)
-- [ ] DD-012 + KP-ERASE-ETW
+- [x] DD-012 + KP-ERASE-ETW
 - [ ] Kingpin full loop `kingpin all` + scorecard + badge
 - **Gate:** 13 of 13 detected in the lab; no DD-001 findings on 48 h of normal lab activity with laptops sleeping and rebooting. Tag `v0.3.0`.
 

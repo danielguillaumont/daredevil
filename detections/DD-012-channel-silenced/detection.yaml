@@ -1,0 +1,45 @@
+id: DD-012
+name: Event channel or ETW provider went quiet
+family: erase
+module: heartbeat
+severity: medium
+attack: [T1685, T1685.001]
+status: experimental
+description: >
+  One Windows event channel (for example PowerShell Operational, Defender Operational or Sysmon
+  Operational) dropped far below its own per-host baseline for at least two consecutive
+  15-minute windows while at least two other channels on the same host kept logging. That is
+  what a disabled channel (wevtutil sl /e:false), a stopped collector or a patched ETW provider
+  looks like; a sleeping or rebooting host goes quiet on every channel at once.
+data_sources:
+  - SecurityEvent (Security channel via AMA)
+  - Event (System, Application, Defender Operational, PowerShell Operational, Sysmon via AMA)
+requires: [ama]
+queries:
+  sentinel: sentinel.kql
+  defender: null
+  sigma: null
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT15M
+  period: P8D
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: A normal week with diurnal lows, quiet nights and weekends
+    scenario: baseline
+  - description: Laptop asleep mid-afternoon (every channel goes quiet together)
+    scenario: laptop_sleep
+  - description: Reboot where channels dip and restart together
+    scenario: reboot_lag
+  - description: Sysmon restarted for an in-place upgrade (one short dip)
+    scenario: service_restart
+  - description: Two normal lab days with sleep, VPN drop and patch reboots
+    scenario: normal_48h
+tests:
+  true_positive: [etw_quiet, svc_stop]
+references:
+  - https://attack.mitre.org/techniques/T1685/001/
+  - https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/wevtutil
+  - https://learn.microsoft.com/en-us/windows/win32/etw/about-event-tracing

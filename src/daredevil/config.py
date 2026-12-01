@@ -65,6 +65,9 @@ class HeartbeatConfig(BaseModel):
         1, ge=0, description="Other senses that must stay active for a per-source gap (DD-002)."
     )
     senses: list[Sense] = ["edr", "eventlog", "sysmon"]  # pydantic copies defaults
+    min_other_channels: int = Field(
+        2, ge=1, description="Other channels that must keep logging for a channel gap (DD-012)."
+    )
 
 
 class TripwireConfig(BaseModel):

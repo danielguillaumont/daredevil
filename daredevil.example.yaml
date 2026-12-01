@@ -18,6 +18,7 @@ heartbeat:                      # BUILD_PLAN §6.1
   gap_lookback_hours: 12.0      # look this far back for the true start of a gap
   min_other_active: 1           # DD-002: other senses still active (else host is just offline)
   senses: [edr, eventlog, sysmon]
+  min_other_channels: 2         # DD-012: other channels on the host still logging
 
 tripwire:                       # BUILD_PLAN §6.3
   burst_minutes: 10             # hits on one host closer than this become one finding

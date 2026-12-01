@@ -1235,6 +1235,132 @@ union unknownConfig, stopped
   }
 }
 
+resource rule_DD_012 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: '04efac97-61f5-5883-9174-1900db52c1c8'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-012 Event channel or ETW provider went quiet'
+    description: 'One Windows event channel (for example PowerShell Operational, Defender Operational or Sysmon Operational) dropped far below its own per-host baseline for at least two consecutive 15-minute windows while at least two other channels on the same host kept logging. That is what a disabled channel (wevtutil sl /e:false), a stopped collector or a patched ETW provider looks like; a sleeping or rebooting host goes quiet on every channel at once.'
+    severity: 'Medium'
+    enabled: enabled
+    query: '''
+// DD-012 Event channel or ETW provider went quiet
+// Sentinel scheduled rule: run every 15 minutes, look back 8 days (baseline needs 7 days).
+// Mirrors reference.py: DD-002's heartbeat logic per event *channel* instead of per sense.
+// Thresholds match daredevil.example.yaml (heartbeat.*).
+//
+// A channel fell below max(p10 * 0.25, 1) of its own same-slot baseline (p10 >= 4) for the
+// last 2 complete windows, while >= 2 other channels on the same host kept logging. If every
+// channel went quiet, the host is asleep or offline: no alert.
+let BinSize = 15m;
+let BaselineDays = 7d;
+let MinHistory = 48h;
+let BaselineGuard = 24h;
+let P10Factor = 0.25;
+let MinFloor = 1.0;
+let MinBaselineP10 = 4.0;
+let MinSeasonalSamples = 8;
+let MinWindows = 2;
+let MinOtherChannels = 2;
+let Now = bin(now(), BinSize);
+let EvalStart = Now - MinWindows * BinSize;
+let HistoryStart = EvalStart - BaselineDays;
+let BaselineEnd = EvalStart - BaselineGuard;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+// VERIFY-IN-LAB: EventLog holds the channel name for AMA-collected Event rows (including
+// Sysmon, "Microsoft-Windows-Sysmon/Operational").
+let counts = union
+    (SecurityEvent
+        | where TimeGenerated between (HistoryStart .. Now)
+        | summarize Count = count() by Host = ShortHost(Computer), Channel = "Security",
+            Window = bin(TimeGenerated, BinSize)),
+    (Event
+        | where TimeGenerated between (HistoryStart .. Now)
+        | summarize Count = count() by Host = ShortHost(Computer), Channel = EventLog,
+            Window = bin(TimeGenerated, BinSize));
+let series = counts
+    | make-series Count = sum(Count) default = 0 on Window from HistoryStart to Now step BinSize by Host, Channel
+    | mv-expand Window to typeof(datetime), Count to typeof(long)
+    | extend Slot = strcat(iff(dayofweek(Window) in (0d, 6d), "weekend", "weekday"), "-", hourofday(Window));
+let firstSeen = series | where Count > 0 | summarize FirstSeen = min(Window) by Host, Channel;
+let history = series | where Window < BaselineEnd;
+let slotBaseline = history
+    | summarize SlotP10 = percentile(Count, 10), SlotP50 = percentile(Count, 50), SlotSamples = count()
+        by Host, Channel, Slot;
+let allBaseline = history
+    | summarize AllP10 = percentile(Count, 10), AllP50 = percentile(Count, 50) by Host, Channel;
+let evaluated = series
+    | where Window >= EvalStart and Window < Now
+    | join kind=inner firstSeen on Host, Channel
+    | where Window - FirstSeen >= MinHistory
+    | join kind=leftouter slotBaseline on Host, Channel, Slot
+    | join kind=inner allBaseline on Host, Channel
+    | extend UseSlot = SlotSamples >= MinSeasonalSamples
+    | extend P10 = iff(UseSlot, SlotP10, AllP10), P50 = iff(UseSlot, SlotP50, AllP50)
+    | extend Low = P10 >= MinBaselineP10 and Count < max_of(P10 * P10Factor, MinFloor);
+let alive = series
+    | where Window >= EvalStart and Window < Now and Count > 0
+    | summarize LiveChannels = make_set(Channel) by Host, Window;
+evaluated
+| join kind=leftouter alive on Host, Window
+| extend OtherLive = set_difference(coalesce(LiveChannels, dynamic([])), pack_array(Channel))
+| summarize
+    Windows = count(),
+    LowWindows = countif(Low),
+    LeastOtherLive = min(array_length(OtherLive)),
+    OtherChannels = make_set(OtherLive),
+    Observed = sum(Count),
+    ExpectedP50 = sum(P50),
+    GapStart = min(Window)
+    by Host, Channel
+| where Windows == MinWindows and LowWindows == MinWindows
+| where LeastOtherLive >= MinOtherChannels
+| extend Summary = strcat(Channel, " silent since ", format_datetime(GapStart, "HH:mm"),
+    " UTC (", Observed, " events vs ~", round(ExpectedP50), " expected) while ",
+    array_length(OtherChannels), " other channel(s) kept logging")
+| project GapStart, Host, Channel, Observed, ExpectedP50, OtherChannels, Summary
+'''
+    queryFrequency: 'PT15M'
+    queryPeriod: 'P8D'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+    ]
+    techniques: [
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
 resource rule_DD_013 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
   scope: workspace
   name: 'a0f68150-7ece-5755-867a-807cbc36b816'
@@ -1362,4 +1488,4 @@ union sinkholed, vanished
   }
 }
 
-output ruleCount int = 12
+output ruleCount int = 13

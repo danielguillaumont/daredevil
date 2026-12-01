@@ -56,11 +56,11 @@ flowchart LR
 
 | Module | Question it answers | Status |
 |---|---|---|
-| **Heartbeat** | Has one of a host's sources gone quieter than its own baseline while the others carry on? | ✅ DD-002 |
+| **Heartbeat** | Has one of a host's sources gone quieter than its own baseline while the others carry on? | ✅ DD-002 (per sense), DD-012 (per channel) |
 | **Tripwire** | Did someone touch the controls used to blind sensors? | ✅ DD-003, DD-004, DD-005, DD-006, DD-008, DD-009, DD-010, DD-011, DD-013 |
 | **Echolocation** | Is the host still active on network/DNS/identity while its EDR is silent? (flagship) | ✅ DD-001 |
 | **Scent** | Is a known EDR killer or vulnerable driver on the box? | ✅ DD-007 (LOLDrivers + Microsoft blocklist snapshot) |
-| **Kingpin** | Safe, reversible lab emulation that proves each detection | guard + 10 techniques (1 replay) |
+| **Kingpin** | Safe, reversible lab emulation that proves each detection | guard + 11 techniques (1 replay) |
 | **Radar / Verdict** | Live sense map; case file with containment advice | Phase 4 |
 
 ## Quickstart (offline, no Azure needed)
@@ -113,6 +113,7 @@ the catalog, Radar v0 workbook) and [`lab/README.md`](lab/README.md) to build th
 | [DD-009](detections/DD-009-log-cleared/README.md) | Security or other event log cleared | erase | T1685.005 | ✅ | ✅ | ✅ |
 | [DD-010](detections/DD-010-audit-policy-weakened/README.md) | Success/failure auditing removed (noisy subcategories excepted) | erase | T1685.001 | ✅ | — | ✅ |
 | [DD-011](detections/DD-011-sysmon-tampering/README.md) | Unknown Sysmon configuration or Sysmon stopped | erase | T1685 | ✅ | — | ✅ (subset) |
+| [DD-012](detections/DD-012-channel-silenced/README.md) | One event channel far below its own baseline while other channels on the host keep logging | erase | T1685, T1685.001 | ✅ | — | — (absence, not an event) |
 | [DD-013](detections/DD-013-edr-dns-tampering/README.md) | EDR cloud domains sinkholed, or vanishing from DNS after a hosts edit | silence | T1685 | ✅ | ✅ | ✅ (subset) |
 
 Each detection folder has `detection.yaml`, KQL, a Python `reference.py` that runs the same
@@ -120,7 +121,7 @@ logic over fixtures, scenario tests for the true positive and every listed false
 `kingpin.yaml`, and a README with triage steps and a "To verify" list. ATT&CK IDs follow
 ATT&CK v20.1 ([ADR 0010](docs/decisions/0010-attack-v20.md)); `detections validate` rejects
 revoked IDs. Findings on one host within two hours are grouped into a **case** with one
-timeline. DD-012 follows in Phase 3 ([BUILD_PLAN.md](BUILD_PLAN.md)).
+timeline.
 
 ## Kingpin: prove it, don't claim it
 

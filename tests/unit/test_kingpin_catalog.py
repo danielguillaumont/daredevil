@@ -27,8 +27,7 @@ PHASE_2 = {
     "KP-ERASE-SYSMON",
     "KP-SILENCE-DNS",
 }
-PHASE_3 = {"KP-KILL-DRIVER"}
-NOT_YET_BUILT = {"KP-ERASE-ETW"}  # Phase 3
+PHASE_3 = {"KP-KILL-DRIVER", "KP-ERASE-ETW"}
 
 
 def test_every_technique_folder_is_valid() -> None:
@@ -62,9 +61,8 @@ def test_every_detection_kingpin_yaml_parses_and_agrees() -> None:
         test = catalog.load_kingpin_test(det.path(det.kingpin))
         assert test.expect.detection == det.id
         assert test.expect.alert_name.startswith(f"Daredevil {det.id} ")
-        if test.technique not in NOT_YET_BUILT:
-            assert test.technique in techniques, f"{det.id}: {test.technique} has no folder"
-            assert det.id in techniques[test.technique].detections
+        assert test.technique in techniques, f"{det.id}: {test.technique} has no folder"
+        assert det.id in techniques[test.technique].detections
         if test.offline:
             assert test.offline.scenario in det.tests.true_positive
 

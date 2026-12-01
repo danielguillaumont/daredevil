@@ -73,15 +73,16 @@ values reach the model's prompt. Assume **prompt injection** is possible.
 
 ### Radar API and web UI
 
-| Risk | Mitigation |
-|---|---|
-| The API changes state | GET routes only (a test asserts there is no POST). It holds no credentials of its own; live mode uses the caller's Azure identity. |
-| Exposure | Binds to `127.0.0.1` by default and has no authentication. Put it behind an authenticating reverse proxy before binding it to anything else. |
-| Path traversal through the SPA route | Static files are resolved and checked to be inside `web/dist`, and a test covers this. |
+| Risk | Mitigation | Residual |
+|---|---|---|
+| The API changes state | Every route is GET-only (a test walks all routes). It holds no credentials of its own; live mode uses the caller's Azure identity. | With an API key, a GET to `/api/verdict/{case}` can start a model run (see the API key section). |
+| Exposure | Binds to `127.0.0.1` by default and has no authentication. The Host header must be `127.0.0.1`, `localhost` or the bind name, so a web page can't reach the API through DNS rebinding. | Bound to `0.0.0.0`, any Host is accepted: put it behind an authenticating reverse proxy first. |
+| Path traversal through the SPA route | Static files are resolved and checked to be inside `web/dist`. A test sends encoded `../` paths that the HTTP client can't normalise away. | None known. |
 
 ### Supply chain and secrets
 
 - `uv.lock` and `web/package-lock.json` pin every dependency; CI installs with `--locked` and `npm ci`.
-- No tenant IDs, workspace IDs or credentials in the repository: `.env` is gitignored and the
-  example config carries `null`.
+- No tenant IDs, workspace IDs or credentials in the repository. `.env` is gitignored, so a
+  local env file can't be committed by accident (Daredevil doesn't read it; your shell does),
+  and the example config carries `null`.
 - Driver intelligence is metadata (hashes and names) only.

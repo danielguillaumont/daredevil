@@ -71,8 +71,14 @@ flowchart LR
 
 ## Quickstart (offline, no Azure needed)
 
-```bash
-git clone https://github.com/danielguillaumont/daredevil && cd daredevil
+You need [uv](https://docs.astral.sh/uv/), git and, for the Radar view, Node.js 20 or later.
+The commands are PowerShell (Windows PowerShell 5.1 or 7). `npm.cmd` is spelled out because a
+fresh Windows install blocks `npm.ps1` under the default execution policy; on macOS or Linux,
+type `npm`.
+
+```powershell
+git clone https://github.com/danielguillaumont/daredevil.git
+cd daredevil
 uv sync
 uv run daredevil demo                                       # the 3-minute story, offline (SIMULATED fixture replay)
 uv run daredevil detections list
@@ -84,7 +90,8 @@ uv run daredevil hosts --demo                                # text Radar: one l
 uv run daredevil verdict --demo                              # case file: senses, timeline, containment via network/identity
 uv run daredevil doctor
 
-cd web && npm ci && npm run build && cd ..                   # once: build the Radar view
+npm.cmd --prefix web ci                                      # once: build the Radar view
+npm.cmd --prefix web run build
 uv run daredevil serve                                       # http://127.0.0.1:8000 (demo data)
 ```
 
@@ -100,11 +107,11 @@ labelled **simulated** everywhere they are shown.
 
 ### Against a real workspace
 
-```bash
-export DAREDEVIL_WORKSPACE_ID=<log-analytics-workspace-guid>   # az login first
+```powershell
+$env:DAREDEVIL_WORKSPACE_ID = 'your-log-analytics-workspace-guid'   # run az login first
 uv run daredevil doctor                # tables present, workspace mode, DCR coverage
 uv run daredevil hunt --since 24h      # read-only KQL
-uv run daredevil deploy sentinel --what-if -g <rg> -w <workspace>
+uv run daredevil deploy sentinel --what-if -g your-resource-group -w your-workspace
 ```
 
 See [`deploy/README.md`](deploy/README.md) for the Bicep (DCR, analytics rules generated from
@@ -214,11 +221,20 @@ docs/            architecture, detection catalog, threat model, demo script, ADR
 
 ## Development
 
-```bash
-uv sync && uv run pre-commit install
-uv run ruff check . && uv run ruff format --check . && uv run mypy src && uv run pytest
-cd web && npm run lint && npm run typecheck && npm run build && npx playwright test   # Radar view
-./lab/tools/Invoke-LabLint.ps1          # PowerShell static analysis (never executes lab scripts)
+```powershell
+uv sync; uv run pre-commit install
+uv run ruff check .; uv run ruff format --check .; uv run mypy src; uv run pytest
+
+# Radar view: lint, types, build, then Playwright (installs Chromium once)
+Push-Location web
+npm.cmd run lint; npm.cmd run typecheck; npm.cmd run build
+npx.cmd playwright install chromium; npx.cmd playwright test
+Pop-Location
+
+# PowerShell 7: static analysis, then the Pester tests (every system-changing cmdlet is
+# mocked; nothing under lab/ runs for real). Once: Install-Module PSScriptAnalyzer, Pester -Scope CurrentUser
+pwsh -NoProfile -File ./lab/tools/Invoke-LabLint.ps1
+pwsh -NoProfile -Command "Invoke-Pester -Path ./lab/tests"
 ```
 
 ## License

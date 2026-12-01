@@ -18,3 +18,9 @@ repos:
         language: system
         types: [python]
         pass_filenames: false
+      - id: detection-schema
+        name: detection schema check
+        entry: uv run daredevil detections validate
+        language: system
+        files: ^(detections/|src/daredevil/detections/schema\.json)
+        pass_filenames: false

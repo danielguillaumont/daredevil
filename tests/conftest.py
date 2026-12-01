@@ -6,6 +6,10 @@ import os
 
 import pytest
 
+# Wide, colourless Rich output so CLI assertions don't depend on the terminal.
+os.environ.setdefault("COLUMNS", "200")
+os.environ.setdefault("NO_COLOR", "1")
+
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """Skip live tests unless DAREDEVIL_LIVE=1."""

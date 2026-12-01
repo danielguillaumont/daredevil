@@ -1,0 +1,61 @@
+name: Release
+
+# On a v* tag: build the Sentinel deploy package and the scorecards (scripts/release_assets.py)
+# and attach them to the GitHub release. If the release doesn't exist yet, it is created with
+# that version's CHANGELOG section as its notes; if it does, the assets are replaced.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to (re)build the assets for, for example v1.0.0
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  UV_PYTHON: "3.12"
+  PYTHONUTF8: "1"
+
+jobs:
+  assets:
+    name: Build and attach release assets
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Generated analytics rules are current
+        run: uv run pytest -q tests/unit/test_deploy.py::test_committed_rules_bicep_is_current
+      - name: Bicep CLI
+        run: az bicep install
+      - name: Build assets
+        run: uv run python scripts/release_assets.py "$TAG" dist-release
+      - name: Release notes from the CHANGELOG
+        run: |
+          version="${TAG#v}"
+          awk -v v="$version" '
+            index($0, "## [" v "]") == 1 { on = 1; next }
+            on && /^## \[/ { exit }
+            on && /^\[[^]]+\]: / { exit }
+            on { print }
+          ' CHANGELOG.md > release-notes.md
+          test -s release-notes.md || echo "See CHANGELOG.md." > release-notes.md
+      - name: Create or update the release
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist-release/* --clobber
+          else
+            gh release create "$TAG" dist-release/* --title "Daredevil $TAG" --notes-file release-notes.md --verify-tag
+          fi

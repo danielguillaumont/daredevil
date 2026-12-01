@@ -6,6 +6,46 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-01
+
+Phase 3, "See without eyes". Offline gate passed; lab runs are pending (lab evidence: 0 of 13).
+
+### Added
+- Host identity resolution (ADR 0011): DeviceId, Entra ID, FQDN and short-name keys plus
+  time-bound IP claims, with a mapping confidence on every attributed reading. Shared, stale and
+  static IPs are down-weighted (`hostmap:` in the config).
+- Echolocation engine and DD-001 Blinded host: EDR silent (heartbeat gap or unhealthy sensor)
+  while at least two independent senses still see the host for two or more windows; critical
+  when a Tripwire or Scent finding precedes it. New scenarios: `vpn_ip_reuse` and the generated
+  48 h `normal_48h` (sleep, VPN drop, patch reboots), which stays quiet.
+- Scent and DD-007 Vulnerable driver: `daredevil scent update` builds a trimmed LOLDrivers
+  snapshot (hashes and names only, Apache-2.0, attributed) tagged with Microsoft's driver
+  blocklist; `daredevil scent watchlist` exports the Sentinel watchlist. New false-positive
+  scenario `vendor_driver_update`.
+- KP-KILL-DRIVER: source of a benign, do-nothing KMDF test driver with build and test-signing
+  instructions (never compiled or signed in the repo); `emulate.ps1` loads only a driver signed
+  by the lab test certificate and listed in the local test blocklist. The fixture hash is fake.
+- DD-012 Event channel or ETW provider went quiet (per-channel heartbeat with other channels
+  still logging) and KP-ERASE-ETW (`wevtutil sl /e:false`, reverted with `/e:true`).
+- `daredevil kingpin run|all`: guard, Hyper-V checkpoint, `emulate.ps1` over PowerShell
+  remoting, read-only Sentinel alert polling, `revert.ps1` and checkpoint restore (which always
+  run), evidence in `docs/evidence/`.
+- `daredevil kingpin scorecard [--simulated] [--check]`: lab scorecard and badge from lab
+  evidence only, plus a separate, clearly labelled SIMULATED fixture-replay scorecard; CI checks
+  both are current.
+
+### Fixed
+- Mis-encoded section signs in `config.py` docstrings.
+
+### Lab and live status
+- Lab evidence: 0 of 13 detections run in the lab. Simulated fixture replay: 13 of 13
+  (SIMULATED, not lab evidence).
+- LAB-PENDING: `kingpin all` on WIN11-LAB-02, the KP-DECEIVE-WSC replay ingest and the ddtest.sys
+  build for KP-KILL-DRIVER; 48 h of real lab activity without DD-001; `// VERIFY-IN-LAB` markers
+  in DD-001, DD-007, DD-012 and `kingpin/lab.py`.
+- LIVE-PENDING: upload the `DaredevilDriverIntel` watchlist; confirm Defender `externaldata`
+  reaches the LOLDrivers CSV.
+
 ## [0.2.0] - 2026-12-01
 
 Phase 2, "Tripwires". Offline gate passed; lab runs are pending (lab evidence: 0 of 13).
@@ -62,6 +102,7 @@ Phase 1, "Hear the silence". Offline gate passed; lab and live checks are pendin
   `// VERIFY-IN-LAB` markers in DD-002, DD-005 and DD-009.
 - LIVE-PENDING: Azure what-if/deploy against a real workspace; live parity tests.
 
-[Unreleased]: https://github.com/danielguillaumont/daredevil/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/danielguillaumont/daredevil/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/danielguillaumont/daredevil/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/danielguillaumont/daredevil/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/danielguillaumont/daredevil/releases/tag/v0.1.0

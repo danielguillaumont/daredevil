@@ -1,6 +1,6 @@
 [project]
 name = "daredevil"
-version = "0.2.0"
+version = "0.3.0"
 description = "Detect attacks that blind EDR by treating silence as a signal and cross-checking independent telemetry senses."
 readme = "README.md"
 license = "Apache-2.0"

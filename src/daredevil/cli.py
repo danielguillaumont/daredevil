@@ -556,10 +556,6 @@ def case_json(case: Case) -> dict[str, object]:
     return data
 
 
-LIGHT_STYLE = {"green": "green", "amber": "yellow", "red": "bold red", "grey": "dim"}
-STATUS_STYLE = {"ok": "green", "asleep": "dim", "alert": "yellow", "blinded": "bold red"}
-
-
 @app.command()
 def hosts(
     offline: OfflineOpt = None,
@@ -578,26 +574,16 @@ def hosts(
     except ValueError as exc:
         err_console.print(f"[red]{exc}[/]")
         raise typer.Exit(2) from exc
+    from daredevil.radar.text import LEGEND, radar_table
+
     title = f"Radar at {snap.end:%Y-%m-%d %H:%M} UTC ({snap.source})"
     if snap.simulated:
-        title += " [yellow]SIMULATED[/]"
-    table = Table(title=title)
-    table.add_column("Host")
-    table.add_column("Kind")
-    table.add_column("Status")
-    for sense in ("EDR", "Event log", "Sysmon", "Network", "DNS", "Identity"):
-        table.add_column(sense, justify="right")
-    table.add_column("Cases")
+        title += f" [yellow]{SIMULATED_LABEL}[/]"
+    console.print(radar_table(snap, title=title))
     for h in snap.hosts:
-        style = STATUS_STYLE[h.status]
-        lights = [f"[{LIGHT_STYLE[c.light]}]{c.count}[/]" for c in h.cells]
-        table.add_row(
-            h.host_id, h.kind, f"[{style}]{h.status}[/]", *lights, ", ".join(h.case_ids) or "-"
-        )
-    console.print(table)
-    console.print(
-        "[dim]counts in the last window; green normal, yellow low, red silenced, dim quiet[/]"
-    )
+        if h.case_ids:
+            console.print(f"{h.host_id}: case {', '.join(h.case_ids)}")
+    console.print(LEGEND)
 
 
 @app.command()
@@ -637,9 +623,7 @@ def verdict(
         )
         raise typer.Exit(2)
     if not use_model(settings):
-        err_console.print(
-            "[dim]Verdict offline: no Anthropic credential, deterministic case file[/]"
-        )
+        err_console.print("[dim]Verdict offline: no Anthropic credential, rule-based case file[/]")
     case_file = verdict_for(
         snap, chosen, settings, source_factory=lambda: open_source(settings, offline)
     )
@@ -653,6 +637,34 @@ def verdict(
         from rich.markdown import Markdown
 
         console.print(Markdown(markdown))
+
+
+@app.command()
+def demo(
+    pace: Annotated[
+        float, typer.Option(help="Seconds to pause between beats (0 for scripts and CI).")
+    ] = 0.0,
+    offline: OfflineOpt = None,
+) -> None:
+    """The offline end-to-end story (BUILD_PLAN §11): radar, WFP silencing, DD-003, DD-001,
+    Verdict, scorecard. Fixture replay, clearly labelled SIMULATED."""
+    from daredevil import demo as story
+    from daredevil.radar.api import default_offline, load_snapshot
+    from daredevil.verdict.llm import verdict_for
+
+    settings = load_settings()
+    fixture = offline or default_offline(settings)
+    with console.status("Replaying the demo day through every detection…"):
+        snap = load_snapshot(settings, fixture, settings.hunt.since_hours)
+        try:
+            beats = story.find_beats(snap)
+        except story.DemoError as exc:
+            err_console.print(f"[red]demo broken:[/] {exc}")
+            raise typer.Exit(1) from exc
+        case_file = verdict_for(
+            snap, beats.case_id, settings, source_factory=lambda: open_source(settings, fixture)
+        )
+    story.run(console, snap, case_file, story.load_scorecards(), pace=pace)
 
 
 @app.command()

@@ -68,6 +68,7 @@ flowchart LR
 ```bash
 git clone https://github.com/danielguillaumont/daredevil && cd daredevil
 uv sync
+uv run daredevil demo                                       # the 3-minute story, offline (SIMULATED fixture replay)
 uv run daredevil detections list
 uv run daredevil hunt --offline tests/fixtures/blinded_wfp   # EDR silenced, host still busy
 uv run daredevil hunt --offline tests/fixtures/laptop_sleep  # lid closed: no alert

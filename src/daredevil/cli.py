@@ -42,6 +42,8 @@ app = typer.Typer(
 )
 detections_app = typer.Typer(help="Inspect and validate detection content.", no_args_is_help=True)
 app.add_typer(detections_app, name="detections")
+deploy_app = typer.Typer(help="Deploy detection content.", no_args_is_help=True)
+app.add_typer(deploy_app, name="deploy")
 
 console = Console()
 err_console = Console(stderr=True)
@@ -116,6 +118,61 @@ def doctor(offline: OfflineOpt = None) -> None:
         table.add_row(check.name, f"[{style}]{check.status}[/]", check.detail)
     console.print(table)
     if any(c.status == "fail" for c in checks):
+        raise typer.Exit(1)
+
+
+@deploy_app.command("sentinel")
+def deploy_sentinel(
+    what_if: Annotated[
+        bool, typer.Option("--what-if", help="Validate and preview; never deploys.")
+    ] = False,
+    resource_group: Annotated[
+        str | None, typer.Option("--resource-group", "-g", help="Target resource group.")
+    ] = None,
+    workspace: Annotated[
+        str | None, typer.Option("--workspace", "-w", help="Sentinel workspace name.")
+    ] = None,
+    enable_rules: Annotated[
+        bool, typer.Option(help="Create analytics rules enabled (default: disabled).")
+    ] = False,
+) -> None:
+    """Generate analytics rules from the catalog, build the Bicep, then what-if or deploy."""
+    from daredevil import deploy as dep
+
+    settings = load_settings()
+    detections = load_detections(detections_dir(settings))
+    deploy_dir = project_root() / "deploy"
+    rules_file = dep.write_rules(detections, deploy_dir)
+    console.print(f"[green]generated[/] {rules_file} ({len(detections)} analytics rules)")
+    main_file = deploy_dir / "main.bicep"
+    if not dep.az_available():
+        console.print("[yellow]Azure CLI not found: bicep build skipped (LIVE-PENDING)[/]")
+        if not what_if:
+            raise typer.Exit(2)
+        return
+    build = dep.bicep_build(main_file)
+    if not build.ok:
+        err_console.print(build.output)
+        err_console.print("[red]bicep build failed[/]")
+        raise typer.Exit(1)
+    console.print(f"[green]bicep build ok[/] {main_file}")
+    if what_if and not (resource_group and workspace):
+        console.print(
+            "Offline what-if: template is valid. Resources it would create: 1 data collection "
+            f"rule (+ associations), {len(detections)} analytics rules, 1 workbook. Pass "
+            "--resource-group and --workspace for an Azure what-if."
+        )
+        return
+    if not (resource_group and workspace):
+        err_console.print("[red]--resource-group and --workspace are required to deploy[/]")
+        raise typer.Exit(2)
+    result = (
+        dep.what_if(main_file, resource_group, workspace)
+        if what_if
+        else dep.deploy(main_file, resource_group, workspace, enable_rules=enable_rules)
+    )
+    console.print(result.output)
+    if not result.ok:
         raise typer.Exit(1)
 
 

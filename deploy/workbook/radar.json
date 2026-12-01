@@ -1,0 +1,56 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 1,
+      "content": {
+        "json": "# Daredevil Radar (v0)\nEach row is a host, each column a sense. A sense is **silent** when it logged nothing in the last complete hour although its 7-day median for that hour is above zero, **low** when it is under a quarter of that median, and **ok** otherwise.\n\nA host that is silent on *every* sense is probably asleep or offline. A host that is silent on **edr** while the other senses are ok is what Daredevil calls *blinded* (DD-001/DD-002)."
+      },
+      "name": "header"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let ShortHost = (name: string) { toupper(tostring(split(name, \".\")[0])) };\nlet HourEnd = bin(now(), 1h);\nlet HourStart = HourEnd - 1h;\nlet counts = union\n    (union DeviceEvents, DeviceProcessEvents, DeviceNetworkEvents, DeviceRegistryEvents, DeviceFileEvents\n        | where TimeGenerated between (ago(8d) .. HourEnd)\n        | summarize Count = count() by Host = ShortHost(DeviceName), Hour = bin(TimeGenerated, 1h)\n        | extend Sense = \"edr\"),\n    (SecurityEvent | where TimeGenerated between (ago(8d) .. HourEnd)\n        | summarize Count = count() by Host = ShortHost(Computer), Hour = bin(TimeGenerated, 1h)\n        | extend Sense = \"eventlog\"),\n    (Event | where TimeGenerated between (ago(8d) .. HourEnd)\n        | extend Sense = iff(Source == \"Microsoft-Windows-Sysmon\", \"sysmon\", \"eventlog\")\n        | summarize Count = count() by Host = ShortHost(Computer), Hour = bin(TimeGenerated, 1h), Sense),\n    (SigninLogs | where TimeGenerated between (ago(8d) .. HourEnd)\n        | extend Device = tostring(DeviceDetail.displayName) | where isnotempty(Device)\n        | summarize Count = count() by Host = ShortHost(Device), Hour = bin(TimeGenerated, 1h)\n        | extend Sense = \"identity\")\n    | summarize Count = sum(Count) by Host, Sense, Hour;\nlet baseline = counts\n    | where Hour < HourStart and hourofday(Hour) == hourofday(HourStart)\n    | summarize Median = percentile(Count, 50) by Host, Sense;\nlet current = counts | where Hour == HourStart | project Host, Sense, Current = Count;\nbaseline\n| join kind=leftouter current on Host, Sense\n| extend Current = coalesce(Current, 0)\n| extend Status = case(Median > 0 and Current == 0, \"silent\", Median > 0 and Current < Median * 0.25, \"low\", \"ok\")\n| summarize Status = take_any(Status) by Host, Sense\n| evaluate pivot(Sense, take_any(Status))\n| order by Host asc",
+        "size": 0,
+        "title": "Sense status per host (last complete hour vs 7-day same-hour median)",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table",
+        "gridSettings": {
+          "formatters": [
+            {
+              "columnMatch": "edr|eventlog|sysmon|identity",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "colors",
+                "thresholdsGrid": [
+                  { "operator": "==", "thresholdValue": "silent", "representation": "redBright", "text": "{0}" },
+                  { "operator": "==", "thresholdValue": "low", "representation": "orange", "text": "{0}" },
+                  { "operator": "Default", "thresholdValue": null, "representation": "green", "text": "{0}" }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "name": "sense-grid"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "SecurityAlert\n| where TimeGenerated > ago(7d)\n| where AlertName startswith \"Daredevil\"\n| project TimeGenerated, AlertName, AlertSeverity, CompromisedEntity, Description\n| order by TimeGenerated desc",
+        "size": 0,
+        "title": "Daredevil alerts (7 days)",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      },
+      "name": "alerts"
+    }
+  ],
+  "fallbackResourceIds": [],
+  "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json"
+}

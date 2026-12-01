@@ -51,6 +51,12 @@ by user.
 4. Look for other Tripwire hits on the host: clearing usually follows a disable (DD-005,
    DD-008, DD-010).
 
+## Sentinel deployment notes
+
+Deployed as a scheduled rule every 5 minutes over a 1-hour look-back. It also suits a
+near-real-time (NRT) rule; the generated Bicep uses `Scheduled` because the Bicep type
+definitions for `alertRules` don't yet list `NRT`.
+
 ## To verify
 
 - `// VERIFY-IN-LAB`: whether `SubjectUserName` is populated for 1102 in `SecurityEvent`

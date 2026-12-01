@@ -19,7 +19,7 @@ queries:
   defender: defender.kql
   sigma: sigma.yml
 sentinel_rule:
-  kind: NRT
+  kind: Scheduled
   frequency: PT5M
   period: PT1H
   entity_host_column: Host

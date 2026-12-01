@@ -16,3 +16,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   (Sentinel KQL, Defender XDR KQL, Sigma).
 - Live `LogAnalyticsSource` (read-only queries, zero-filled readings, EventData parsing) and
   `daredevil doctor` (config, detections, fixtures, workspace mode, DCRs, lab reachability).
+- Bicep deployment: Windows events DCR (AMA), analytics rules generated from the catalog,
+  Radar v0 workbook, and `daredevil deploy sentinel [--what-if]`.

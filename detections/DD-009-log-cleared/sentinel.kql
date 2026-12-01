@@ -1,5 +1,5 @@
 // DD-009 Event log cleared
-// Sentinel near-real-time (NRT) rule. Mirrors reference.py.
+// Sentinel scheduled rule, every 5 minutes over 1 hour (an NRT rule also works). Mirrors reference.py.
 //   Security 1102  - the Security log was cleared
 //   System 104     - any other log was cleared (EventData names the channel)
 // Security 1105 (automatic backup when the log is full) is deliberately not matched.

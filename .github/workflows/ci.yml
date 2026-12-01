@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_PYTHON: "3.12"
+  PYTHONUTF8: "1"
+
+jobs:
+  lint:
+    name: Lint, types, detection schema
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: ruff
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: mypy (strict)
+        run: uv run mypy src
+      - name: Detection schema check
+        run: uv run daredevil detections validate
+      - name: Fixtures match generator
+        run: uv run python tests/fixtures/gen.py --check
+
+  test:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: pytest with coverage
+        run: uv run pytest --cov --cov-report=term --cov-report=xml
+      - name: Coverage gate (senses, detections, Kingpin guard >= 85%)
+        shell: bash
+        run: |
+          uv run coverage report --fail-under=85 \
+            --include="src/daredevil/senses/*,src/daredevil/detections/*,src/daredevil/kingpin/guard.py,detections/*/reference.py"
+      - uses: actions/upload-artifact@v7
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          name: coverage-xml
+          path: coverage.xml
+
+  powershell:
+    name: PowerShell static analysis and Pester (mocked)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install PSScriptAnalyzer and Pester
+        shell: pwsh
+        run: |
+          Set-PSRepository PSGallery -InstallationPolicy Trusted
+          Install-Module PSScriptAnalyzer, Pester -Scope CurrentUser -Force -SkipPublisherCheck
+      - name: Invoke-ScriptAnalyzer on lab/
+        shell: pwsh
+        run: ./lab/tools/Invoke-LabLint.ps1
+      - name: Pester (every system-changing cmdlet is mocked)
+        shell: pwsh
+        run: |
+          if (Test-Path ./lab/tests) {
+            $config = New-PesterConfiguration
+            $config.Run.Path = './lab/tests'
+            $config.Run.Exit = $true
+            $config.Output.Verbosity = 'Detailed'
+            Invoke-Pester -Configuration $config
+          } else { Write-Host 'No Pester tests yet.' }

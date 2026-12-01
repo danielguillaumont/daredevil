@@ -80,7 +80,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["daredevil"]
+source = ["src/daredevil", "detections"]
 branch = true
 
 [tool.coverage.report]

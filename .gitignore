@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Local config and secrets
+.env
+.env.*
+!.env.example
+daredevil.yaml
+*.pfx
+*.pvk
+*.cer
+
+# Generated output
+/out/
+/sigma-export/
+/deploy/build/
+
+# Node
+web/node_modules/
+web/dist/
+web/test-results/
+web/playwright-report/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

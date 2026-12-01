@@ -331,7 +331,7 @@ daredevil demo                      # offline end-to-end demo using fixtures
 Every phase ends with a gate. Don't start the next phase until the gate passes. Commit after each task.
 
 ### Phase 0 — Scaffold (offline only)
-- [ ] Repo layout from §1, `pyproject.toml`, ruff/mypy/pytest/pre-commit config
+- [x] Repo layout from §1, `pyproject.toml`, ruff/mypy/pytest/pre-commit config
 - [ ] `models.py`, `config.py` (pydantic-settings, `daredevil.yaml` + `DAREDEVIL_*` env vars)
 - [ ] `TelemetrySource` protocol, `FixtureSource`, stub `LogAnalyticsSource`
 - [ ] Detection registry + JSON Schema + CI check

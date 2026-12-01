@@ -1,0 +1,1 @@
+"""Detection registry and runner."""

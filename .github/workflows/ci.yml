@@ -68,6 +68,9 @@ jobs:
         run: |
           uv run coverage report --fail-under=85 \
             --include="src/daredevil/senses/*,src/daredevil/detections/*,src/daredevil/kingpin/guard.py,detections/*/reference.py"
+      - name: Coverage gate (Kingpin guard = 100%)
+        shell: bash
+        run: uv run coverage report --fail-under=100 --include="src/daredevil/kingpin/guard.py"
       - uses: actions/upload-artifact@v7
         if: matrix.os == 'ubuntu-latest'
         with:

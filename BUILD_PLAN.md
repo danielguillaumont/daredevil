@@ -1,0 +1,416 @@
+# Daredevil — Build Plan
+
+> **When your EDR goes blind, Daredevil still fights.**
+> A vendor-neutral, open-source blind-spot detection platform for Windows + Microsoft Defender / Sentinel. It detects EDR blinding (kill, silence, deceive, erase) by cross-checking independent telemetry "senses", and proves every detection with a safe lab emulation (Kingpin).
+
+This file is the source of truth for *what* to build and *in what order*. `CLAUDE.md` covers *how* to work in this repo. Work the phases top to bottom and tick the checkboxes as tasks land.
+
+---
+
+## 0. Product summary
+
+| Module | Sense | Question it answers |
+|---|---|---|
+| **Heartbeat** | Hearing | Has a host's EDR / Sysmon / Event Log gone quieter than its own baseline? |
+| **Echolocation** | Radar | Is the host still active on other senses while its EDR is silent? (flagship) |
+| **Tripwire** | Touch | Did someone touch the controls used to blind sensors? |
+| **Scent** | Smell | Is a known EDR killer or vulnerable driver on the box? |
+| **Radar view** | — | Live map of every host and the status of each sense |
+| **Kingpin** | The villain | Safe, reversible lab emulation of each blinding technique + pass/fail evidence |
+| **Verdict** | Lawyer Murdock | AI-written case file: timeline, senses that disagreed, ATT&CK, containment advice |
+
+**Design principles**
+1. **Silence is the signal.** Detect the *absence* of expected telemetry, not only bad events.
+2. **No endpoint agent.** Daredevil is detection content + a small service. Nothing on the host for an attacker to kill.
+3. **Prove it, don't claim it.** Every detection ships with a Kingpin test and evidence.
+4. **Works offline.** Every detection has a Python reference implementation that runs against fixture data, so the project builds, tests and demos without Azure.
+5. **Microsoft-native, not Microsoft-locked.** KQL for Sentinel + Defender XDR, plus Sigma for portability.
+
+**Out of scope for v1:** Linux/macOS endpoints, non-Microsoft EDRs (beyond Sigma export), automated response actions, multi-tenant SaaS.
+
+---
+
+## 1. Repository layout
+
+```
+daredevil/
+├── README.md                    # pitch, demo GIF, quickstart, coverage scorecard badge
+├── CLAUDE.md                    # working rules for Claude Code
+├── BUILD_PLAN.md                # this file
+├── LICENSE                      # Apache-2.0
+├── pyproject.toml               # Python 3.12, uv/hatch, ruff, mypy, pytest
+├── src/daredevil/
+│   ├── cli.py                   # Typer app: `daredevil ...`
+│   ├── config.py                # pydantic-settings; daredevil.yaml + env vars
+│   ├── models.py                # Host, SenseReading, Finding, Verdict, EvidenceRecord
+│   ├── sources/
+│   │   ├── base.py              # TelemetrySource protocol
+│   │   ├── fixture.py           # reads tests/fixtures/*.jsonl (offline mode)
+│   │   └── loganalytics.py      # azure-monitor-query client (live mode)
+│   ├── senses/
+│   │   ├── heartbeat.py
+│   │   ├── echolocation.py
+│   │   ├── tripwire.py
+│   │   └── scent.py
+│   ├── detections/
+│   │   ├── registry.py          # loads detections/*/detection.yaml
+│   │   └── runner.py            # runs reference impls → Findings
+│   ├── kingpin/
+│   │   ├── guard.py             # lab-tag + allowlist enforcement (hard fail)
+│   │   ├── runner.py            # snapshot → emulate → wait → query → revert
+│   │   └── scorecard.py         # coverage JSON + markdown + badge
+│   ├── verdict/
+│   │   ├── casefile.py          # builds evidence bundle for a Finding
+│   │   └── llm.py               # Anthropic API, read-only query tools, JSON output
+│   └── radar/
+│       └── api.py               # FastAPI: /hosts, /findings, /scorecard, /verdict/{id}
+├── detections/
+│   └── DD-001-blinded-host/
+│       ├── detection.yaml       # metadata (schema in §4)
+│       ├── sentinel.kql         # Sentinel analytics rule query
+│       ├── defender.kql         # Defender XDR custom detection query (if applicable)
+│       ├── sigma.yml            # Sigma rule (where the logic is expressible)
+│       ├── reference.py         # Python reference impl over fixture data
+│       ├── kingpin.yaml         # emulation id + expected alert + timeout
+│       └── README.md            # what, why, ATT&CK, false positives, triage steps
+├── lab/
+│   ├── README.md                # lab build guide
+│   ├── hyperv/                  # PowerShell to create/snapshot/revert lab VMs
+│   ├── onboarding/              # Sysmon config, AMA + DCR setup, audit policy GPO
+│   └── emulations/
+│       └── <technique-id>/
+│           ├── emulate.ps1
+│           ├── revert.ps1
+│           └── README.md
+├── deploy/
+│   ├── main.bicep               # workspace (optional), DCRs, analytics rules, workbook
+│   ├── rules/                   # generated ARM/Bicep for each analytics rule
+│   └── workbook/radar.json      # Sentinel workbook (v0.1 Radar view)
+├── web/                         # React + Vite + D3 Radar view (v1.0)
+├── tests/
+│   ├── fixtures/                # synthetic telemetry scenarios (.jsonl)
+│   ├── unit/
+│   └── integration/             # marked `live`, skipped unless DAREDEVIL_LIVE=1
+├── docs/
+│   ├── architecture.md
+│   ├── detections.md            # generated catalog table
+│   ├── threat-model.md
+│   └── demo.md                  # 3-minute demo script
+└── .github/workflows/
+    ├── ci.yml                   # lint, type-check, tests, detection schema, sigma check
+    └── release.yml              # tag → build → attach scorecard + Sentinel package
+```
+
+---
+
+## 2. Tech stack
+
+| Layer | Choice |
+|---|---|
+| Language | Python 3.12 (service, CLI, reference impls, Kingpin orchestration) |
+| CLI | Typer + Rich |
+| API | FastAPI + Uvicorn |
+| Live data | `azure-monitor-query` (LogsQueryClient), `azure-identity` (DefaultAzureCredential) |
+| Offline data | JSONL fixtures loaded into DuckDB or pandas |
+| Detection content | KQL (Sentinel + Defender XDR), Sigma (validated with pySigma) |
+| Infra as code | Bicep |
+| Lab | Hyper-V on Windows 11 Pro; PowerShell 7 emulation scripts; optional Atomic Red Team (Invoke-AtomicRedTeam) |
+| AI | Anthropic Python SDK, model set in config (default: latest Claude Sonnet) |
+| Frontend | React + Vite + TypeScript + D3 (v1.0); Sentinel workbook for v0.x |
+| Quality | ruff, mypy --strict on `src/`, pytest + coverage, pre-commit |
+
+---
+
+## 3. Data model and telemetry sources
+
+### 3.1 Senses → tables (Sentinel / Defender XDR)
+
+| Sense | Primary tables | Notes |
+|---|---|---|
+| EDR (Defender for Endpoint) | `DeviceInfo` (SensorHealthState, OnboardingStatus), `DeviceEvents`, `DeviceProcessEvents`, `DeviceNetworkEvents`, `DeviceRegistryEvents` | Requires MDE P2 (trial is fine) + Defender XDR connector |
+| Windows Event Log | `SecurityEvent` (Security channel via AMA), `Event` (System, Defender Operational, Sysmon via AMA DCR) | DCR in `deploy/` |
+| Sysmon | `Event` where `Source == "Microsoft-Windows-Sysmon"` | Ship a Sysmon config in `lab/onboarding/` |
+| Network | `CommonSecurityLog` / ASIM `_Im_NetworkSession`, `DnsEvents` / ASIM `_Im_Dns` | Prefer ASIM parsers so the rules are vendor-neutral |
+| Identity | `SigninLogs`, `IdentityLogonEvents` (Defender for Identity) | Entra sign-ins keyed by device name/ID |
+
+> **Verify every table name, column and event ID in the lab before finalizing a rule.** Record anything that differs in the detection's README.
+
+### 3.2 Host identity resolution
+
+Senses name hosts differently (FQDN, NetBIOS, IP, Entra device ID). Build `sources/hostmap.py` to resolve to a canonical `host_id`:
+- `DeviceInfo` gives DeviceId + DeviceName + IPs (latest per device)
+- DHCP/IP → host mapping with time windows (IPs change)
+- Entra `DeviceDetail.deviceId` → DeviceName
+- Keep a confidence score; Echolocation only uses mappings with confidence ≥ 0.8
+
+### 3.3 Core models (`models.py`)
+
+```python
+class SenseReading(BaseModel):
+    host_id: str
+    sense: Literal["edr", "eventlog", "sysmon", "network", "dns", "identity"]
+    window_start: datetime   # 15-minute buckets
+    event_count: int
+    baseline_p50: float | None
+    baseline_p10: float | None
+
+class Finding(BaseModel):
+    detection_id: str        # e.g. DD-001
+    host_id: str
+    severity: Literal["low", "medium", "high", "critical"]
+    confidence: float        # 0..1
+    family: Literal["kill", "silence", "deceive", "erase"]
+    attack: list[str]        # ["T1562.001"]
+    first_seen: datetime
+    last_seen: datetime
+    senses_silent: list[str]
+    senses_active: list[str]
+    evidence: list[dict]     # raw rows / query refs
+
+class EvidenceRecord(BaseModel):   # Kingpin output
+    run_id: str
+    technique_id: str
+    detection_id: str
+    host: str
+    started_at: datetime
+    detected: bool
+    time_to_detect_s: float | None
+    alert_ref: str | None
+    reverted: bool
+    operator: str
+```
+
+---
+
+## 4. Detection file schema (`detection.yaml`)
+
+```yaml
+id: DD-003
+name: WFP filter targeting a security product
+family: silence              # kill | silence | deceive | erase
+module: tripwire             # heartbeat | echolocation | tripwire | scent
+severity: high
+attack: [T1562.001]
+status: experimental         # experimental | test | stable
+description: >
+  A Windows Filtering Platform filter was added that blocks outbound traffic
+  for a known EDR/AV binary (EDRSilencer-style silencing).
+data_sources:
+  - SecurityEvent (5447, 5441)
+queries:
+  sentinel: sentinel.kql
+  defender: null
+  sigma: sigma.yml
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - Security product upgrades re-registering their own filters
+references:
+  - https://www.trendmicro.com/en_ca/research/24/j/edrsilencer-disrupting-endpoint-security-solutions.html
+```
+
+CI validates every `detection.yaml` against a JSON Schema in `src/daredevil/detections/schema.json`, checks that every referenced file exists, and checks that `id` is unique.
+
+---
+
+## 5. Detection catalog (v1)
+
+| ID | Name | Family | Module | ATT&CK | Signals (to verify in lab) | Phase |
+|---|---|---|---|---|---|---|
+| DD-001 | Blinded host: EDR silent, other senses active | kill/silence | Echolocation | T1562.001 | DeviceInfo SensorHealthState ≠ Active **or** EDR event rate ≈ 0 vs baseline, while ≥ 2 of network/DNS/identity are active | 3 |
+| DD-002 | Per-source heartbeat gap | all | Heartbeat | T1562 | Rolling per-host per-sense baseline; current window < p10 for N windows | 1 |
+| DD-003 | WFP filter targeting a security process | silence | Tripwire | T1562.001 | Security 5447 / 5441 where filter references an EDR/AV binary path | 2 |
+| DD-004 | Fake AV registered in Security Center | deceive | Tripwire | T1562.001 | New AV product registration + Defender switching to passive/disabled without a matching software install | 2 |
+| DD-005 | Defender real-time protection disabled | deceive | Tripwire | T1562.001 | Defender Operational 5001, 5007, 3002, 5008; registry `DisableRealtimeMonitoring` = 1 | 1 |
+| DD-006 | Tamper Protection blocked a change | deceive | Tripwire | T1562.001 | Defender Operational 5013 | 2 |
+| DD-007 | Vulnerable / known-killer driver loaded | kill | Scent | T1068, T1562.001 | Sysmon 6 / DeviceEvents DriverLoad; SHA256 in LOLDrivers or MS vulnerable driver blocklist | 3 |
+| DD-008 | Security service stopped or disabled | kill | Tripwire | T1562.001, T1489 | System 7036 / 7040 for EDR/AV services; Sysmon 4 | 2 |
+| DD-009 | Event log cleared | erase | Tripwire | T1070.001 | Security 1102, System 104 | 1 |
+| DD-010 | Audit policy weakened | erase | Tripwire | T1562.002 | Security 4719 (success/failure auditing removed) | 2 |
+| DD-011 | Sysmon config change or unload | erase | Tripwire + Heartbeat | T1562.001 | Sysmon 16, then Sysmon heartbeat gap | 2 |
+| DD-012 | ETW provider went quiet | erase | Heartbeat | T1562.006 | One provider/channel rate → 0 while other channels on the host continue | 3 |
+| DD-013 | Hosts/DNS tampering for EDR cloud domains | silence | Tripwire + Echolocation | T1562.001 | hosts-file writes; DNS failures/sinkholes for EDR cloud domains | 2 |
+
+Keep the lists of security binaries, services and EDR cloud domains in `src/daredevil/data/security_products.yaml` (Defender, plus common EDRs) so every rule reads from one list.
+
+---
+
+## 6. Core algorithms
+
+### 6.1 Heartbeat (DD-002, DD-012)
+- Bucket events per `(host_id, sense)` into 15-minute windows.
+- Baseline = rolling 7-day p50 and p10 for the *same hour-of-week* (fall back to all-hours when history < 3 days).
+- **Gap** = current window count < max(p10 × 0.25, 1) for ≥ `heartbeat.min_windows` consecutive windows (default 2).
+- Need ≥ 48 h of history before a host is eligible (`heartbeat.min_history_hours`).
+- Suppress hosts in `maintenance_windows` or tagged `daredevil-ignore`.
+
+### 6.2 Echolocation (DD-001) — the flagship
+For each host and window:
+```
+edr_silent   = (SensorHealthState != "Active") OR heartbeat_gap(host, "edr")
+active_other = count of senses in {network, dns, identity, eventlog}
+               with event_count >= max(1, baseline_p10)
+blinded      = edr_silent AND active_other >= echolocation.min_active_senses (default 2)
+confidence   = 0.5 + 0.15 * (active_other - 1) + 0.1 * (tripwire hit in last 60 min)
+               (cap at 0.99)
+```
+- Severity: high; critical if a Tripwire or Scent finding on the same host happened within the previous 60 min.
+- This is what separates a blinded host from an offline laptop: a sleeping laptop is silent on **every** sense.
+
+### 6.3 Tripwire / Scent
+Event-match rules over the Section 5 signals, joined against `security_products.yaml` and, for Scent, a cached driver-hash list (`daredevil scent update` downloads the LOLDrivers JSON + blocklist; the cache is committed as a test fixture snapshot).
+
+### 6.4 Correlation into incidents
+Group Findings per host within a 2-hour window into one **Case**. The Case gets the max severity, the union of ATT&CK IDs and an ordered timeline. Verdict works on Cases.
+
+---
+
+## 7. Kingpin (lab emulation)
+
+### 7.1 Hard safety guard (`kingpin/guard.py`) — must exist before any emulation code
+- Target host must be in `kingpin.allowed_hosts` in config **and** carry the tag/marker `daredevil-lab` (MDE device tag or a registry marker `HKLM\SOFTWARE\Daredevil\Lab = 1`, checked remotely before running).
+- Refuse when either check fails. No `--force` flag exists.
+- Each emulation must have a `revert.ps1`; the runner refuses techniques without one.
+- Every run appends an `EvidenceRecord` + operator + timestamp to `kingpin/audit.jsonl`.
+- Unit tests prove the guard refuses: unknown host, missing tag, missing revert script.
+
+### 7.2 Run loop
+1. `Checkpoint-VM` (Hyper-V snapshot) of the target.
+2. Run `emulate.ps1` via PowerShell remoting (WinRM, lab credentials from env/keyring; never stored in repo).
+3. Poll Sentinel/Defender for the expected alert (`kingpin.yaml: expect.alert_name`, `timeout_s`).
+4. Record detected / time-to-detect.
+5. Run `revert.ps1`, then `Restore-VMCheckpoint` as a belt-and-braces step.
+6. Write `EvidenceRecord`; regenerate the scorecard.
+
+### 7.3 Emulation catalog (all reversible, lab-only)
+
+| Technique ID | Emulates | Method (summary) | Detections |
+|---|---|---|---|
+| KP-SILENCE-WFP | EDRSilencer-style silencing | Outbound block filter for the MDE sensor binary via the built-in Windows Firewall/WFP cmdlets; revert removes it | DD-003, DD-001 |
+| KP-DECEIVE-RTP | Disable real-time protection | `Set-MpPreference -DisableRealtimeMonitoring $true` (Tamper Protection off in lab); revert sets `$false` | DD-005 |
+| KP-DECEIVE-TAMPER | Tamper attempt blocked | Same change with Tamper Protection **on** → expect 5013 | DD-006 |
+| KP-DECEIVE-WSC | Fake AV registration | Research spike in Phase 2: use a public PoC only inside the isolated lab VM, or fall back to replaying recorded telemetry if not feasible. Document the decision. | DD-004 |
+| KP-KILL-SVC | Security service stop/disable | Stop/disable a security-relevant service that allows it in the lab (e.g. Sysmon); revert restores it | DD-008, DD-011, DD-002 |
+| KP-KILL-DRIVER | BYOVD-style driver load | Load a **benign, self-built, test-signed driver** (test-signing mode on the lab VM) whose hash is added to a *test copy* of the blocklist. **Never ship or load a real vulnerable driver.** | DD-007 |
+| KP-ERASE-LOG | Log clearing | `wevtutil cl` on Security/System in the lab VM | DD-009 |
+| KP-ERASE-AUDIT | Weaken audit policy | `auditpol /set ... /success:disable` on a subcategory; revert restores the backup | DD-010 |
+| KP-ERASE-SYSMON | Sysmon config change | `sysmon -c` with a minimal config; revert reapplies the full config | DD-011 |
+| KP-ERASE-ETW | Provider goes quiet | Disable one event channel (`wevtutil sl <channel> /e:false`); revert re-enables | DD-012 |
+| KP-SILENCE-DNS | EDR domain sinkhole | hosts-file entries for EDR cloud domains → 0.0.0.0; revert restores the backup | DD-013, DD-001 |
+
+Where an Atomic Red Team test matches (T1562.001, T1070.001, T1562.002), allow `kingpin.yaml` to reference the atomic GUID instead of a custom script.
+
+### 7.4 Scorecard
+`daredevil kingpin scorecard` → `docs/scorecard.md` + `scorecard.json` + a shields.io-style SVG badge: techniques detected / total, median time to detect, last run date.
+
+---
+
+## 8. CLI surface
+
+```
+daredevil init                      # writes daredevil.yaml
+daredevil doctor                    # checks creds, tables present, DCRs, lab reachability
+daredevil hunt [--offline FIXTURE] [--since 24h] [--host H]   # run all detections → findings table
+daredevil hosts                     # per-host sense status (text Radar view)
+daredevil deploy sentinel [--what-if]   # deploy analytics rules + workbook via Bicep
+daredevil export sigma OUTDIR
+daredevil scent update              # refresh driver hash lists
+daredevil kingpin list
+daredevil kingpin run TECHNIQUE --host H
+daredevil kingpin all --host H      # full proof loop
+daredevil kingpin scorecard
+daredevil verdict CASE_ID [--offline]
+daredevil serve                     # FastAPI + Radar web UI
+daredevil demo                      # offline end-to-end demo using fixtures
+```
+
+---
+
+## 9. Phases
+
+Every phase ends with a gate. Don't start the next phase until the gate passes. Commit after each task.
+
+### Phase 0 — Scaffold (offline only)
+- [ ] Repo layout from §1, `pyproject.toml`, ruff/mypy/pytest/pre-commit config
+- [ ] `models.py`, `config.py` (pydantic-settings, `daredevil.yaml` + `DAREDEVIL_*` env vars)
+- [ ] `TelemetrySource` protocol, `FixtureSource`, stub `LogAnalyticsSource`
+- [ ] Detection registry + JSON Schema + CI check
+- [ ] Fixture generator `tests/fixtures/gen.py`: 3 hosts × 7 days of synthetic multi-sense telemetry, plus scenario overlays (`blinded_wfp`, `laptop_sleep`, `log_clear`, `rtp_off`, `byovd`, `etw_quiet`)
+- [ ] CI workflow green
+- **Gate:** `pytest` green; `daredevil hunt --offline tests/fixtures/baseline` runs and returns zero findings.
+
+### Phase 1 (v0.1) — Hear the silence
+- [ ] Heartbeat engine (§6.1) + DD-002 (reference, KQL, README)
+- [ ] DD-005 (RTP disabled), DD-009 (log cleared): reference, KQL, Sigma, README
+- [ ] `LogAnalyticsSource` live implementation + `daredevil doctor`
+- [ ] Bicep: DCRs (Security events, System, Defender Operational, Sysmon), analytics rules for DD-002/005/009, Sentinel workbook (Radar v0)
+- [ ] `lab/README.md`: Hyper-V lab build (1–2 Windows 11 Pro VMs + optional Server 2022), MDE trial onboarding, Sysmon, AMA, audit policy
+- [ ] Kingpin guard (§7.1) with tests, then KP-DECEIVE-RTP, KP-ERASE-LOG
+- [ ] README v0.1 with the pitch, architecture diagram and quickstart
+- **Gate:** offline scenarios `rtp_off` and `log_clear` produce the right findings, and `laptop_sleep` produces none; in the lab, Kingpin detects KP-DECEIVE-RTP and KP-ERASE-LOG. Tag `v0.1.0`.
+
+### Phase 2 (v0.2) — Tripwires
+- [ ] `security_products.yaml` (binaries, services, cloud domains)
+- [ ] DD-003, DD-004, DD-006, DD-008, DD-010, DD-011, DD-013
+- [ ] Kingpin: KP-SILENCE-WFP, KP-DECEIVE-TAMPER, KP-DECEIVE-WSC (spike + decision record), KP-KILL-SVC, KP-ERASE-AUDIT, KP-ERASE-SYSMON, KP-SILENCE-DNS
+- [ ] Case correlation (§6.4)
+- [ ] `daredevil export sigma`; pySigma validation in CI
+- **Gate:** Kingpin passes ≥ 10 of 13 detections. Tag `v0.2.0`.
+
+### Phase 3 (v0.3) — See without eyes
+- [ ] Host identity resolution (§3.2)
+- [ ] Echolocation engine (§6.2) + DD-001 (flagship; extra tests for the laptop-sleep, VPN-off and reboot false-positive cases)
+- [ ] Scent: `scent update`, DD-007, benign test driver + KP-KILL-DRIVER (document test-signing setup)
+- [ ] DD-012 + KP-ERASE-ETW
+- [ ] Kingpin full loop `kingpin all` + scorecard + badge
+- **Gate:** 13 of 13 detected in the lab; no DD-001 findings on 48 h of normal lab activity with laptops sleeping and rebooting. Tag `v0.3.0`.
+
+### Phase 4 (v1.0) — Fight back
+- [ ] FastAPI `radar/api.py`
+- [ ] `web/` Radar view: radial "radar" of hosts, each host a ring of sense segments (green/amber/red), pulse animation on a blinded host, click-through to case timeline. Dark, red-accented Daredevil look.
+- [ ] Verdict: evidence bundle → Anthropic API with **read-only** KQL tools → JSON case file (summary, timeline, senses, ATT&CK, containment via network/identity controls since the agent is blind) → markdown render. Offline mode uses a canned response fixture.
+- [ ] `daredevil demo`: offline end-to-end story from §11
+- [ ] docs: architecture, detection catalog (generated), threat model, demo script
+- [ ] Record demo GIF/video; polish README (badges, scorecard, screenshots)
+- **Gate:** `daredevil demo` runs clean on a fresh clone with no Azure; live demo runs in the lab in under 3 minutes. Tag `v1.0.0`.
+
+---
+
+## 10. Testing strategy
+
+| Level | What | Where |
+|---|---|---|
+| Unit | Engines, guard, registry, models, scoring | `tests/unit/`, runs in CI |
+| Scenario | Each detection's reference impl vs fixture scenarios (true positive + listed false positives) | `tests/unit/test_detections.py`, parametrized from the registry |
+| Parity | Reference impl and KQL agree on a live workspace seeded with the same fixture | `tests/integration/`, `DAREDEVIL_LIVE=1` only |
+| Lab | Kingpin proof loop | manual / `kingpin all`, evidence committed to `docs/evidence/` |
+
+Coverage target: ≥ 85% on `src/daredevil/senses`, `detections`, `kingpin/guard.py`.
+
+---
+
+## 11. Demo story (`daredevil demo` and live)
+
+1. Radar view: 3 lab hosts, all senses green.
+2. Kingpin KP-SILENCE-WFP on `WIN11-LAB-02`; the Defender portal shows the device as merely inactive.
+3. DD-003 fires, then DD-001: EDR silent, DNS + firewall + identity still active. The host pulses red.
+4. Verdict case file: timeline, disagreeing senses, T1562.001, isolate via network/identity controls.
+5. Scorecard: 13 of 13 techniques detected, with evidence.
+
+---
+
+## 12. Definition of done (v1.0)
+
+- [ ] 13 detections, each with detection.yaml, KQL, reference impl, README, Kingpin test; Sigma where expressible
+- [ ] Kingpin scorecard 13/13 with committed evidence
+- [ ] `daredevil demo` works offline on a fresh clone
+- [ ] One-command Sentinel deploy (`daredevil deploy sentinel`)
+- [ ] README: pitch, GIF, architecture, quickstart, scorecard badge, threat model, safety notes
+- [ ] CI green; ruff, mypy, tests
+
+## 13. Open decisions
+
+- MDE P2 trial vs Defender Antivirus only (P2 unlocks DeviceInfo sensor health + advanced hunting; strongly preferred).
+- Add a Server 2022 DC to the lab, or Windows 11 Pro hosts only?
+- KP-DECEIVE-WSC: real PoC in an isolated VM vs replayed telemetry (decide in Phase 2 spike).
+- Name: "Daredevil" is fine for a GitHub portfolio; rebrand (Murdock / Radar Sense) if it ever becomes commercial.

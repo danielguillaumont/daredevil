@@ -394,6 +394,28 @@ def detections_validate(
     console.print(f"[green]ok[/] {len(detections)} detection(s) valid in {folder}")
 
 
+@export_app.command("site")
+def export_site_data(
+    out: Annotated[
+        Path | None, typer.Argument(help="Output folder (default: <repo>/web/.site-data).")
+    ] = None,
+    offline: OfflineOpt = None,
+) -> None:
+    """Static data for the project site: the demo day's API responses (Verdict offline), the
+    detection catalog and the project status. Always fixture data, labelled SIMULATED."""
+    from daredevil.radar.api import default_offline
+    from daredevil.site_export import export_site
+
+    settings = load_settings()
+    target = out or project_root() / "web" / ".site-data"
+    report = export_site(settings, offline or default_offline(settings), target)
+    console.print(
+        f"[green]wrote[/] {target}: {len(report['cases'])} case file(s), "
+        f"{report['detections']} detections, lab {report['status']['lab']['run']}/"
+        f"{report['status']['lab']['total']} run [dim](SIMULATED demo data)[/]"
+    )
+
+
 @export_app.command("sigma")
 def export_sigma(
     out: Annotated[

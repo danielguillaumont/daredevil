@@ -6,6 +6,58 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-01
+
+Phase 4, "Fight back". Offline gate passed on a fresh clone; lab runs are pending (lab
+evidence: 0 of 13).
+
+### Added
+- Radar API (`daredevil serve`, `daredevil hosts`): the hunt window replayed frame by frame,
+  with per-host sense lights (green, amber, red, grey) and status (ok, asleep, alert, blinded);
+  read-only FastAPI routes; the bundled `demo` scenario by default.
+- Radar view (`web/`): React, Vite, strict TypeScript and D3. A radial radar with sense rings,
+  a pulsing blinded host, timeline replay with detection marks, a host panel and a case view
+  with the Verdict case file. It is served by `daredevil serve`. CI runs ESLint, `tsc`, the
+  Vite build and Playwright.
+- Verdict (`daredevil verdict`, `/api/verdict/{case}`): case files with the senses that
+  disagreed, the timeline, ATT&CK, containment through network and identity controls, and next
+  queries. It uses Claude with read-only, case-scoped tools and structured output when an
+  Anthropic key is set, and a rule-based builder otherwise or on failure (ADR 0012).
+  Recommendations only.
+- `daredevil demo`: the BUILD_PLAN §11 story, offline and labelled SIMULATED, with `--pace` for
+  live talks.
+- `daredevil detections catalog [--check]` generates `docs/detections.md`.
+- Docs: architecture, detection catalog, threat model, 3-minute demo script, build report;
+  Radar screenshots and a demo GIF.
+- The `demo` fixture scenario: a laptop sleeps while WFP filters blind another host.
+
+### Changed
+- `verdict` config gains `mode` (auto, offline, live), `effort` and `max_field_chars`;
+  `max_tokens` is now 16000.
+- DD-008's Defender XDR rule also watches the Azure Monitor Agent service.
+- CI holds `kingpin/guard.py` at 100% coverage, on top of the 85% gate.
+- README, demo script and threat model reviewed for release readiness: PowerShell-compatible
+  commands, a beat-by-beat demo plan with a terminal fallback, and LAB-PENDING and
+  LIVE-PENDING labels wherever the text read as proven.
+
+### Security
+- Verdict treats telemetry as untrusted input. The system prompt frames bundle and tool
+  fields as data, every string sent to the model is cut to `verdict.max_field_chars` (500),
+  and suggested next queries must pass the read-only KQL check.
+- The Radar API rejects requests whose Host header isn't `127.0.0.1`, `localhost` or the bind
+  name, which blocks DNS rebinding from a web page.
+- The threat model covers ingestion delay, identity-sense spoofing, AMA and DCR tampering,
+  slow baseline poisoning, the limits of the Kingpin guard, evidence integrity and API key
+  handling, each with a mitigation or an accepted residual.
+
+### Pending lab validation
+- Lab evidence: 0 of 13 detections run in the lab. Simulated fixture replay: 13 of 13
+  (SIMULATED, not lab evidence).
+- LAB-PENDING: the live demo in under 3 minutes, measuring ingestion lag per table, plus every
+  Phase 1–3 lab item (Kingpin runs, 48 h of normal lab activity, `// VERIFY-IN-LAB` markers).
+- LIVE-PENDING: Verdict with a real Anthropic key (tested with a fake client only), `run_kql`
+  and the what-if against a real workspace.
+
 ## [0.3.0] - 2026-12-01
 
 Phase 3, "See without eyes". Offline gate passed; lab runs are pending (lab evidence: 0 of 13).
@@ -102,7 +154,8 @@ Phase 1, "Hear the silence". Offline gate passed; lab and live checks are pendin
   `// VERIFY-IN-LAB` markers in DD-002, DD-005 and DD-009.
 - LIVE-PENDING: Azure what-if/deploy against a real workspace; live parity tests.
 
-[Unreleased]: https://github.com/danielguillaumont/daredevil/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/danielguillaumont/daredevil/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/danielguillaumont/daredevil/compare/v0.3.0...v1.0.0
 [0.3.0]: https://github.com/danielguillaumont/daredevil/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/danielguillaumont/daredevil/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/danielguillaumont/daredevil/releases/tag/v0.1.0

@@ -1,0 +1,25 @@
+title: Microsoft Defender Tamper Protection Blocked a Change
+id: 34737b7b-af83-41db-bb7c-4f9e6fdb07c7
+status: experimental
+description: >
+  Detects Defender Tamper Protection blocking an attempt to change a protected Microsoft
+  Defender Antivirus setting (event 5013). Daredevil's full rule also drops fleet-wide policy
+  conflicts, which Sigma cannot express (see README).
+references:
+  - https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+  - https://github.com/danielguillaumont/daredevil/tree/main/detections/DD-006-tamper-blocked
+author: Daniel Guillaumont
+date: 2026-12-01
+tags:
+  - attack.defense-impairment
+  - attack.t1685
+logsource:
+  product: windows
+  service: windefend
+detection:
+  selection:
+    EventID: 5013
+  condition: selection
+falsepositives:
+  - Group Policy or Intune profiles that conflict with Tamper Protection (fire on many hosts at once)
+level: high

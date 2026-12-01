@@ -13,3 +13,4 @@ Short records of decisions that shape Daredevil. Format: context, decision, cons
 | [0007](0007-verdict-model.md) | Verdict model is configurable; offline fixture by default |
 | [0008](0008-heartbeat-baseline.md) | Heartbeat: weekday/weekend slots, sparse-slot floor, guard band, live-host check |
 | [0009](0009-kingpin-guard.md) | Kingpin guard: two layers, either marker, no bypass, audited refusals |
+| [0010](0010-attack-v20.md) | Current ATT&CK (v20.1) IDs; translated to v16 for Sentinel |

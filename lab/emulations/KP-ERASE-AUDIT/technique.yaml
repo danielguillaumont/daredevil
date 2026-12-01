@@ -1,0 +1,10 @@
+id: KP-ERASE-AUDIT
+name: Remove success auditing for Logon
+emulates: An attacker with local admin turns off success auditing for the Logon subcategory with the built-in auditpol.exe, so later logons are no longer recorded.
+kind: script
+attack: [T1685.001]
+detections: [DD-010]
+requires:
+  - Local administrator on the lab VM
+  - Audit Policy Change auditing on, so 4719 is logged (lab/onboarding/Set-LabAuditPolicy.ps1)
+revert: Restores the full audit policy from the auditpol backup and verifies the subcategory setting.

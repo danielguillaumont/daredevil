@@ -1,0 +1,8 @@
+technique: KP-KILL-SVC
+host: WIN11-LAB-02
+expect:
+  detection: DD-008
+  alert_name: "Daredevil DD-008 Security service stopped or disabled"
+  timeout_s: 900
+offline:
+  scenario: svc_stop

@@ -1,0 +1,10 @@
+id: KP-SILENCE-WFP
+name: Block the EDR sensor's outbound traffic
+emulates: An attacker with local admin cuts the MDE sensor off from its cloud with outbound block filters, as EDRSilencer does, using only the built-in Windows Firewall cmdlets.
+kind: script
+attack: [T1685, T1686.003]
+detections: [DD-003, DD-002, DD-001]
+requires:
+  - Local administrator on the lab VM
+  - Audit Other Policy Change Events (success) for 5447 (lab/onboarding/Set-LabAuditPolicy.ps1)
+revert: Removes every rule in the Kingpin firewall rule group and verifies none is left.

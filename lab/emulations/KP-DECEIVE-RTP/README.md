@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Emulates | An attacker with local admin turning off Defender real-time protection |
-| ATT&CK | [T1562.001](https://attack.mitre.org/techniques/T1562/001/) Impair Defenses: Disable or Modify Tools |
+| ATT&CK | [T1685](https://attack.mitre.org/techniques/T1685/) Disable or Modify Tools |
 | Proves | [DD-005](../../../detections/DD-005-rtp-disabled/README.md) |
 | Method | Built-in `Set-MpPreference -DisableRealtimeMonitoring $true` |
 | Revert | `revert.ps1` restores the saved value and verifies it; then the Hyper-V checkpoint is restored |
@@ -41,5 +41,5 @@ with `kingpin all` in Phase 3.
 
 ## Atomic Red Team
 
-Atomic T1562.001 has tests that disable Defender through `Set-MpPreference`. This custom
+Atomic Red Team's T1562.001 folder (still filed under the pre-v18 ID; now T1685) has tests that disable Defender through `Set-MpPreference`. This custom
 script is used instead so the previous value is saved and verified on revert.

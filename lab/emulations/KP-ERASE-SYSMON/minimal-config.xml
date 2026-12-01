@@ -1,0 +1,32 @@
+<!--
+  KP-ERASE-SYSMON: the kind of "quiet" configuration an attacker loads. Every event type is an
+  empty include list, so Sysmon keeps running (and reports its own state and config changes,
+  events 4 and 16) but records almost nothing else. Lab use only; revert.ps1 re-applies
+  lab/onboarding/sysmon-config.xml.
+-->
+<Sysmon schemaversion="4.90">
+  <HashAlgorithms>SHA256</HashAlgorithms>
+  <EventFiltering>
+    <RuleGroup name="Record nothing" groupRelation="or">
+      <ProcessCreate onmatch="include" />
+      <FileCreateTime onmatch="include" />
+      <NetworkConnect onmatch="include" />
+      <ProcessTerminate onmatch="include" />
+      <DriverLoad onmatch="include" />
+      <ImageLoad onmatch="include" />
+      <CreateRemoteThread onmatch="include" />
+      <RawAccessRead onmatch="include" />
+      <ProcessAccess onmatch="include" />
+      <FileCreate onmatch="include" />
+      <RegistryEvent onmatch="include" />
+      <FileCreateStreamHash onmatch="include" />
+      <PipeEvent onmatch="include" />
+      <WmiEvent onmatch="include" />
+      <DnsQuery onmatch="include" />
+      <FileDelete onmatch="include" />
+      <ClipboardChange onmatch="include" />
+      <ProcessTampering onmatch="include" />
+      <FileDeleteDetected onmatch="include" />
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

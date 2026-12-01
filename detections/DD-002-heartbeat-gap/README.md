@@ -5,7 +5,7 @@
 | Module | Heartbeat (hearing) |
 | Family | kill / silence / deceive / erase |
 | Severity | medium |
-| ATT&CK | [T1562 Impair Defenses](https://attack.mitre.org/techniques/T1562/) |
+| ATT&CK | [T1685 Disable or Modify Tools](https://attack.mitre.org/techniques/T1685/) |
 | Data | Device* tables (MDE P2), `SecurityEvent`, `Event` (AMA), Sysmon via `Event` |
 | Sigma | Not expressible: Sigma matches events and has no notion of a missing event or a baseline |
 | Kingpin | `KP-KILL-SVC` (offline proof: `blinded_wfp` fixture) |

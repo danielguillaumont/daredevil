@@ -1,0 +1,38 @@
+title: EDR Cloud Domain Resolved to a Sinkhole Address
+id: b0541609-57a1-4a50-8af3-492d92ccec7a
+status: experimental
+description: >
+  Detects Sysmon DNS query events (22) for Microsoft Defender for Endpoint or Defender
+  Antivirus cloud domains whose answer is a sinkhole address, as produced by hosts-file
+  entries that cut the sensor off from its cloud. Daredevil's second signal (EDR lookups
+  vanishing from the DNS server log after a hosts edit) needs aggregation and is not in Sigma.
+references:
+  - https://learn.microsoft.com/en-us/defender-endpoint/configure-environment
+  - https://github.com/danielguillaumont/daredevil/tree/main/detections/DD-013-edr-dns-tampering
+author: Daniel Guillaumont
+date: 2026-12-01
+tags:
+  - attack.defense-impairment
+  - attack.t1685
+logsource:
+  product: windows
+  category: dns_query
+detection:
+  edr_domain:
+    QueryName|endswith:
+      - '.endpoint.security.microsoft.com'
+      - '.wdcp.microsoft.com'
+      - '.wdcpalt.microsoft.com'
+      - '.wd.microsoft.com'
+      - '.events.data.microsoft.com'
+  edr_domain_exact:
+    QueryName|startswith: 'winatp-gw-'
+  sinkhole:
+    QueryResults|contains:
+      - '0.0.0.0'
+      - '127.0.0.1'
+      - '::1;'
+  condition: (edr_domain or edr_domain_exact) and sinkhole
+falsepositives:
+  - Deliberate lab or test isolation of a sensor
+level: high

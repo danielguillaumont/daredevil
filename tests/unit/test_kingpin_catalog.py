@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import subprocess
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -17,15 +18,36 @@ from daredevil.sources import FixtureSource
 
 EMULATIONS = project_root() / "lab" / "emulations"
 PHASE_1 = {"KP-DECEIVE-RTP", "KP-ERASE-LOG"}
+PHASE_2 = {
+    "KP-SILENCE-WFP",
+    "KP-DECEIVE-TAMPER",
+    "KP-DECEIVE-WSC",
+    "KP-KILL-SVC",
+    "KP-ERASE-AUDIT",
+    "KP-ERASE-SYSMON",
+    "KP-SILENCE-DNS",
+}
+NOT_YET_BUILT = {"KP-KILL-DRIVER", "KP-ERASE-ETW"}  # Phase 3
 
 
 def test_every_technique_folder_is_valid() -> None:
     folders = catalog.technique_folders(EMULATIONS)
-    assert set(folders) >= PHASE_1
+    assert set(folders) >= PHASE_1 | PHASE_2
     for folder in folders.values():
         spec = catalog.load_technique(folder)
         assert spec.detections
         assert spec.revert
+        if spec.kind == "replay":
+            rows = [
+                json.loads(line)
+                for line in (folder / "replay.jsonl").read_text(encoding="utf-8").splitlines()
+            ]
+            assert rows, spec.id
+            assert all(r["DaredevilReplay"] is True and r["offset_s"] >= 0 for r in rows)
+            assert not (folder / "emulate.ps1").exists()
+        else:
+            assert (folder / "emulate.ps1").is_file(), spec.id
+            assert (folder / "revert.ps1").is_file(), spec.id
 
 
 def test_every_detection_kingpin_yaml_parses_and_agrees() -> None:
@@ -39,7 +61,8 @@ def test_every_detection_kingpin_yaml_parses_and_agrees() -> None:
         test = catalog.load_kingpin_test(det.path(det.kingpin))
         assert test.expect.detection == det.id
         assert test.expect.alert_name.startswith(f"Daredevil {det.id} ")
-        if test.technique in techniques:
+        if test.technique not in NOT_YET_BUILT:
+            assert test.technique in techniques, f"{det.id}: {test.technique} has no folder"
             assert det.id in techniques[test.technique].detections
         if test.offline:
             assert test.offline.scenario in det.tests.true_positive

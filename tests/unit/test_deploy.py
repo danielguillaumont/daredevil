@@ -37,11 +37,16 @@ def test_rules_render_metadata() -> None:
 
 def test_helpers() -> None:
     assert dep.rule_guid("DD-001") == dep.rule_guid("DD-001") != dep.rule_guid("DD-002")
-    assert dep.tactics_for(["T1562.001", "T1068", "T1070.001", "T9999"]) == [
+    # Current ATT&CK IDs translate to Sentinel's v16 tactics and parents (ADR 0010).
+    assert dep.tactics_for(["T1685", "T1068", "T1685.005", "T9999"]) == [
         "DefenseEvasion",
         "PrivilegeEscalation",
     ]
-    assert dep.techniques_for(["T1562.001", "T1562.002", "T1489"]) == ["T1489", "T1562"]
+    assert dep.techniques_for(["T1685", "T1685.001", "T1685.005", "T1489"]) == [
+        "T1070",
+        "T1489",
+        "T1562",
+    ]
     assert dep._bicep_string("it's\nok\\") == "'it\\'s\\nok\\\\'"
     with pytest.raises(ValueError, match="multi-line"):
         dep._bicep_multiline("a ''' b")

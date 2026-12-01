@@ -1,0 +1,3 @@
+{"offset_s":0.0,"table":"Event","event_id":15,"channel":"Application","provider":"SecurityCenter","fields":{"param1":"Daredevil Test AV","param2":"SECURITY_PRODUCT_STATE_ON"},"DaredevilReplay":true}
+{"offset_s":20.0,"table":"Event","event_id":5010,"channel":"Microsoft-Windows-Windows Defender/Operational","provider":"Microsoft-Windows-Windows Defender","fields":{},"DaredevilReplay":true}
+{"offset_s":21.0,"table":"Event","event_id":5012,"channel":"Microsoft-Windows-Windows Defender/Operational","provider":"Microsoft-Windows-Windows Defender","fields":{},"DaredevilReplay":true}

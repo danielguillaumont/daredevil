@@ -8,7 +8,8 @@
     the "Advanced Audit Policy Configuration" GPO instead.
 
       Audit Policy Change            success, failure   DD-010 (4719)
-      Filtering Platform Policy Change success           DD-003 (5447)
+      Other Policy Change Events     success            DD-003 (5447, per Microsoft Learn)
+      Filtering Platform Policy Change success           DD-003 context (5441, VERIFY-IN-LAB)
       Security State Change          success            boot / shutdown context
       Security System Extension      success            DD-008 context (4697)
       Other System Events            success, failure   context
@@ -31,6 +32,7 @@ if (-not (Get-Command Assert-LabHost -ErrorAction SilentlyContinue)) {
 
 $script:Subcategories = @(
     @{ Name = 'Audit Policy Change'; Success = $true; Failure = $true }
+    @{ Name = 'Other Policy Change Events'; Success = $true; Failure = $false }
     @{ Name = 'Filtering Platform Policy Change'; Success = $true; Failure = $false }
     @{ Name = 'Security State Change'; Success = $true; Failure = $false }
     @{ Name = 'Security System Extension'; Success = $true; Failure = $false }

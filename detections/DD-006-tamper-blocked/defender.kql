@@ -1,0 +1,11 @@
+// DD-006 Tamper Protection blocked a change (Defender XDR custom detection rule)
+// Run every hour. Custom detections need Timestamp, DeviceId and ReportId in the output.
+// VERIFY-IN-LAB: AdditionalFields keys for TamperingAttempt (Target, Status, TamperingAction).
+DeviceEvents
+| where Timestamp > ago(1h)
+| where ActionType == "TamperingAttempt"
+| extend Extra = parse_json(AdditionalFields)
+| project Timestamp, DeviceId, DeviceName, ReportId,
+    Target = tostring(Extra.Target), Status = tostring(Extra.Status),
+    TamperingAction = tostring(Extra.TamperingAction),
+    InitiatingProcessFileName, InitiatingProcessCommandLine, InitiatingProcessAccountName

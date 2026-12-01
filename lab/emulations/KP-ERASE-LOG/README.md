@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Emulates | An attacker clearing the Security and System logs to erase evidence |
-| ATT&CK | [T1070.001](https://attack.mitre.org/techniques/T1070/001/) Indicator Removal: Clear Windows Event Logs |
+| ATT&CK | [T1685.005](https://attack.mitre.org/techniques/T1685/005/) Clear Windows Event Logs |
 | Proves | [DD-009](../../../detections/DD-009-log-cleared/README.md) |
 | Method | Built-in `wevtutil cl <log> /bu:<backup.evtx>` (back up and clear in one step) |
 | Revert | `revert.ps1` confirms the logs are enabled and recording; the Hyper-V checkpoint restore brings back the original contents |
@@ -41,5 +41,5 @@ uv run daredevil kingpin check --host WIN11-LAB-02 --technique KP-ERASE-LOG   # 
 
 ## Atomic Red Team
 
-Atomic T1070.001 test 1 ("Clear Logs") uses `wevtutil cl`. This custom script does the same
+Atomic Red Team's T1070.001 (now T1685.005) test 1 ("Clear Logs") uses `wevtutil cl`. This custom script does the same
 but adds the backup and a lab-host check.

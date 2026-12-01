@@ -1,0 +1,1 @@
+{"time":"2026-11-09T12:20:45+00:00","host_id":"WIN11-LAB-02","table":"Event","event_id":16,"channel":"Microsoft-Windows-Sysmon/Operational","provider":"Microsoft-Windows-Sysmon","fields":{"Configuration":"C:\\ProgramData\\Daredevil\\sysmon-config.xml","ConfigurationFileHash":"SHA256=D5F97F57024BCCE240A1BEE5C73BFF9554280DADCC0F2A2F28EE13371DB4CF90"}}

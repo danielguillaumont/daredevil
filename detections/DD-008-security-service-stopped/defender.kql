@@ -1,0 +1,16 @@
+// DD-008 Security service stopped or disabled (Defender XDR custom detection rule)
+// Run every hour. Catches the *command* that stops or disables a security service, since the
+// System log is not in advanced hunting. Custom detections need Timestamp, DeviceId, ReportId.
+let SecurityServices = dynamic(["sense", "windefend", "wdnissvc", "mdcoresvc", "sysmon64",
+    "sysmon", "sysmondrv", "eventlog", "wscsvc"]);
+DeviceProcessEvents
+| where Timestamp > ago(1h)
+| extend Cmd = tolower(ProcessCommandLine)
+| where Cmd has_any (SecurityServices)
+| where (FileName =~ "sc.exe" and (Cmd has "stop" or Cmd matches regex @"start=\s*disabled" or Cmd has "delete"))
+    or (FileName in~ ("net.exe", "net1.exe") and Cmd has "stop")
+    or (FileName in~ ("powershell.exe", "pwsh.exe")
+        and (Cmd has "stop-service" or (Cmd has "set-service" and Cmd has "disabled")))
+    or (FileName in~ ("sysmon64.exe", "sysmon.exe") and Cmd matches regex @"\s[-/]u(\s|$)")
+| project Timestamp, DeviceId, DeviceName, ReportId, FileName, ProcessCommandLine,
+    AccountName, InitiatingProcessFileName

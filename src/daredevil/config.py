@@ -71,6 +71,34 @@ class TripwireConfig(BaseModel):
     """Event-match detections (BUILD_PLAN §6.3)."""
 
     burst_minutes: int = Field(10, gt=0, description="Hits closer than this form one finding.")
+    fleet_min_hosts: int = Field(
+        3, ge=2, description="Same change on this many hosts at once = fleet change (DD-006/011)."
+    )
+    fleet_window_minutes: int = Field(30, gt=0)
+    restart_grace_minutes: int = Field(
+        5, gt=0, description="A security service back to running this soon was a restart."
+    )
+    shutdown_grace_minutes: int = Field(
+        5, gt=0, description="Service stops this close before a shutdown are part of it."
+    )
+    audit_tuning_subcategories: list[str] = Field(
+        default=[
+            "{0CCE9225-69AE-11D9-BED3-505054503030}",  # Filtering Platform Packet Drop
+            "{0CCE9226-69AE-11D9-BED3-505054503030}",  # Filtering Platform Connection
+        ],
+        description="Noisy audit subcategories whose removal is tuning, not weakening (DD-010).",
+    )
+    sysmon_config_hashes: list[str] = Field(
+        default=[], description="Approved Sysmon configuration SHA256 hashes (DD-011)."
+    )
+    av_install_lookback_hours: int = Field(24, gt=0, description="DD-004 install evidence.")
+    defender_stepdown_minutes: int = Field(30, gt=0, description="DD-004 Defender step-down.")
+    dns_vanish_minutes: int = Field(
+        120, gt=0, description="EDR domains absent from DNS this long after a hosts edit (DD-013)."
+    )
+    dns_min_prior_queries: int = Field(
+        3, gt=0, description="EDR-domain queries in the prior 24 h needed to expect more."
+    )
 
 
 class EcholocationConfig(BaseModel):

@@ -1,0 +1,65 @@
+// DD-008 Security service stopped or disabled
+// Sentinel scheduled rule: every 5 minutes, 1-hour look-back. Mirrors reference.py.
+// Service names mirror security_products.yaml (services, drivers, display names).
+let Lookback = 1h;
+let BurstGap = 10m;
+let RestartGrace = 5m;
+let ShutdownGrace = 5m;
+// VERIFY-IN-LAB: service and display names (Learn's Defender pages do not list them).
+let SecurityServices = dynamic(["sense", "windefend", "wdnissvc", "mdcoresvc", "wdfilter", "wdboot",
+    "wdnisdrv", "sysmon64", "sysmon", "sysmondrv", "eventlog", "wscsvc", "azuremonitoragent",
+    "windows defender advanced threat protection service", "microsoft defender antivirus service",
+    "microsoft defender antivirus network inspection service", "microsoft defender core service",
+    "windows event log", "security center"]);
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let scm = Event
+    | where TimeGenerated > ago(Lookback)
+    | where EventLog == "System" and Source == "Service Control Manager"
+    | where EventID in (7036, 7040, 7034)
+    // VERIFY-IN-LAB: param1..param4 as named Data elements in EventData.
+    | extend P1 = extract(@"<Data Name=""param1"">([^<]*)</Data>", 1, EventData),
+        P2 = extract(@"<Data Name=""param2"">([^<]*)</Data>", 1, EventData),
+        P3 = extract(@"<Data Name=""param3"">([^<]*)</Data>", 1, EventData),
+        P4 = extract(@"<Data Name=""param4"">([^<]*)</Data>", 1, EventData)
+    | where tolower(P1) in (SecurityServices) or tolower(P4) in (SecurityServices)
+    | extend Kind = case(
+        EventID == 7040 and tolower(P3) == "disabled", "disabled",
+        EventID == 7034, "crashed",
+        EventID == 7036 and tolower(P2) == "stopped", "stopped",
+        EventID == 7036 and tolower(P2) == "running", "running",
+        "")
+    | where isnotempty(Kind)
+    | project TimeGenerated, Host = ShortHost(Computer), Kind, Service = tolower(P1);
+let sysmonState = Event
+    | where TimeGenerated > ago(Lookback)
+    | where Source == "Microsoft-Windows-Sysmon" and EventID == 4
+    // VERIFY-IN-LAB: Sysmon 4 "State" element.
+    | extend State = extract(@"<Data Name=""State"">([^<]*)</Data>", 1, EventData)
+    | where State in ("Stopped", "Started")
+    | project TimeGenerated, Host = ShortHost(Computer),
+        Kind = iff(State == "Stopped", "stopped", "running"), Service = "sysmon64";
+let changes = union scm, sysmonState
+    | extend Product = iff(Service startswith "sysmon", "sysmon", Service);
+let shutdowns = Event
+    | where TimeGenerated > ago(Lookback + ShutdownGrace)
+    | where EventLog == "System" and (EventID == 6006 or (EventID == 1074 and Source == "User32"))
+    | project ShutdownAt = TimeGenerated, Host = ShortHost(Computer);
+let restarts = changes | where Kind == "running" | project RunningAt = TimeGenerated, Host, Product;
+changes
+| where Kind != "running"
+| join kind=leftouter restarts on Host, Product
+| extend Restarted = Kind == "stopped" and RunningAt between (TimeGenerated .. (TimeGenerated + RestartGrace))
+| summarize Restarted = max(toint(Restarted)) by TimeGenerated, Host, Kind, Product
+| join kind=leftouter shutdowns on Host
+| extend ShuttingDown = Kind == "stopped"
+    and ShutdownAt between ((TimeGenerated - ShutdownGrace) .. (TimeGenerated + ShutdownGrace))
+| summarize ShuttingDown = max(toint(ShuttingDown)) by TimeGenerated, Host, Kind, Product, Restarted
+| where Restarted == 0 and ShuttingDown == 0
+| sort by Host asc, TimeGenerated asc
+| extend NewBurst = iff(Host != prev(Host) or TimeGenerated - prev(TimeGenerated) > BurstGap, 1, 0)
+| extend Burst = row_cumsum(NewBurst)
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+    Kinds = make_set(Kind), Products = make_set(Product) by Host, Burst
+| extend Severity = iff(array_length(Kinds) == 1 and Kinds[0] == "crashed", "Medium", "High")
+| extend Summary = strcat(strcat_array(Products, ", "), " ", strcat_array(Kinds, " and "))
+| project FirstSeen, LastSeen, Host, Severity, Summary, Kinds, Products

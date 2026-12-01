@@ -1,0 +1,38 @@
+// DD-006 Tamper Protection blocked a change
+// Sentinel scheduled rule: every 5 minutes, 1-hour look-back. Mirrors reference.py.
+// Same setting blocked on >= FleetMinHosts hosts within FleetWindow = policy conflict, dropped.
+let Lookback = 1h;
+let BurstGap = 10m;
+let FleetMinHosts = 3;
+let FleetWindow = 30m;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let blocks = union
+    (Event
+        | where TimeGenerated > ago(Lookback)
+        | where EventLog == "Microsoft-Windows-Windows Defender/Operational" and EventID == 5013
+        // VERIFY-IN-LAB: the 5013 Data element that names the blocked setting ("Value" assumed).
+        | extend Setting = extract(@"<Data Name=""Value"">([^<]*)</Data>", 1, EventData)
+        | project TimeGenerated, Host = ShortHost(Computer), Setting, Source = "5013"),
+    (DeviceEvents
+        | where TimeGenerated > ago(Lookback)
+        // VERIFY-IN-LAB: TamperingAttempt AdditionalFields keys (Target, Status, TamperingAction).
+        | where ActionType == "TamperingAttempt"
+        | extend Setting = tostring(parse_json(AdditionalFields).Target)
+        | project TimeGenerated, Host = ShortHost(DeviceName), Setting, Source = "TamperingAttempt")
+    | extend SettingKey = tolower(trim(@"[\\ ]+", tostring(split(tostring(split(Setting, "=")[0]), @"\")[-1])));
+let conflicts = blocks
+    | where isnotempty(SettingKey)
+    | summarize Hosts = dcount(Host) by SettingKey, Slot = bin(TimeGenerated, FleetWindow)
+    | where Hosts >= FleetMinHosts;
+blocks
+| extend Slot = bin(TimeGenerated, FleetWindow)
+| join kind=leftanti conflicts on SettingKey, Slot
+| sort by Host asc, TimeGenerated asc
+| extend NewBurst = iff(Host != prev(Host) or TimeGenerated - prev(TimeGenerated) > BurstGap, 1, 0)
+| extend Burst = row_cumsum(NewBurst)
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+    Settings = make_set_if(SettingKey, isnotempty(SettingKey)), Sources = make_set(Source)
+    by Host, Burst
+| extend Summary = strcat("Tamper Protection blocked a change to ",
+    iff(array_length(Settings) > 0, strcat_array(Settings, ", "), "a Defender setting"))
+| project FirstSeen, LastSeen, Host, Severity = "High", Summary, Settings, Sources

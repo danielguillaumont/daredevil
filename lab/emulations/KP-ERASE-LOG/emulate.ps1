@@ -3,7 +3,7 @@
     KP-ERASE-LOG: clears the Security and System event logs on a Daredevil lab VM.
 
 .DESCRIPTION
-    Emulates T1070.001 with the built-in wevtutil. Each log is backed up and cleared in one
+    Emulates T1685.005 with the built-in wevtutil. Each log is backed up and cleared in one
     step (`wevtutil cl <log> /bu:<file>`), so nothing is lost: the .evtx backups stay under
     -BackupRoot. Expected telemetry: Security 1102 (the Security log was cleared) and
     System 104 (another log was cleared), which DD-009 alerts on.

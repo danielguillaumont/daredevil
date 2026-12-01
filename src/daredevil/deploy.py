@@ -13,6 +13,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from daredevil.attack import sentinel_tactics, sentinel_techniques
 from daredevil.detections.registry import Detection
 
 RULES_FILE = Path("rules") / "analytics-rules.bicep"
@@ -22,12 +23,6 @@ ALERT_RULES_API = "Microsoft.SecurityInsights/alertRules@2024-09-01"
 SEVERITY = {"low": "Low", "medium": "Medium", "high": "High", "critical": "High"}
 
 # Sentinel's tactic enum (ATT&CK v17 tactic names). Technique prefix -> tactics.
-TACTICS: dict[str, tuple[str, ...]] = {
-    "T1562": ("DefenseEvasion",),
-    "T1070": ("DefenseEvasion",),
-    "T1068": ("PrivilegeEscalation",),
-    "T1489": ("Impact",),
-}
 
 CommandRunner = Callable[[Sequence[str]], subprocess.CompletedProcess[str]]
 
@@ -47,17 +42,13 @@ def rule_guid(detection_id: str) -> str:
 
 
 def tactics_for(attack: Sequence[str]) -> list[str]:
-    found: list[str] = []
-    for technique in attack:
-        for tactic in TACTICS.get(technique.split(".")[0], ()):
-            if tactic not in found:
-                found.append(tactic)
-    return found
+    """Sentinel tactic names (its schema documents ATT&CK v16; see ADR 0010)."""
+    return sentinel_tactics(attack)
 
 
 def techniques_for(attack: Sequence[str]) -> list[str]:
-    """Sentinel's ``techniques`` property takes parent technique IDs only."""
-    return sorted({t.split(".")[0] for t in attack})
+    """Parent technique IDs in Sentinel's ATT&CK v16 numbering (ADR 0010)."""
+    return sentinel_techniques(attack)
 
 
 def _list(items: Sequence[str]) -> str:

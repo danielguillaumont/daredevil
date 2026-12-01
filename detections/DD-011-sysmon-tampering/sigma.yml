@@ -1,0 +1,27 @@
+title: Sysmon Configuration Changed or Service Stopped
+id: 1909cb57-7475-476f-8f83-c8ff3a07f40c
+status: experimental
+description: >
+  Detects Sysmon reporting a configuration change (event 16) or its service stopping (event 4).
+  Daredevil's full rule compares the configuration hash with the host's history and drops fleet
+  roll-outs and restarts, which Sigma cannot express; this rule is the portable, noisier subset.
+references:
+  - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
+  - https://github.com/danielguillaumont/daredevil/tree/main/detections/DD-011-sysmon-tampering
+author: Daniel Guillaumont
+date: 2026-12-01
+tags:
+  - attack.defense-impairment
+  - attack.t1685
+logsource:
+  product: windows
+  category: sysmon_status   # Sysmon events 4 (service state) and 16 (configuration change)
+detection:
+  config_changed:
+    ConfigurationFileHash|contains: 'SHA256='
+  service_stopped:
+    State: 'Stopped'
+  condition: config_changed or service_stopped
+falsepositives:
+  - Planned configuration roll-outs and Sysmon upgrades
+level: medium

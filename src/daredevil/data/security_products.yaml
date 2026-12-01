@@ -1,0 +1,156 @@
+# Security products Daredevil protects: binaries, services, drivers, Security Center names and
+# cloud domains. Every Tripwire/Scent/Echolocation rule reads this one list (BUILD_PLAN §5).
+#
+# Sources
+#   [edrsilencer] process list targeted by EDRSilencer, read from
+#                 https://raw.githubusercontent.com/netero1010/EDRSilencer/main/EDRSilencer.c
+#                 (edrProcess[] array, read 2026-12-01). Binaries only; vendors' services and
+#                 domains are not listed there and are not guessed here.
+#   [mde-urls]    Microsoft Learn, MDE connectivity URL lists (standard + streamlined, commercial),
+#                 https://learn.microsoft.com/en-us/defender-endpoint/standard-device-connectivity-urls-commercial
+#                 https://learn.microsoft.com/en-us/defender-endpoint/streamlined-device-connectivity-urls-commercial
+#                 (read 2026-12-01). Generic shared Microsoft endpoints (events.data.microsoft.com,
+#                 Windows Update, CRLs, *.blob.core.windows.net) are deliberately excluded: privacy
+#                 tools block them for reasons unrelated to EDR.
+#   [sysmon]      https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
+#   VERIFY-IN-LAB entries are believed correct but not confirmed on a primary source yet.
+#
+# Domain patterns: "*.example.com" matches example.com and any subdomain; anything else is an
+# exact host name. Matching is case-insensitive.
+
+products:
+  - id: mde
+    name: Microsoft Defender for Endpoint
+    vendor: Microsoft
+    binaries: [MsSense.exe, SenseIR.exe, SenseNdr.exe, SenseCncProxy.exe, SenseSampleUploader.exe]  # [edrsilencer]
+    services: [Sense]                       # VERIFY-IN-LAB (not named on Learn's Defender pages)
+    service_display_names: [Windows Defender Advanced Threat Protection Service]  # VERIFY-IN-LAB
+    cloud_domains:                          # [mde-urls]
+      - "*.endpoint.security.microsoft.com" # streamlined, core services
+      - winatp-gw-cus.microsoft.com
+      - winatp-gw-eus.microsoft.com
+      - winatp-gw-cus3.microsoft.com
+      - winatp-gw-eus3.microsoft.com
+      - winatp-gw-neu.microsoft.com
+      - winatp-gw-weu.microsoft.com
+      - winatp-gw-neu3.microsoft.com
+      - winatp-gw-weu3.microsoft.com
+      - winatp-gw-uks.microsoft.com
+      - winatp-gw-ukw.microsoft.com
+      - winatp-gw-aue.microsoft.com
+      - winatp-gw-aus.microsoft.com
+      - winatp-gw-aec0a.microsoft.com
+      - winatp-gw-aen0a.microsoft.com
+      - us-v20.events.data.microsoft.com
+      - eu-v20.events.data.microsoft.com
+      - uk-v20.events.data.microsoft.com
+      - au-v20.events.data.microsoft.com
+
+  - id: mdav
+    name: Microsoft Defender Antivirus
+    vendor: Microsoft
+    binaries: [MsMpEng.exe]                 # [edrsilencer]
+    services: [WinDefend, WdNisSvc, MDCoreSvc]  # VERIFY-IN-LAB (Learn names msmpsvc/nissrv only)
+    drivers: [WdFilter, WdBoot, WdNisDrv]       # VERIFY-IN-LAB
+    service_display_names:                       # VERIFY-IN-LAB
+      - Microsoft Defender Antivirus Service
+      - Microsoft Defender Antivirus Network Inspection Service
+      - Microsoft Defender Core Service
+    wsc_names: [Windows Defender, Microsoft Defender Antivirus]  # VERIFY-IN-LAB
+    cloud_domains:                          # [mde-urls] MAPS / cloud-delivered protection
+      - "*.wdcp.microsoft.com"
+      - "*.wdcpalt.microsoft.com"
+      - "*.wd.microsoft.com"
+
+  - id: sysmon
+    name: Sysinternals Sysmon
+    vendor: Microsoft
+    binaries: [Sysmon64.exe, Sysmon.exe]
+    services: [Sysmon64, Sysmon]            # default service names: [sysmon] (-i installs Sysmon64 on x64)
+    drivers: [SysmonDrv]
+    service_display_names: [Sysmon64, Sysmon]
+
+  - id: elastic
+    name: Elastic EDR
+    vendor: Elastic
+    binaries: [winlogbeat.exe, elastic-agent.exe, elastic-endpoint.exe, filebeat.exe]  # [edrsilencer]
+  - id: trellix
+    name: Trellix EDR
+    vendor: Trellix
+    binaries: [xagt.exe]                    # [edrsilencer]
+  - id: qualys
+    name: Qualys EDR
+    vendor: Qualys
+    binaries: [QualysAgent.exe]             # [edrsilencer]
+  - id: sentinelone
+    name: SentinelOne
+    vendor: SentinelOne
+    binaries:                               # [edrsilencer]
+      - SentinelAgent.exe
+      - SentinelAgentWorker.exe
+      - SentinelServiceHost.exe
+      - SentinelStaticEngine.exe
+      - LogProcessorService.exe
+      - SentinelStaticEngineScanner.exe
+      - SentinelHelperService.exe
+      - SentinelBrowserNativeHost.exe
+  - id: cylance
+    name: Cylance
+    vendor: BlackBerry
+    binaries: [CylanceSvc.exe]              # [edrsilencer]
+  - id: cybereason
+    name: Cybereason
+    vendor: Cybereason
+    binaries: [AmSvc.exe, CrAmTray.exe, CrsSvc.exe, ExecutionPreventionSvc.exe, CybereasonAV.exe]  # [edrsilencer]
+  - id: carbonblack
+    name: Carbon Black EDR / Cloud
+    vendor: Broadcom
+    binaries: [cb.exe, RepMgr.exe, RepUtils.exe, RepUx.exe, RepWAV.exe, RepWSC.exe]  # [edrsilencer]
+  - id: tanium
+    name: Tanium
+    vendor: Tanium
+    binaries: [TaniumClient.exe, TaniumCX.exe, TaniumDetectEngine.exe]  # [edrsilencer]
+  - id: cortex
+    name: Palo Alto Networks Traps / Cortex XDR
+    vendor: Palo Alto Networks
+    binaries: [Traps.exe, cyserver.exe, CyveraService.exe, CyvrFsFlt.exe]  # [edrsilencer]
+  - id: fortiedr
+    name: FortiEDR
+    vendor: Fortinet
+    binaries: [fortiedr.exe]                # [edrsilencer]
+  - id: cisco
+    name: Cisco Secure Endpoint
+    vendor: Cisco
+    binaries: [sfc.exe]                     # [edrsilencer]
+  - id: eset
+    name: ESET Inspect
+    vendor: ESET
+    binaries: [EIConnector.exe, ekrn.exe]   # [edrsilencer]
+  - id: harfanglab
+    name: HarfangLab EDR
+    vendor: HarfangLab
+    binaries: [hurukai.exe]                 # [edrsilencer]
+  - id: trendmicro
+    name: Trend Micro Apex One
+    vendor: Trend Micro
+    binaries:                               # [edrsilencer]
+      - CETASvc.exe
+      - WSCommunicator.exe
+      - EndpointBasecamp.exe
+      - TmListen.exe
+      - Ntrtscan.exe
+      - TmWSCSvc.exe
+      - PccNTMon.exe
+      - TMBMSRV.exe
+      - CNTAoSMgr.exe
+      - TmCCSF.exe
+
+# Antivirus display names that legitimately register with Windows Security Center (DD-004),
+# besides Defender's own (wsc_names above). A registration is only trusted when a matching
+# install was also seen; see DD-004's README. Add your fleet's products here.
+wsc_known:
+  - Bitdefender Antivirus   # displayName observed in root/SecurityCenter2 AntiVirusProduct on a dev machine
+
+# Telemetry plumbing that is itself a target (DD-008): stopping it blinds the event-log sense.
+telemetry_services: [EventLog, wscsvc, AzureMonitorAgent]  # VERIFY-IN-LAB (AMA service name)
+telemetry_service_display_names: [Windows Event Log, Security Center]  # VERIFY-IN-LAB

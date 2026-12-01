@@ -101,9 +101,9 @@ Describe 'Set-LabAuditPolicy' {
     It 'backs up first, then sets every subcategory through Invoke-LabNative' {
         Set-DaredevilAuditPolicy -BackupPath 'C:\ProgramData\Daredevil\backup.csv'
         Should -Invoke Invoke-LabNative -Times 1 -Exactly -ParameterFilter { $ArgumentList[0] -eq '/backup' }
-        Should -Invoke Invoke-LabNative -Times 6 -Exactly -ParameterFilter { $ArgumentList[0] -eq '/set' }
+        Should -Invoke Invoke-LabNative -Times 7 -Exactly -ParameterFilter { $ArgumentList[0] -eq '/set' }
         Should -Invoke Invoke-LabNative -Times 1 -Exactly -ParameterFilter {
-            $ArgumentList -contains '/subcategory:Filtering Platform Policy Change' -and
+            $ArgumentList -contains '/subcategory:Other Policy Change Events' -and
             $ArgumentList -contains '/success:enable'
         }
     }

@@ -31,8 +31,10 @@ jobs:
         run: uv run ruff check . && uv run ruff format --check .
       - name: mypy (strict)
         run: uv run mypy src
-      - name: Detection schema check
+      - name: Detection schema check (incl. ATT&CK v20 snapshot, Sigma tags)
         run: uv run daredevil detections validate
+      - name: Sigma rules (pySigma parse + validators)
+        run: uv run daredevil export sigma --check
       - name: Fixtures match generator
         run: uv run python tests/fixtures/gen.py --check
       - name: Bicep build (Sentinel deployment, no Azure login needed)

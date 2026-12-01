@@ -7,4 +7,4 @@ expect:
   alert_name: "Daredevil DD-002 Per-source heartbeat gap"
   timeout_s: 3600          # two silent windows plus Sentinel's 15-minute schedule
 offline:
-  scenario: blinded_wfp    # fixture replay used for the simulated scorecard
+  scenario: svc_stop       # fixture replay used for the simulated scorecard

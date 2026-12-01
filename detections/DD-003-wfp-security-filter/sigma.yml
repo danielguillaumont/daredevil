@@ -1,0 +1,48 @@
+title: Windows Filtering Platform Block Filter Targeting a Security Product
+id: 6f0b4f3e-3c7f-4b1e-9b2a-1d6e0a8f3c51
+status: experimental
+description: >
+  Detects a Windows Filtering Platform filter being added that blocks traffic for an EDR or
+  antivirus binary, as EDRSilencer-style tools do to cut a sensor off from its cloud.
+references:
+  - https://github.com/netero1010/EDRSilencer
+  - https://github.com/danielguillaumont/daredevil/tree/main/detections/DD-003-wfp-security-filter
+author: Daniel Guillaumont
+date: 2026-12-01
+tags:
+  - attack.defense-impairment
+  - attack.t1685
+  - attack.t1686.003
+logsource:
+  product: windows
+  service: security
+  definition: 'Requires "Audit Other Policy Change Events" (success) for event 5447'
+detection:
+  selection:
+    EventID: 5447
+    Action|contains: 'Block'
+    Conditions|contains:
+      - '\mssense.exe'
+      - '\senseir.exe'
+      - '\sensendr.exe'
+      - '\sensecncproxy.exe'
+      - '\sensesampleuploader.exe'
+      - '\msmpeng.exe'
+      - '\sysmon64.exe'
+      - '\elastic-endpoint.exe'
+      - '\elastic-agent.exe'
+      - '\xagt.exe'
+      - '\sentinelagent.exe'
+      - '\cylancesvc.exe'
+      - '\cybereasonav.exe'
+      - '\repmgr.exe'
+      - '\taniumclient.exe'
+      - '\cyserver.exe'
+      - '\fortiedr.exe'
+      - '\ekrn.exe'
+  filter_delete:
+    ChangeType|contains: 'Delete'
+  condition: selection and not filter_delete
+falsepositives:
+  - Administrators deliberately blocking a security product's network access during testing
+level: high

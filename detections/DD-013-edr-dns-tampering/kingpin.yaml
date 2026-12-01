@@ -1,0 +1,8 @@
+technique: KP-SILENCE-DNS
+host: WIN11-LAB-02
+expect:
+  detection: DD-013
+  alert_name: "Daredevil DD-013 EDR cloud domains sinkholed"
+  timeout_s: 1800
+offline:
+  scenario: dns_sinkhole

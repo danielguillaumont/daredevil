@@ -1,0 +1,44 @@
+// DD-004 Fake AV registered in Security Center
+// Sentinel scheduled rule: every 15 minutes over 1 day (install evidence looks back 24 hours).
+// Mirrors reference.py. Known AV names mirror security_products.yaml (wsc_known + Defender).
+let Lookback = 1d;
+let RuleWindow = 15m;
+let StepDown = 30m;
+let DefenderNames = dynamic(["windows defender", "microsoft defender antivirus"]);
+let KnownAv = dynamic(["bitdefender antivirus"]);
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let registrations = Event
+    | where TimeGenerated > ago(RuleWindow)
+    // VERIFY-IN-LAB: Source and message of the Security Center status event in `Event`.
+    | where EventLog == "Application" and Source == "SecurityCenter" and EventID == 15
+    | where RenderedDescription has "SECURITY_PRODUCT_STATE_ON"
+    | extend Product = extract(@"Updated (.+) status successfully", 1, RenderedDescription)
+    | where isnotempty(Product) and tolower(Product) !in (DefenderNames)
+    | project RegisteredAt = TimeGenerated, Host = ShortHost(Computer), Product;
+let installs = Event
+    | where TimeGenerated > ago(Lookback)
+    // VERIFY-IN-LAB: MsiInstaller 11707 / 1033 wording.
+    | where EventLog == "Application" and Source == "MsiInstaller" and EventID in (11707, 1033)
+    | project InstalledAt = TimeGenerated, Host = ShortHost(Computer), InstallText = RenderedDescription;
+let stepdowns = Event
+    | where TimeGenerated > ago(RuleWindow + StepDown)
+    | where EventLog == "Microsoft-Windows-Windows Defender/Operational"
+    // VERIFY-IN-LAB: which Defender events mark the switch to passive/disabled.
+    | where EventID in (5001, 5010, 5012)
+    | project SteppedDownAt = TimeGenerated, Host = ShortHost(Computer), DefenderEvent = EventID;
+registrations
+| join kind=leftouter installs on Host
+| extend Installed = InstalledAt between ((RegisteredAt - Lookback) .. RegisteredAt)
+    and InstallText has Product
+| summarize Installed = max(toint(Installed)) by RegisteredAt, Host, Product
+| extend Known = tolower(Product) in (KnownAv)
+| where not(Known and Installed == 1)
+| join kind=leftouter stepdowns on Host
+| extend StepDownHit = SteppedDownAt between (RegisteredAt .. (RegisteredAt + StepDown))
+| summarize SteppedDown = max(toint(StepDownHit)), DefenderEvents = make_set_if(DefenderEvent, StepDownHit)
+    by RegisteredAt, Host, Product, Known
+| extend Severity = iff(SteppedDown == 1 or not(Known), "High", "Medium")
+| extend Summary = strcat("'", Product, "' registered as antivirus in Security Center (",
+    iff(Known, "no matching install", "unknown product"), ")",
+    iff(SteppedDown == 1, "; Defender stepped down", ""))
+| project FirstSeen = RegisteredAt, Host, Severity, Summary, Product, DefenderEvents

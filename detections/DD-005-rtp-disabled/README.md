@@ -5,7 +5,7 @@
 | Module | Tripwire (touch) |
 | Family | deceive |
 | Severity | high (medium for fault-only signals) |
-| ATT&CK | [T1562.001 Impair Defenses: Disable or Modify Tools](https://attack.mitre.org/techniques/T1562/001/) |
+| ATT&CK | [T1685 Disable or Modify Tools](https://attack.mitre.org/techniques/T1685/) |
 | Data | `Event` (Defender Operational via AMA), `DeviceRegistryEvents`, `DeviceProcessEvents` |
 | Sigma | [`sigma.yml`](sigma.yml) (`windefend` log source) |
 | Kingpin | `KP-DECEIVE-RTP` (offline proof: `rtp_off` fixture) |
@@ -60,8 +60,10 @@ fake-AV variant of that).
 
 ## Tactic note
 
-T1562.001 sits under Defense Evasion in ATT&CK v17. Newer ATT&CK releases add a
-Defense Impairment tactic (TA0112), so check the current mapping. Tags here use technique IDs only.
+Mapped to ATT&CK v20.1: T1685 Disable or Modify Tools under the Defense Impairment tactic
+(TA0112). It replaces T1562.001, which MITRE revoked when Defense Evasion was split into Stealth
+and Defense Impairment. Sentinel's rule schema has no Defense Impairment tactic yet, so the
+deployed rule carries DefenseEvasion / T1562 ([ADR 0010](../../docs/decisions/0010-attack-v20.md)).
 
 ## To verify
 

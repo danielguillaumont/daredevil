@@ -1,0 +1,4 @@
+{"time":"2026-11-09T10:15:02+00:00","host_id":"WIN11-LAB-01","table":"Event","event_id":11707,"channel":"Application","provider":"MsiInstaller","fields":{"param1":"Product: Bitdefender Antivirus -- Installation completed successfully."}}
+{"time":"2026-11-09T10:18:02+00:00","host_id":"WIN11-LAB-01","table":"Event","event_id":15,"channel":"Application","provider":"SecurityCenter","fields":{"param1":"Bitdefender Antivirus","param2":"SECURITY_PRODUCT_STATE_ON"}}
+{"time":"2026-11-09T10:18:17+00:00","host_id":"WIN11-LAB-01","table":"Event","event_id":5010,"channel":"Microsoft-Windows-Windows Defender/Operational","provider":"Microsoft-Windows-Windows Defender","fields":{}}
+{"time":"2026-11-09T10:18:18+00:00","host_id":"WIN11-LAB-01","table":"Event","event_id":5012,"channel":"Microsoft-Windows-Windows Defender/Operational","provider":"Microsoft-Windows-Windows Defender","fields":{}}

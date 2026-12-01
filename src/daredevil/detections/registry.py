@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 from collections.abc import Callable, Sequence
 from functools import cache
 from pathlib import Path
@@ -18,6 +19,7 @@ import jsonschema
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from daredevil.attack import problems as attack_problems
 from daredevil.models import Family, Finding, Module, Severity
 
 if TYPE_CHECKING:
@@ -126,6 +128,34 @@ class RegistryError(ValueError):
         self.problems = list(problems)
 
 
+TECHNIQUE_TAG = re.compile(r"attack\.t\d{4}(\.\d{3})?")
+
+
+def _sigma_tag_problems(folder: Path, raw: dict[str, Any]) -> list[str]:
+    """Every Sigma rule's ATT&CK technique tags must equal detection.yaml ``attack``."""
+    sigma_name = raw["queries"].get("sigma")
+    if not sigma_name:
+        return []
+    try:
+        rules = list(yaml.safe_load_all((folder / sigma_name).read_text(encoding="utf-8")))
+    except yaml.YAMLError as exc:
+        return [f"{folder.name}: {sigma_name}: invalid YAML: {exc}"]
+    expected = set(raw["attack"])
+    problems = []
+    for rule in rules:
+        tags = rule.get("tags", []) if isinstance(rule, dict) else []
+        tagged = {
+            t.removeprefix("attack.").upper() for t in tags if TECHNIQUE_TAG.fullmatch(str(t))
+        }
+        if tagged != expected:
+            title = rule.get("title", "?") if isinstance(rule, dict) else "?"
+            problems.append(
+                f"{folder.name}: {sigma_name} ({title}): ATT&CK tags {sorted(tagged)} differ "
+                f"from detection.yaml attack {sorted(expected)}"
+            )
+    return problems
+
+
 def validate_folder(folder: Path) -> tuple[Detection | None, list[str]]:
     """Validate one detection folder. Returns the detection (if valid) and any problems."""
     problems: list[str] = []
@@ -154,6 +184,10 @@ def validate_folder(folder: Path) -> tuple[Detection | None, list[str]]:
         for name in referenced
         if not (folder / name).is_file()
     )
+    if problems:
+        return None, problems
+    problems.extend(f"{folder.name}: attack: {p}" for p in attack_problems(raw["attack"]))
+    problems.extend(_sigma_tag_problems(folder, raw))
     if problems:
         return None, problems
 

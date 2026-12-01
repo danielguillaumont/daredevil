@@ -53,10 +53,11 @@ Only on a Daredevil lab VM (`WIN11-LAB-01` / `WIN11-LAB-02`), after a Hyper-V ch
 3. Import `DaredevilTestSigning.cer` into **Local Machine → Trusted Root Certification
    Authorities** and **Trusted Publishers**.
 4. Copy `ddtest.sys` to `C:\Daredevil\ddtest\ddtest.sys`.
-5. Register the build's hash as the test blocklist entry:
+5. Register the build's hash as the test blocklist entry, in the repository checkout you run
+   Kingpin from (Kingpin copies this folder to the VM on every run, so `emulate.ps1` finds it):
 
    ```powershell
-   $sha = (Get-FileHash C:\Daredevil\ddtest\ddtest.sys -Algorithm SHA256).Hash.ToLower()
+   $sha = (Get-FileHash .\x64\Release\ddtest.sys -Algorithm SHA256).Hash.ToLower()
    '{"sha256":"' + $sha + '","name":"ddtest.sys","category":"test","source":"daredevil-test-blocklist","note":"lab build of ddtest.sys"}' |
        Set-Content .\lab\emulations\KP-KILL-DRIVER\test-blocklist.local.jsonl
    ```

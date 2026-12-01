@@ -3,7 +3,7 @@
 > **When your EDR goes blind, Daredevil still fights.**
 
 [![CI](https://github.com/danielguillaumont/daredevil/actions/workflows/ci.yml/badge.svg)](https://github.com/danielguillaumont/daredevil/actions/workflows/ci.yml)
-![Kingpin lab runs](https://img.shields.io/badge/Kingpin%20lab%20runs-0%20of%2013-lightgrey)
+[![Kingpin lab](docs/img/kingpin-badge.svg)](docs/scorecard.md)
 ![License](https://img.shields.io/badge/license-Apache--2.0-blue)
 
 Attackers who want to stay hidden go after the EDR first. They **kill** it (stop the
@@ -131,6 +131,16 @@ first and has a verified `revert.ps1`.
 **Lab evidence so far: 0 of 13 detections have been run in the lab.** The lab hasn't been
 built yet. Everything above is proven against fixtures only, which is why every offline
 result says *simulated*.
+
+| Scorecard | What it is | Result |
+|---|---|---|
+| [Lab](docs/scorecard.md) | Built only from evidence real runs wrote to [`docs/evidence/`](docs/evidence/README.md) | 0 of 13 run in lab |
+| [Simulated](docs/scorecard-simulated.md) | **SIMULATED — fixture replay, not lab evidence**: each detection's offline proof scenario | 13 of 13 detected |
+
+`daredevil kingpin all --host WIN11-LAB-02` runs the full loop for every technique: guard,
+Hyper-V checkpoint, `emulate.ps1` over PowerShell remoting, poll Sentinel for the expected
+alert, `revert.ps1`, restore the checkpoint, write evidence, regenerate the scorecard. The
+revert and the restore run even when the emulation or the polling fails.
 
 Safety is enforced in code, not by convention ([ADR 0009](docs/decisions/0009-kingpin-guard.md)):
 

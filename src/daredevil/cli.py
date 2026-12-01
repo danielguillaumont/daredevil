@@ -25,6 +25,8 @@ from daredevil.sources import open_source
 
 if TYPE_CHECKING:
     from daredevil.kingpin.guard import MarkerProbe
+    from daredevil.kingpin.runner import Runner
+    from daredevil.models import EvidenceRecord
 
 
 def _ensure_utf8_output() -> None:
@@ -253,6 +255,127 @@ def kingpin_check(
         f"[green]authorized[/] {technique} on {clearance.host.host} "
         f"(marker via {clearance.host.marker}, kind {clearance.technique.kind})"
     )
+
+
+def _runner(settings: Settings) -> Runner:
+    """The live run loop: remoting executor, Sentinel poller and the marker probe."""
+    from daredevil.kingpin.lab import RemotingLabExecutor, SentinelAlertPoller
+    from daredevil.kingpin.runner import Runner
+    from daredevil.sources.loganalytics import AzureLogsRunner
+
+    if not settings.live.workspace_id:
+        err_console.print(
+            "[red]kingpin run needs a live workspace (DAREDEVIL_LIVE__WORKSPACE_ID) to poll "
+            "for alerts[/]"
+        )
+        raise typer.Exit(2)
+    query = AzureLogsRunner(settings.live.workspace_id, timeout_s=settings.live.query_timeout_s)
+    return Runner(
+        settings,
+        probe=_marker_probe(settings),
+        executor=RemotingLabExecutor(hyperv_host=settings.kingpin.hyperv_host),
+        poller=SentinelAlertPoller(query),
+    )
+
+
+def _print_records(records: list[EvidenceRecord]) -> None:
+    table = Table(title="Kingpin evidence")
+    for column in ("Technique", "Detection", "Host", "Result", "Time to detect", "Reverted"):
+        table.add_column(column)
+    for r in records:
+        ttd = "-" if r.time_to_detect_s is None else f"{r.time_to_detect_s / 60:.1f} min"
+        result = "[green]detected[/]" if r.detected else "[red]missed[/]"
+        table.add_row(
+            r.technique_id, r.detection_id, r.host, result, ttd, "yes" if r.reverted else "NO"
+        )
+    console.print(table)
+
+
+def _write_scorecard(settings: Settings, *, simulated: bool, check: bool) -> bool:
+    """Build and write (or check) one scorecard. Returns False when ``check`` finds it stale."""
+    from daredevil.kingpin import scorecard as sc
+    from daredevil.kingpin.runner import load_evidence, proofs_by_technique, simulate
+
+    detections = load_detections(detections_dir(settings))
+    techniques = {
+        p.detection_id: technique
+        for technique, proofs in proofs_by_technique(settings, detections).items()
+        for p in proofs
+    }
+    records = simulate(settings, detections) if simulated else load_evidence(settings)
+    card = sc.build(detections, records, techniques, "simulated" if simulated else "lab")
+    docs = project_root() / "docs"
+    if check:
+        stale = sc.stale(card, docs)
+        for path in stale:
+            err_console.print(f"[red]x[/] {path.relative_to(project_root())} is stale")
+        return not stale
+    for path in sc.write(card, docs):
+        console.print(f"wrote {path.relative_to(project_root())}")
+    if simulated:
+        console.print(f"[yellow]{sc.SIMULATED_LABEL}[/]")
+    console.print(card.headline)
+    return True
+
+
+@kingpin_app.command("run")
+def kingpin_run(
+    technique: Annotated[str, typer.Argument(help="Technique id, e.g. KP-ERASE-ETW.")],
+    host: Annotated[str, typer.Option("--host", help="Lab host (allow-listed and marked).")],
+) -> None:
+    """Prove one technique on a lab host: guard, checkpoint, emulate, poll, revert, restore."""
+    from daredevil.kingpin.guard import GuardRefusal
+    from daredevil.kingpin.runner import KingpinError
+
+    settings = load_settings()
+    runner = _runner(settings)
+    try:
+        records = runner.run(technique, host)
+    except GuardRefusal as refusal:
+        err_console.print(f"[red]refused[/] {refusal.code}: {refusal}")
+        raise typer.Exit(3) from None
+    except KingpinError as exc:
+        err_console.print(f"[red]failed[/] {exc}")
+        raise typer.Exit(1) from None
+    _print_records(records)
+    _write_scorecard(settings, simulated=False, check=False)
+
+
+@kingpin_app.command("all")
+def kingpin_all(
+    host: Annotated[str, typer.Option("--host", help="Lab host (allow-listed and marked).")],
+) -> None:
+    """Run every script technique on a lab host in turn, then regenerate the scorecard."""
+    from daredevil.kingpin.guard import GuardRefusal
+
+    settings = load_settings()
+    runner = _runner(settings)
+    try:
+        records, skipped = runner.run_all(host)
+    except GuardRefusal as refusal:
+        err_console.print(f"[red]refused[/] {refusal.code}: {refusal}")
+        raise typer.Exit(3) from None
+    _print_records(records)
+    for technique, reason in skipped.items():
+        err_console.print(f"[yellow]not run[/] {technique}: {reason}")
+    _write_scorecard(settings, simulated=False, check=False)
+
+
+@kingpin_app.command("scorecard")
+def kingpin_scorecard(
+    simulated: Annotated[
+        bool,
+        typer.Option(
+            "--simulated", help="Replay offline proof fixtures instead (labelled SIMULATED)."
+        ),
+    ] = False,
+    check: Annotated[
+        bool, typer.Option("--check", help="Fail if the committed scorecard files are stale.")
+    ] = False,
+) -> None:
+    """Write docs/scorecard.{md,json} and the badge from lab evidence (or the simulated set)."""
+    if not _write_scorecard(load_settings(), simulated=simulated, check=check):
+        raise typer.Exit(1)
 
 
 @detections_app.command("validate")

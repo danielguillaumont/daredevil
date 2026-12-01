@@ -1,0 +1,154 @@
+{
+  "mode": "lab",
+  "label": "Lab evidence (Kingpin runs)",
+  "total": 13,
+  "run": 0,
+  "detected": 0,
+  "median_time_to_detect_s": null,
+  "last_run": null,
+  "rows": [
+    {
+      "detection_id": "DD-001",
+      "title": "Blinded host: EDR silent while other senses stay active",
+      "technique_id": "KP-SILENCE-WFP",
+      "status": "not run",
+      "time_to_detect_s": null,
+      "run_id": null,
+      "host": null,
+      "last_run": null,
+      "reverted": null
+    },
+    {
+      "detection_id": "DD-002",
+      "title": "Per-source heartbeat gap",
+      "technique_id": "KP-KILL-SVC",
+      "status": "not run",
+      "time_to_detect_s": null,
+      "run_id": null,
+      "host": null,
+      "last_run": null,
+      "reverted": null
+    },
+    {
+      "detection_id": "DD-003",
+      "title": "WFP filter targeting a security process",
+      "technique_id": "KP-SILENCE-WFP",
+      "status": "not run",
+      "time_to_detect_s": null,
+      "run_id": null,
+      "host": null,
+      "last_run": null,
+      "reverted": null
+    },
+    {
+      "detection_id": "DD-004",
+      "title": "Fake AV registered in Security Center",
+      "technique_id": "KP-DECEIVE-WSC",
+      "status": "not run",
+      "time_to_detect_s": null,
+      "run_id": null,
+      "host": null,
+      "last_run": null,
+      "reverted": null
+    },
+    {
+      "detection_id": "DD-005",
+      "title": "Defender real-time protection disabled",
+      "technique_id": "KP-DECEIVE-RTP",
+      "status": "not run",
+      "time_to_detect_s": null,
+      "run_id": null,
+      "host": null,
+      "last_run": null,
+      "reverted": null
+    },
+    {
+      "detection_id": "DD-006",
+      "title": "Tamper Protection blocked a change",
+      "technique_id": "KP-DECEIVE-TAMPER",
+      "status": "not run",
+      "time_to_detect_s": null,
+      "run_id": null,
+      "host": null,
+      "last_run": null,
+      "reverted": null
+    },
+    {
+      "detection_id": "DD-007",
+      "title": "Vulnerable or known-killer driver loaded",
+      "technique_id": "KP-KILL-DRIVER",
+      "status": "not run",
+      "time_to_detect_s": null,
+      "run_id": null,
+      "host": null,
+      "last_run": null,
+      "reverted": null
+    },
+    {
+      "detection_id": "DD-008",
+      "title": "Security service stopped or disabled",
+      "technique_id": "KP-KILL-SVC",
+      "status": "not run",
+      "time_to_detect_s": null,
+      "run_id": null,
+      "host": null,
+      "last_run": null,
+      "reverted": null
+    },
+    {
+      "detection_id": "DD-009",
+      "title": "Event log cleared",
+      "technique_id": "KP-ERASE-LOG",
+      "status": "not run",
+      "time_to_detect_s": null,
+      "run_id": null,
+      "host": null,
+      "last_run": null,
+      "reverted": null
+    },
+    {
+      "detection_id": "DD-010",
+      "title": "Audit policy weakened",
+      "technique_id": "KP-ERASE-AUDIT",
+      "status": "not run",
+      "time_to_detect_s": null,
+      "run_id": null,
+      "host": null,
+      "last_run": null,
+      "reverted": null
+    },
+    {
+      "detection_id": "DD-011",
+      "title": "Sysmon tampering",
+      "technique_id": "KP-ERASE-SYSMON",
+      "status": "not run",
+      "time_to_detect_s": null,
+      "run_id": null,
+      "host": null,
+      "last_run": null,
+      "reverted": null
+    },
+    {
+      "detection_id": "DD-012",
+      "title": "Event channel or ETW provider went quiet",
+      "technique_id": "KP-ERASE-ETW",
+      "status": "not run",
+      "time_to_detect_s": null,
+      "run_id": null,
+      "host": null,
+      "last_run": null,
+      "reverted": null
+    },
+    {
+      "detection_id": "DD-013",
+      "title": "EDR cloud domains sinkholed",
+      "technique_id": "KP-SILENCE-DNS",
+      "status": "not run",
+      "time_to_detect_s": null,
+      "run_id": null,
+      "host": null,
+      "last_run": null,
+      "reverted": null
+    }
+  ]
+}

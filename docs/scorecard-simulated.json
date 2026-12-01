@@ -1,0 +1,154 @@
+{
+  "mode": "simulated",
+  "label": "SIMULATED — fixture replay, not lab evidence",
+  "total": 13,
+  "run": 13,
+  "detected": 13,
+  "median_time_to_detect_s": null,
+  "last_run": null,
+  "rows": [
+    {
+      "detection_id": "DD-001",
+      "title": "Blinded host: EDR silent while other senses stay active",
+      "technique_id": "KP-SILENCE-WFP",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-blinded_wfp",
+      "host": "WIN11-LAB-02",
+      "last_run": null,
+      "reverted": true
+    },
+    {
+      "detection_id": "DD-002",
+      "title": "Per-source heartbeat gap",
+      "technique_id": "KP-KILL-SVC",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-svc_stop",
+      "host": "WIN11-LAB-02",
+      "last_run": null,
+      "reverted": true
+    },
+    {
+      "detection_id": "DD-003",
+      "title": "WFP filter targeting a security process",
+      "technique_id": "KP-SILENCE-WFP",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-blinded_wfp",
+      "host": "WIN11-LAB-02",
+      "last_run": null,
+      "reverted": true
+    },
+    {
+      "detection_id": "DD-004",
+      "title": "Fake AV registered in Security Center",
+      "technique_id": "KP-DECEIVE-WSC",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-wsc_fake",
+      "host": "WIN11-LAB-01",
+      "last_run": null,
+      "reverted": true
+    },
+    {
+      "detection_id": "DD-005",
+      "title": "Defender real-time protection disabled",
+      "technique_id": "KP-DECEIVE-RTP",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-rtp_off",
+      "host": "WIN11-LAB-01",
+      "last_run": null,
+      "reverted": true
+    },
+    {
+      "detection_id": "DD-006",
+      "title": "Tamper Protection blocked a change",
+      "technique_id": "KP-DECEIVE-TAMPER",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-tamper_blocked",
+      "host": "WIN11-LAB-02",
+      "last_run": null,
+      "reverted": true
+    },
+    {
+      "detection_id": "DD-007",
+      "title": "Vulnerable or known-killer driver loaded",
+      "technique_id": "KP-KILL-DRIVER",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-byovd",
+      "host": "WIN11-LAB-02",
+      "last_run": null,
+      "reverted": true
+    },
+    {
+      "detection_id": "DD-008",
+      "title": "Security service stopped or disabled",
+      "technique_id": "KP-KILL-SVC",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-svc_stop",
+      "host": "WIN11-LAB-02",
+      "last_run": null,
+      "reverted": true
+    },
+    {
+      "detection_id": "DD-009",
+      "title": "Event log cleared",
+      "technique_id": "KP-ERASE-LOG",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-log_clear",
+      "host": "WIN11-LAB-02",
+      "last_run": null,
+      "reverted": true
+    },
+    {
+      "detection_id": "DD-010",
+      "title": "Audit policy weakened",
+      "technique_id": "KP-ERASE-AUDIT",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-audit_weakened",
+      "host": "WIN11-LAB-02",
+      "last_run": null,
+      "reverted": true
+    },
+    {
+      "detection_id": "DD-011",
+      "title": "Sysmon tampering",
+      "technique_id": "KP-ERASE-SYSMON",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-sysmon_config",
+      "host": "WIN11-LAB-02",
+      "last_run": null,
+      "reverted": true
+    },
+    {
+      "detection_id": "DD-012",
+      "title": "Event channel or ETW provider went quiet",
+      "technique_id": "KP-ERASE-ETW",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-etw_quiet",
+      "host": "WIN11-LAB-02",
+      "last_run": null,
+      "reverted": true
+    },
+    {
+      "detection_id": "DD-013",
+      "title": "EDR cloud domains sinkholed",
+      "technique_id": "KP-SILENCE-DNS",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-dns_sinkhole",
+      "host": "WIN11-LAB-02",
+      "last_run": null,
+      "reverted": true
+    }
+  ]
+}

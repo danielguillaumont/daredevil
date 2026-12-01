@@ -35,6 +35,10 @@ jobs:
         run: uv run daredevil detections validate
       - name: Sigma rules (pySigma parse + validators)
         run: uv run daredevil export sigma --check
+      - name: Kingpin scorecards current (lab evidence + SIMULATED fixture replay)
+        run: |
+          uv run daredevil kingpin scorecard --check
+          uv run daredevil kingpin scorecard --simulated --check
       - name: Fixtures match generator
         run: uv run python tests/fixtures/gen.py --check
       - name: Bicep build (Sentinel deployment, no Azure login needed)

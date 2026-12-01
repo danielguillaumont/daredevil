@@ -17,13 +17,6 @@ This is a portfolio flagship for red / purple team, detection engineering and Mi
 - **Never invent telemetry facts.** If you're not sure of a table name, column or event ID, mark it `# VERIFY-IN-LAB` in the KQL and list it in the detection's README under "To verify".
 - Keep a short `CHANGELOG.md` (Keep a Changelog format) and update it per release tag.
 
-## Git and attribution rules (strict)
-
-- **Do not add Claude as an author, co-author or contributor anywhere.** No `Co-Authored-By: Claude` trailers, no "Generated with Claude Code" lines, no AI attribution in commit messages, PR descriptions, release notes, README or code comments.
-- Commit messages: Conventional Commits (`feat(tripwire): add DD-003 WFP filter detection`, `test:`, `docs:`, `fix:`, `chore:`).
-- Work on `main` for scaffolding. From Phase 1 on, use a branch per phase (`phase-1-heartbeat`) and merge when the gate passes. Tag releases `vX.Y.Z`.
-- Never commit secrets, tenant IDs, workspace IDs, lab credentials or real hostnames from a non-lab environment. Use `.env` (gitignored) and `daredevil.example.yaml`.
-
 ## Safety rules (non-negotiable)
 
 1. **Kingpin runs only against lab hosts.** `kingpin/guard.py` must check that the host is in `kingpin.allowed_hosts` **and** has the `daredevil-lab` marker. There is no `--force` or bypass flag. Build the guard and its tests before any emulation code.

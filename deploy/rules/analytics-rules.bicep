@@ -927,4 +927,131 @@ union unknownConfig, stopped
   }
 }
 
-output ruleCount int = 9
+resource rule_DD_013 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: 'a0f68150-7ece-5755-867a-807cbc36b816'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-013 EDR cloud domains sinkholed'
+    description: 'The EDR\'s cloud domains resolve to a sinkhole address on a host (hosts file, local DNS policy), or vanish from the corporate DNS log right after the hosts file was edited while the host\'s other DNS traffic continues. The sensor keeps running but can no longer reach its cloud.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-013 EDR cloud domains sinkholed
+// Sentinel scheduled rule: every 15 minutes over 1 day. Mirrors reference.py.
+// Domains mirror cloud_domains in security_products.yaml ("*.x" = x and its subdomains).
+let Lookback = 1d;
+let RuleWindow = 15m;
+let Vanish = 120m;           // tripwire.dns_vanish_minutes
+let MinPrior = 3;            // tripwire.dns_min_prior_queries
+let EdrSuffixes = dynamic(["endpoint.security.microsoft.com", "wdcp.microsoft.com",
+    "wdcpalt.microsoft.com", "wd.microsoft.com"]);
+let EdrExact = dynamic(["winatp-gw-cus.microsoft.com", "winatp-gw-eus.microsoft.com",
+    "winatp-gw-cus3.microsoft.com", "winatp-gw-eus3.microsoft.com", "winatp-gw-neu.microsoft.com",
+    "winatp-gw-weu.microsoft.com", "winatp-gw-neu3.microsoft.com", "winatp-gw-weu3.microsoft.com",
+    "winatp-gw-uks.microsoft.com", "winatp-gw-ukw.microsoft.com", "winatp-gw-aue.microsoft.com",
+    "winatp-gw-aus.microsoft.com", "winatp-gw-aec0a.microsoft.com", "winatp-gw-aen0a.microsoft.com",
+    "us-v20.events.data.microsoft.com", "eu-v20.events.data.microsoft.com",
+    "uk-v20.events.data.microsoft.com", "au-v20.events.data.microsoft.com"]);
+let Sinkholes = dynamic(["0.0.0.0", "127.0.0.1", "::", "::1"]);
+let IsEdr = (name: string) {
+    let n = tolower(trim_end(@"\.", name));
+    n in (EdrExact) or n in (EdrSuffixes)
+        or array_length(set_intersect(pack_array(
+            strcat_array(array_slice(split(n, "."), -4, -1), "."),
+            strcat_array(array_slice(split(n, "."), -3, -1), ".")), EdrSuffixes)) > 0
+};
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+// (a) Sysmon 22 answers for EDR domains that point at a sinkhole.
+// VERIFY-IN-LAB: QueryName / QueryResults elements and the "::ffff:" answer format.
+let sinkholed = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where Source == "Microsoft-Windows-Sysmon" and EventID == 22
+    | extend QueryName = extract(@"<Data Name=""QueryName"">([^<]*)</Data>", 1, EventData),
+        QueryResults = extract(@"<Data Name=""QueryResults"">([^<]*)</Data>", 1, EventData)
+    | where IsEdr(QueryName)
+    | mv-expand Answer = split(QueryResults, ";") to typeof(string)
+    | extend Answer = trim_start(@"::ffff:", trim(" ", Answer))
+    | where Answer in (Sinkholes)
+    | summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+        Domains = make_set(tolower(QueryName)) by Host = ShortHost(Computer)
+    | extend Summary = strcat("EDR domains resolve to a sinkhole: ", strcat_array(Domains, ", "));
+// (b) hosts file written, then the host's EDR lookups vanish from the DNS server log.
+let hostsWrites = union
+    (Event
+        | where TimeGenerated between (ago(Vanish + RuleWindow) .. ago(Vanish))
+        | where Source == "Microsoft-Windows-Sysmon" and EventID == 11
+        | extend Target = extract(@"<Data Name=""TargetFilename"">([^<]*)</Data>", 1, EventData)
+        | where Target endswith @"\drivers\etc\hosts"
+        | project WrittenAt = TimeGenerated, Host = ShortHost(Computer)),
+    (DeviceFileEvents
+        | where TimeGenerated between (ago(Vanish + RuleWindow) .. ago(Vanish))
+        | where FolderPath endswith @"\drivers\etc" and FileName =~ "hosts"
+        | project WrittenAt = TimeGenerated, Host = ShortHost(DeviceName));
+// VERIFY-IN-LAB: DnsEvents identifies clients by ClientIP; map to a host with the latest
+// DeviceNetworkInfo / DHCP lease (Phase 3 hostmap). Here ClientIP is joined via DeviceNetworkInfo.
+let ipToHost = DeviceNetworkInfo
+    | where TimeGenerated > ago(Lookback)
+    | mv-expand Ip = IPAddresses
+    | extend ClientIP = tostring(Ip.IPAddress)
+    | summarize arg_max(TimeGenerated, DeviceName) by ClientIP
+    | project ClientIP, Host = ShortHost(DeviceName);
+let dns = DnsEvents
+    | where TimeGenerated > ago(Lookback + Vanish)
+    | join kind=inner ipToHost on ClientIP
+    | project QueriedAt = TimeGenerated, Host, Edr = IsEdr(Name);
+let vanished = hostsWrites
+    | join kind=inner dns on Host
+    | summarize Before = countif(Edr and QueriedAt between ((WrittenAt - 1d) .. WrittenAt)),
+        After = countif(Edr and QueriedAt between (WrittenAt .. (WrittenAt + Vanish))),
+        OtherAfter = countif(not(Edr) and QueriedAt between (WrittenAt .. (WrittenAt + Vanish)))
+        by WrittenAt, Host
+    | where Before >= MinPrior and After == 0 and OtherAfter > 0
+    | project FirstSeen = WrittenAt, LastSeen = WrittenAt, Host,
+        Summary = strcat("hosts file edited, then EDR domains vanished from DNS for ", Vanish / 1m, " min");
+union sinkholed, vanished
+| summarize FirstSeen = min(FirstSeen), LastSeen = max(LastSeen), Summary = strcat_array(make_set(Summary), "; ")
+    by Host
+| project FirstSeen, LastSeen, Host, Severity = "High", Summary
+'''
+    queryFrequency: 'PT15M'
+    queryPeriod: 'P1D'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+    ]
+    techniques: [
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+output ruleCount int = 10

@@ -1,0 +1,20 @@
+// DD-013 EDR cloud domains sinkholed (Defender XDR custom detection rule)
+// Run every hour. A process other than the usual editors writes the hosts file and the new
+// content mentions an EDR cloud domain. Custom detections need Timestamp, DeviceId, ReportId.
+// VERIFY-IN-LAB: whether DeviceFileEvents records hosts-file modifications on your sensor version.
+DeviceFileEvents
+| where Timestamp > ago(1h)
+| where ActionType in ("FileCreated", "FileModified")
+| where FolderPath endswith @"\drivers\etc" and FileName =~ "hosts"
+| project Timestamp, DeviceId, DeviceName, ReportId, InitiatingProcessFileName,
+    InitiatingProcessCommandLine, InitiatingProcessAccountName
+| join kind=leftouter (
+    DeviceProcessEvents
+    | where Timestamp > ago(1h)
+    | where ProcessCommandLine has_any ("endpoint.security.microsoft.com", "wdcp.microsoft.com",
+        "wd.microsoft.com", "winatp-gw-", "events.data.microsoft.com")
+    | project DeviceId, SuspiciousCommand = ProcessCommandLine
+    ) on DeviceId
+| extend NamesEdrDomain = isnotempty(SuspiciousCommand)
+| where NamesEdrDomain or InitiatingProcessFileName !in~ ("notepad.exe", "notepad++.exe", "code.exe")
+| project-away DeviceId1

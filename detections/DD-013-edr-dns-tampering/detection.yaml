@@ -1,0 +1,38 @@
+id: DD-013
+name: EDR cloud domains sinkholed
+family: silence
+module: tripwire
+severity: high
+attack: [T1562.001]
+status: experimental
+description: >
+  The EDR's cloud domains resolve to a sinkhole address on a host (hosts file, local DNS
+  policy), or vanish from the corporate DNS log right after the hosts file was edited while the
+  host's other DNS traffic continues. The sensor keeps running but can no longer reach its cloud.
+data_sources:
+  - Event (Microsoft-Windows-Sysmon/Operational 11, 22)
+  - DeviceFileEvents (MDE)
+  - DnsEvents (Windows DNS server)
+requires: [ama, sysmon]
+queries:
+  sentinel: sentinel.kql
+  defender: defender.kql
+  sigma: sigma.yml
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT15M
+  period: P1D
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: EDR cloud lookups resolving normally all week
+    scenario: baseline
+  - description: An administrator adding an intranet entry to the hosts file
+    scenario: hosts_admin_entry
+tests:
+  true_positive: [dns_sinkhole]
+references:
+  - https://learn.microsoft.com/en-us/defender-endpoint/configure-environment
+  - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
+  - https://attack.mitre.org/techniques/T1562/001/

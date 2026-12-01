@@ -344,7 +344,7 @@ Every phase ends with a gate. Don't start the next phase until the gate passes. 
 - [x] DD-005 (RTP disabled), DD-009 (log cleared): reference, KQL, Sigma, README
 - [x] `LogAnalyticsSource` live implementation + `daredevil doctor`
 - [x] Bicep: DCRs (Security events, System, Defender Operational, Sysmon), analytics rules for DD-002/005/009, Sentinel workbook (Radar v0)
-- [ ] `lab/README.md`: Hyper-V lab build (1–2 Windows 11 Pro VMs + optional Server 2022), MDE trial onboarding, Sysmon, AMA, audit policy
+- [x] `lab/README.md`: Hyper-V lab build (1–2 Windows 11 Pro VMs + optional Server 2022), MDE trial onboarding, Sysmon, AMA, audit policy
 - [ ] Kingpin guard (§7.1) with tests, then KP-DECEIVE-RTP, KP-ERASE-LOG
 - [ ] README v0.1 with the pitch, architecture diagram and quickstart
 - **Gate:** offline scenarios `rtp_off` and `log_clear` produce the right findings, and `laptop_sleep` produces none; in the lab, Kingpin detects KP-DECEIVE-RTP and KP-ERASE-LOG. Tag `v0.1.0`.

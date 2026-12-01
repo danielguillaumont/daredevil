@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-01
+
+Phase 1, "Hear the silence". Offline gate passed; lab and live checks are pending.
+
 ### Added
 - Repository scaffold: Python 3.12 package, uv, ruff, mypy (strict), pytest, pre-commit.
 - Core models, layered configuration, telemetry source protocol and offline fixture source.
@@ -22,3 +26,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   and audit-policy onboarding, with PSScriptAnalyzer and fully mocked Pester tests.
 - Kingpin safety guard (allow-list + lab marker + revert required, no bypass, audited),
   `daredevil kingpin list|check`, and emulations KP-DECEIVE-RTP and KP-ERASE-LOG.
+
+### Lab and live status
+- Lab evidence: 0 of 13 detections run in the lab. All offline results are fixture replays,
+  labelled SIMULATED.
+- LAB-PENDING: Kingpin runs of KP-DECEIVE-RTP (DD-005) and KP-ERASE-LOG (DD-009);
+  `// VERIFY-IN-LAB` markers in DD-002, DD-005 and DD-009.
+- LIVE-PENDING: Azure what-if/deploy against a real workspace; live parity tests.
+
+[Unreleased]: https://github.com/danielguillaumont/daredevil/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/danielguillaumont/daredevil/releases/tag/v0.1.0

@@ -1,0 +1,44 @@
+name: False-positive report
+description: A Daredevil detection fired on benign activity.
+labels: [false-positive]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Redact hostnames, user names, IPs and tenant or workspace IDs before posting.
+  - type: dropdown
+    id: detection
+    attributes:
+      label: Detection
+      options: [DD-001, DD-002, DD-003, DD-004, DD-005, DD-006, DD-007, DD-008, DD-009, DD-010, DD-011, DD-012, DD-013, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: activity
+    attributes:
+      label: What the benign activity was
+      description: For example a patch window, a fleet-wide policy change, an imaging job, a VPN reconnect.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Redacted evidence
+      description: The alert fields or query results that show why it fired.
+      render: text
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it fired
+      options:
+        - Sentinel analytics rule
+        - Defender XDR custom detection
+        - daredevil hunt (live)
+        - Sigma conversion
+    validations:
+      required: true
+  - type: textarea
+    id: tuning
+    attributes:
+      label: Suggested tuning
+      description: An exclusion or threshold that would separate it, if you have one.

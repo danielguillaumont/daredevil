@@ -1,0 +1,53 @@
+name: New detection proposal
+description: Propose a technique Daredevil should detect.
+labels: [detection, proposal]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Daredevil covers attacks that blind the EDR: kill, silence, deceive, erase. A good
+        proposal names the technique, cites public research, and says which telemetry sees it.
+        Never attach a working tool, exploit or vulnerable driver; link to public write-ups only.
+  - type: input
+    id: technique
+    attributes:
+      label: Technique
+      description: What the attacker does, in one line.
+    validations:
+      required: true
+  - type: dropdown
+    id: family
+    attributes:
+      label: Family
+      multiple: true
+      options: [kill, silence, deceive, erase]
+    validations:
+      required: true
+  - type: input
+    id: attack
+    attributes:
+      label: MITRE ATT&CK
+      placeholder: T1685, T1685.005
+  - type: textarea
+    id: research
+    attributes:
+      label: Public research and real-world use
+      description: Links to vendor research, advisories or ATT&CK procedure examples.
+    validations:
+      required: true
+  - type: textarea
+    id: telemetry
+    attributes:
+      label: Telemetry that sees it
+      description: Tables, event IDs or senses (EDR, event log, Sysmon, network, DNS, identity). Say what you have confirmed and what comes from documentation only.
+    validations:
+      required: true
+  - type: textarea
+    id: fps
+    attributes:
+      label: Expected false positives
+  - type: textarea
+    id: emulation
+    attributes:
+      label: Safe emulation idea
+      description: How Kingpin could prove it with built-in Windows tools and a revert step. No offensive code.

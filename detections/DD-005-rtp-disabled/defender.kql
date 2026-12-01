@@ -1,0 +1,24 @@
+// DD-005 Defender real-time protection disabled (Defender XDR custom detection rule)
+// Run every hour. Custom detections need Timestamp, DeviceId and ReportId in the output.
+// The Defender Operational event log is not in advanced hunting, so this variant relies on
+// the registry write and on the process that made the change.
+let RtpSwitches = dynamic(["DisableRealtimeMonitoring", "DisableBehaviorMonitoring",
+    "DisableOnAccessProtection", "DisableIOAVProtection", "DisableScriptScanning",
+    "DisableAntiSpyware", "DisableAntiVirus"]);
+union
+    (DeviceRegistryEvents
+        | where Timestamp > ago(1h)
+        | where ActionType == "RegistryValueSet"
+        // VERIFY-IN-LAB: whether writes made by MsMpEng.exe on behalf of Set-MpPreference
+        // are recorded here, or only direct writes to the Policies key.
+        | where RegistryValueName in (RtpSwitches) and RegistryValueData == "1"
+        | extend Signal = strcat(RegistryValueName, " written as 1")),
+    (DeviceProcessEvents
+        | where Timestamp > ago(1h)
+        | where FileName in~ ("powershell.exe", "pwsh.exe")
+        | where ProcessCommandLine has "Set-MpPreference"
+            and ProcessCommandLine has_any (RtpSwitches)
+            and ProcessCommandLine has_any ("$true", "1")
+        | extend Signal = "Set-MpPreference disabling a real-time protection switch")
+| project Timestamp, DeviceId, DeviceName, ReportId, Signal, InitiatingProcessAccountName,
+    InitiatingProcessCommandLine

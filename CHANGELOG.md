@@ -8,3 +8,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 - Repository scaffold: Python 3.12 package, uv, ruff, mypy (strict), pytest, pre-commit.
+- Core models, layered configuration, telemetry source protocol and offline fixture source.
+- Detection registry with JSON Schema validation and a scenario test harness.
+- Synthetic telemetry generator: 3 lab hosts x 7 days plus attack and false-positive scenarios.
+- Heartbeat engine and DD-002 per-source heartbeat gap.
+- Tripwire helpers, DD-005 Defender real-time protection disabled and DD-009 event log cleared
+  (Sentinel KQL, Defender XDR KQL, Sigma).
+- Live `LogAnalyticsSource` (read-only queries, zero-filled readings, EventData parsing) and
+  `daredevil doctor` (config, detections, fixtures, workspace mode, DCRs, lab reachability).
+- Bicep deployment: Windows events DCR (AMA), analytics rules generated from the catalog,
+  Radar v0 workbook, and `daredevil deploy sentinel [--what-if]`.
+- Lab build guide (`lab/README.md`), Hyper-V lab and checkpoint scripts, lab marker, Sysmon
+  and audit-policy onboarding, with PSScriptAnalyzer and fully mocked Pester tests.
+- Kingpin safety guard (allow-list + lab marker + revert required, no bypass, audited),
+  `daredevil kingpin list|check`, and emulations KP-DECEIVE-RTP and KP-ERASE-LOG.

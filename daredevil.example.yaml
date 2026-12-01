@@ -9,10 +9,18 @@ heartbeat:                      # BUILD_PLAN §6.1
   baseline_days: 7              # rolling baseline length
   fallback_history_days: 3      # below this, baseline on all hours instead of hour-of-week
   min_history_hours: 48         # a host needs this much history before it can alert
+  baseline_guard_hours: 24.0    # baseline ignores the last day, so an ongoing gap can't hide itself
   min_windows: 2                # consecutive low windows before a gap fires
   p10_factor: 0.25              # gap threshold = max(p10 * p10_factor, min_floor)
   min_floor: 1.0
+  min_baseline_p10: 4.0         # too sparse at this time of day/week -> not eligible to gap
+  min_seasonal_samples: 8       # fewer same-slot samples -> use all-hours baseline
+  gap_lookback_hours: 12.0      # look this far back for the true start of a gap
+  min_other_active: 1           # DD-002: other senses still active (else host is just offline)
   senses: [edr, eventlog, sysmon]
+
+tripwire:                       # BUILD_PLAN §6.3
+  burst_minutes: 10             # hits on one host closer than this become one finding
 
 echolocation:                   # BUILD_PLAN §6.2
   min_active_senses: 2          # other senses that must stay active while EDR is silent

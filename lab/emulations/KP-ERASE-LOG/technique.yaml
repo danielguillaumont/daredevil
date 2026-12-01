@@ -1,0 +1,9 @@
+id: KP-ERASE-LOG
+name: Clear Windows event logs
+emulates: An attacker clears the Security and System event logs with the built-in wevtutil to erase evidence.
+kind: script
+attack: [T1070.001]
+detections: [DD-009]
+requires:
+  - Local administrator on the lab VM
+revert: Verifies the cleared logs are enabled and recording again and keeps the pre-clear .evtx backups; the Hyper-V checkpoint restore brings back the original log contents.

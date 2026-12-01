@@ -1,0 +1,33 @@
+// DD-009 Event log cleared
+// Sentinel scheduled rule, every 5 minutes over 1 hour (an NRT rule also works). Mirrors reference.py.
+//   Security 1102  - the Security log was cleared
+//   System 104     - any other log was cleared (EventData names the channel)
+// Security 1105 (automatic backup when the log is full) is deliberately not matched.
+let BurstGap = 10m;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let securityCleared = SecurityEvent
+    | where EventID == 1102
+    // VERIFY-IN-LAB: 1102 puts the actor under UserData/LogFileCleared; confirm it lands in
+    // SubjectUserName, otherwise parse it from EventData.
+    | project TimeGenerated, Host = ShortHost(Computer), ClearedLog = "Security",
+        Actor = SubjectUserName;
+let otherCleared = Event
+    | where EventLog == "System" and EventID == 104
+    | where Source == "Microsoft-Windows-Eventlog"
+    // VERIFY-IN-LAB: names of the UserData fields for 104 (Channel, SubjectUserName)
+    | extend ClearedLog = extract(@"<Channel>([^<]+)</Channel>", 1, EventData),
+        Actor = extract(@"<SubjectUserName>([^<]+)</SubjectUserName>", 1, EventData)
+    | project TimeGenerated, Host = ShortHost(Computer), ClearedLog = coalesce(ClearedLog, "unknown"),
+        Actor;
+union securityCleared, otherCleared
+| sort by Host asc, TimeGenerated asc
+| extend NewBurst = iff(Host != prev(Host) or TimeGenerated - prev(TimeGenerated) > BurstGap, 1, 0)
+| extend Burst = row_cumsum(NewBurst)
+| summarize
+    FirstSeen = min(TimeGenerated),
+    LastSeen = max(TimeGenerated),
+    ClearedLogs = make_set(ClearedLog),
+    Actors = make_set_if(Actor, isnotempty(Actor))
+    by Host, Burst
+| extend Summary = strcat(strcat_array(ClearedLogs, ", "), " cleared by ", strcat_array(Actors, ", "))
+| project FirstSeen, LastSeen, Host, ClearedLogs, Actors, Summary

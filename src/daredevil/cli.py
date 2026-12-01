@@ -8,7 +8,7 @@ import re
 import sys
 from datetime import timedelta
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 import yaml
@@ -21,6 +21,9 @@ from daredevil.detections.registry import load_detections, validate_directory
 from daredevil.detections.runner import HuntResult, hunt_window, run_detections
 from daredevil.models import SEVERITY_ORDER
 from daredevil.sources import open_source
+
+if TYPE_CHECKING:
+    from daredevil.kingpin.guard import MarkerProbe
 
 
 def _ensure_utf8_output() -> None:
@@ -42,6 +45,12 @@ app = typer.Typer(
 )
 detections_app = typer.Typer(help="Inspect and validate detection content.", no_args_is_help=True)
 app.add_typer(detections_app, name="detections")
+deploy_app = typer.Typer(help="Deploy detection content.", no_args_is_help=True)
+app.add_typer(deploy_app, name="deploy")
+kingpin_app = typer.Typer(
+    help="Kingpin: safe, reversible lab emulations (lab hosts only).", no_args_is_help=True
+)
+app.add_typer(kingpin_app, name="kingpin")
 
 console = Console()
 err_console = Console(stderr=True)
@@ -97,6 +106,146 @@ def init(
         text = yaml.safe_dump(Settings().model_dump(mode="json"), sort_keys=False)
     path.write_text(text, encoding="utf-8")
     console.print(f"[green]wrote[/] {path}")
+
+
+DOCTOR_STYLE = {"ok": "green", "warn": "yellow", "fail": "red", "skip": "dim"}
+
+
+@app.command()
+def doctor(offline: OfflineOpt = None) -> None:
+    """Check config, detections, fixtures, live workspace tables/DCRs and lab reachability."""
+    from daredevil.doctor import run_doctor
+
+    checks = run_doctor(load_settings(), offline)
+    table = Table(title="daredevil doctor")
+    for col in ("Check", "Status", "Detail"):
+        table.add_column(col, overflow="fold")
+    for check in checks:
+        style = DOCTOR_STYLE[check.status]
+        table.add_row(check.name, f"[{style}]{check.status}[/]", check.detail)
+    console.print(table)
+    if any(c.status == "fail" for c in checks):
+        raise typer.Exit(1)
+
+
+@deploy_app.command("sentinel")
+def deploy_sentinel(
+    what_if: Annotated[
+        bool, typer.Option("--what-if", help="Validate and preview; never deploys.")
+    ] = False,
+    resource_group: Annotated[
+        str | None, typer.Option("--resource-group", "-g", help="Target resource group.")
+    ] = None,
+    workspace: Annotated[
+        str | None, typer.Option("--workspace", "-w", help="Sentinel workspace name.")
+    ] = None,
+    enable_rules: Annotated[
+        bool, typer.Option(help="Create analytics rules enabled (default: disabled).")
+    ] = False,
+) -> None:
+    """Generate analytics rules from the catalog, build the Bicep, then what-if or deploy."""
+    from daredevil import deploy as dep
+
+    settings = load_settings()
+    detections = load_detections(detections_dir(settings))
+    deploy_dir = project_root() / "deploy"
+    rules_file = dep.write_rules(detections, deploy_dir)
+    console.print(f"[green]generated[/] {rules_file} ({len(detections)} analytics rules)")
+    main_file = deploy_dir / "main.bicep"
+    if not dep.az_available():
+        console.print("[yellow]Azure CLI not found: bicep build skipped (LIVE-PENDING)[/]")
+        if not what_if:
+            raise typer.Exit(2)
+        return
+    build = dep.bicep_build(main_file)
+    if not build.ok:
+        err_console.print(build.output)
+        err_console.print("[red]bicep build failed[/]")
+        raise typer.Exit(1)
+    console.print(f"[green]bicep build ok[/] {main_file}")
+    if what_if and not (resource_group and workspace):
+        console.print(
+            "Offline what-if: template is valid. Resources it would create: 1 data collection "
+            f"rule (+ associations), {len(detections)} analytics rules, 1 workbook. Pass "
+            "--resource-group and --workspace for an Azure what-if."
+        )
+        return
+    if not (resource_group and workspace):
+        err_console.print("[red]--resource-group and --workspace are required to deploy[/]")
+        raise typer.Exit(2)
+    result = (
+        dep.what_if(main_file, resource_group, workspace)
+        if what_if
+        else dep.deploy(main_file, resource_group, workspace, enable_rules=enable_rules)
+    )
+    console.print(result.output)
+    if not result.ok:
+        raise typer.Exit(1)
+
+
+def _marker_probe(settings: Settings) -> MarkerProbe:
+    """Registry marker over WinRM, plus MDE device tags when a live workspace is configured."""
+    from daredevil.kingpin.probes import RemotingMarkerProbe
+    from daredevil.sources.loganalytics import LogAnalyticsSource
+
+    source = None
+    if settings.live.workspace_id:
+        source = LogAnalyticsSource(
+            settings.live.workspace_id,
+            timespan_hours=settings.live.timespan_hours,
+            timeout_s=settings.live.query_timeout_s,
+        )
+    return RemotingMarkerProbe(source)
+
+
+@kingpin_app.command("list")
+def kingpin_list() -> None:
+    """List emulation techniques and the detections they prove."""
+    from daredevil.config import resolve_path
+    from daredevil.kingpin import catalog
+
+    settings = load_settings()
+    folders = catalog.technique_folders(
+        resolve_path(settings.kingpin.emulations_dir, "lab/emulations")
+    )
+    proofs: dict[str, list[str]] = {}
+    for det in load_detections(detections_dir(settings)):
+        if det.kingpin:
+            test = catalog.load_kingpin_test(det.path(det.kingpin))
+            proofs.setdefault(test.technique, []).append(det.id)
+    table = Table(title="Kingpin techniques")
+    for column in ("Technique", "Kind", "ATT&CK", "Proves", "Status"):
+        table.add_column(column)
+    for technique in sorted(set(folders) | set(proofs)):
+        if technique in folders:
+            spec = catalog.load_technique(folders[technique])
+            kind: str = spec.kind
+            attack = ", ".join(spec.attack)
+            status = "ready (LAB-PENDING)"
+        else:
+            kind, attack, status = "-", "-", "[yellow]not built yet[/]"
+        table.add_row(technique, kind, attack, ", ".join(sorted(proofs.get(technique, []))), status)
+    console.print(table)
+
+
+@kingpin_app.command("check")
+def kingpin_check(
+    host: Annotated[str, typer.Option("--host", help="Lab host to check.")],
+    technique: Annotated[str, typer.Option("--technique", "-t", help="Technique id.")],
+) -> None:
+    """Run the safety guard only (allow-list, lab marker, revert script). Changes nothing."""
+    from daredevil.kingpin.guard import GuardRefusal, authorize
+
+    settings = load_settings()
+    try:
+        clearance = authorize(host, technique, settings, _marker_probe(settings))
+    except GuardRefusal as refusal:
+        err_console.print(f"[red]refused[/] {refusal.code}: {refusal}")
+        raise typer.Exit(3) from None
+    console.print(
+        f"[green]authorized[/] {technique} on {clearance.host.host} "
+        f"(marker via {clearance.host.marker}, kind {clearance.technique.kind})"
+    )
 
 
 @detections_app.command("validate")

@@ -1,0 +1,38 @@
+id: DD-005
+name: Defender real-time protection disabled
+family: deceive
+module: tripwire
+severity: high
+attack: [T1562.001]
+status: experimental
+description: >
+  Microsoft Defender Antivirus real-time protection (or a related on-access protection) was
+  switched off: Defender Operational 5001, a 5007 configuration change that sets a
+  Disable* real-time setting to 1, real-time protection failing (3002) or the engine failing
+  (5008), or the matching registry write seen by Defender for Endpoint.
+data_sources:
+  - Event (Microsoft-Windows-Windows Defender/Operational 5001, 5007, 3002, 5008 via AMA)
+  - DeviceRegistryEvents (MDE P2)
+requires: [ama]
+queries:
+  sentinel: sentinel.kql
+  defender: defender.kql
+  sigma: sigma.yml
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT5M
+  period: PT1H
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: Routine Defender configuration changes (signature update interval)
+    scenario: baseline
+  - description: An administrator turning real-time protection back on
+    scenario: rtp_restore
+tests:
+  true_positive: [rtp_off]
+references:
+  - https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+  - https://attack.mitre.org/techniques/T1562/001/
+  - https://learn.microsoft.com/en-us/defender-endpoint/prevent-changes-to-security-settings-with-tamper-protection

@@ -46,10 +46,31 @@ class HeartbeatConfig(BaseModel):
         3, ge=0, description="Below this much history, baseline on all hours, not hour-of-week."
     )
     min_history_hours: int = Field(48, ge=0)
+    baseline_guard_hours: float = Field(
+        24.0, ge=0, description="Ignore this most recent history so an outage can't hide itself."
+    )
     min_windows: int = Field(2, ge=1, description="Consecutive low windows before a gap fires.")
     p10_factor: float = Field(0.25, gt=0)
     min_floor: float = Field(1.0, ge=0)
+    min_baseline_p10: float = Field(
+        4.0, ge=0, description="Streams whose p10 is below this at a given time can't gap then."
+    )
+    min_seasonal_samples: int = Field(
+        8, ge=1, description="Fewer same-slot samples than this: fall back to all hours."
+    )
+    gap_lookback_hours: float = Field(
+        12.0, gt=0, description="How far before the hunt window to look for a gap's true start."
+    )
+    min_other_active: int = Field(
+        1, ge=0, description="Other senses that must stay active for a per-source gap (DD-002)."
+    )
     senses: list[Sense] = ["edr", "eventlog", "sysmon"]  # pydantic copies defaults
+
+
+class TripwireConfig(BaseModel):
+    """Event-match detections (BUILD_PLAN §6.3)."""
+
+    burst_minutes: int = Field(10, gt=0, description="Hits closer than this form one finding.")
 
 
 class EcholocationConfig(BaseModel):
@@ -123,6 +144,7 @@ class Settings(BaseSettings):
     )
 
     heartbeat: HeartbeatConfig = Field(default_factory=HeartbeatConfig)
+    tripwire: TripwireConfig = Field(default_factory=TripwireConfig)
     echolocation: EcholocationConfig = Field(default_factory=EcholocationConfig)
     correlation: CorrelationConfig = Field(default_factory=CorrelationConfig)
     hunt: HuntConfig = Field(default_factory=HuntConfig)

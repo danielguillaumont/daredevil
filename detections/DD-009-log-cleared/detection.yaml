@@ -1,0 +1,38 @@
+id: DD-009
+name: Event log cleared
+family: erase
+module: tripwire
+severity: high
+attack: [T1070.001]
+status: experimental
+description: >
+  A Windows event log was cleared: the Security log (Security 1102) or any other log such as
+  System, Application or Sysmon (System 104). Clearing logs erases the record of what came
+  before and is rarely legitimate on a production host.
+data_sources:
+  - SecurityEvent (1102)
+  - Event (System 104, provider Microsoft-Windows-Eventlog)
+  - DeviceProcessEvents (wevtutil cl, Clear-EventLog; MDE P2)
+requires: [ama]
+queries:
+  sentinel: sentinel.kql
+  defender: defender.kql
+  sigma: sigma.yml
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT5M
+  period: PT1H
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: A normal week (no clears)
+    scenario: baseline
+  - description: Security log archived automatically when full (1105, not 1102)
+    scenario: log_rollover
+tests:
+  true_positive: [log_clear]
+references:
+  - https://attack.mitre.org/techniques/T1070/001/
+  - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-1102
+  - https://github.com/SigmaHQ/sigma/tree/master/rules/windows/builtin

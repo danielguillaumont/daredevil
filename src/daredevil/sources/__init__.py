@@ -18,7 +18,10 @@ def open_source(settings: Settings, offline: Path | None = None) -> TelemetrySou
         return FixtureSource(offline)
     if settings.live.workspace_id:
         return LogAnalyticsSource(
-            settings.live.workspace_id, window_minutes=settings.heartbeat.window_minutes
+            settings.live.workspace_id,
+            window_minutes=settings.heartbeat.window_minutes,
+            timespan_hours=settings.live.timespan_hours,
+            timeout_s=settings.live.query_timeout_s,
         )
     raise ValueError(
         "no telemetry source: pass --offline FIXTURE_DIR or set DAREDEVIL_WORKSPACE_ID"

@@ -1,0 +1,44 @@
+id: DD-002
+name: Per-source heartbeat gap
+family: [kill, silence, deceive, erase]
+module: heartbeat
+severity: medium
+attack: [T1562]
+status: experimental
+description: >
+  A host-local telemetry source (EDR, Windows event log or Sysmon) dropped far below its own
+  per-host baseline for at least two consecutive 15-minute windows, while another host-local
+  source on the same machine kept reporting. Silence on one sense, not all of them, is what
+  separates a sensor that was killed or blocked from a machine that is simply asleep.
+data_sources:
+  - DeviceEvents, DeviceProcessEvents, DeviceNetworkEvents, DeviceRegistryEvents, DeviceFileEvents (MDE P2)
+  - SecurityEvent (Security channel via AMA)
+  - Event (System, Application, Defender Operational, PowerShell Operational via AMA)
+  - Event where Source == Microsoft-Windows-Sysmon (Sysmon Operational via AMA)
+requires: [mde-p2, ama, sysmon]
+queries:
+  sentinel: sentinel.kql
+  defender: null
+  sigma: null
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT15M
+  period: P8D
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: A normal week with diurnal lows, quiet nights and weekends
+    scenario: baseline
+  - description: Laptop asleep mid-afternoon (every sense goes quiet together)
+    scenario: laptop_sleep
+  - description: Reboot where the EDR sensor reconnects one window late
+    scenario: reboot_lag
+  - description: One event channel disabled while the rest of the event log continues (DD-012's job)
+    scenario: etw_quiet
+tests:
+  true_positive: [blinded_wfp, byovd]
+references:
+  - https://attack.mitre.org/techniques/T1562/
+  - https://www.trendmicro.com/en_ca/research/24/j/edrsilencer-disrupting-endpoint-security-solutions.html
+  - https://learn.microsoft.com/en-us/azure/sentinel/monitor-data-connector-health

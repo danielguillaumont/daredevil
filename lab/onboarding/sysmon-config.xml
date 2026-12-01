@@ -1,0 +1,46 @@
+<!--
+  Daredevil lab Sysmon configuration (original, deliberately small).
+
+  Goals: enough steady volume for the Sysmon heartbeat (DD-002), plus the events Tripwire and
+  Scent read: driver loads (6), Sysmon state and config changes (4, 16, automatic), hosts-file
+  writes (11), Defender and service registry changes (13) and DNS queries (22).
+  For production, start from a maintained community configuration and add these rules.
+-->
+<Sysmon schemaversion="4.90">
+  <HashAlgorithms>SHA256</HashAlgorithms>
+  <CheckRevocation>False</CheckRevocation>
+  <EventFiltering>
+    <RuleGroup name="Process creation: everything (heartbeat volume)" groupRelation="or">
+      <ProcessCreate onmatch="exclude" />
+    </RuleGroup>
+    <RuleGroup name="Network connections from security products and scripting" groupRelation="or">
+      <NetworkConnect onmatch="include">
+        <Image condition="end with">MsSense.exe</Image>
+        <Image condition="end with">SenseCncProxy.exe</Image>
+        <Image condition="end with">MsMpEng.exe</Image>
+        <Image condition="end with">powershell.exe</Image>
+        <Image condition="end with">pwsh.exe</Image>
+      </NetworkConnect>
+    </RuleGroup>
+    <RuleGroup name="Driver loads: all (Scent, DD-007)" groupRelation="or">
+      <DriverLoad onmatch="exclude" />
+    </RuleGroup>
+    <RuleGroup name="File creation: hosts file and drivers" groupRelation="or">
+      <FileCreate onmatch="include">
+        <TargetFilename condition="end with">\drivers\etc\hosts</TargetFilename>
+        <TargetFilename condition="end with">.sys</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+    <RuleGroup name="Registry: Defender and service configuration" groupRelation="or">
+      <RegistryEvent onmatch="include">
+        <TargetObject condition="contains">\SOFTWARE\Microsoft\Windows Defender\</TargetObject>
+        <TargetObject condition="contains">\SOFTWARE\Policies\Microsoft\Windows Defender\</TargetObject>
+        <TargetObject condition="contains">\SYSTEM\CurrentControlSet\Services\</TargetObject>
+        <TargetObject condition="contains">\SOFTWARE\Daredevil\</TargetObject>
+      </RegistryEvent>
+    </RuleGroup>
+    <RuleGroup name="DNS queries: all (EDR cloud domain resolution, DD-013)" groupRelation="or">
+      <DnsQuery onmatch="exclude" />
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

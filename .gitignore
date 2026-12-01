@@ -38,3 +38,6 @@ web/playwright-report/
 Thumbs.db
 .vscode/
 .idea/
+
+# Kingpin audit trail (contains operator names); evidence is published via docs/evidence
+kingpin/audit.jsonl

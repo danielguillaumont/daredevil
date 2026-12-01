@@ -1,0 +1,48 @@
+// DD-005 Defender real-time protection disabled
+// Sentinel scheduled rule: every 5 minutes, 1-hour look-back. Mirrors reference.py.
+// Source: Microsoft-Windows-Windows Defender/Operational collected into `Event` by an AMA DCR
+// (deploy/dcr-windows-events.bicep). DeviceRegistryEvents covers MDE P2 tenants.
+let Lookback = 1h;
+let BurstGap = 10m;
+let RtpSwitches = dynamic(["DisableRealtimeMonitoring", "DisableBehaviorMonitoring",
+    "DisableOnAccessProtection", "DisableIOAVProtection", "DisableScriptScanning",
+    "DisableAntiSpyware", "DisableAntiVirus"]);
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let defenderLog = Event
+    | where TimeGenerated > ago(Lookback)
+    // VERIFY-IN-LAB: EventLog value for the Defender Operational channel collected by AMA
+    | where EventLog == "Microsoft-Windows-Windows Defender/Operational"
+    | where EventID in (5001, 5007, 3002, 5008)
+    // VERIFY-IN-LAB: 5007 carries "Old Value" / "New Value" as named Data elements in EventData
+    | extend NewValue = extract(@"<Data Name=""New Value"">([^<]*)</Data>", 1, EventData)
+    | extend Switch = extract(@"\\(Disable\w+) = 0x0*1\b", 1, NewValue)
+    | where EventID != 5007 or Switch in (RtpSwitches)
+    | extend Signal = case(
+        EventID == 5001, "real-time protection disabled (5001)",
+        EventID == 5007, strcat(Switch, " set to 1 (5007)"),
+        EventID == 3002, "real-time protection feature failed (3002)",
+        "antimalware engine failed (5008)")
+    | extend Confidence = case(EventID == 5001, 0.95, EventID == 5007, 0.9, EventID == 3002, 0.6, 0.5)
+    | project TimeGenerated, Host = ShortHost(Computer), Signal, Confidence, Detail = NewValue;
+let registry = DeviceRegistryEvents
+    | where TimeGenerated > ago(Lookback)
+    | where ActionType == "RegistryValueSet"
+    | where RegistryValueName in (RtpSwitches) and RegistryValueData == "1"
+    | project TimeGenerated, Host = ShortHost(DeviceName),
+        Signal = strcat(RegistryValueName, " written as 1 (registry)"), Confidence = 0.9,
+        Detail = strcat(RegistryKey, " by ", InitiatingProcessFileName);
+union defenderLog, registry
+// One tampering session per host = one alert (bursts split by BurstGap of quiet).
+| sort by Host asc, TimeGenerated asc
+| extend NewBurst = iff(Host != prev(Host) or TimeGenerated - prev(TimeGenerated) > BurstGap, 1, 0)
+| extend Burst = row_cumsum(NewBurst)
+| summarize
+    FirstSeen = min(TimeGenerated),
+    LastSeen = max(TimeGenerated),
+    Signals = make_set(Signal),
+    Strongest = max(Confidence),
+    Details = make_set(Detail, 10)
+    by Host, Burst
+| extend Severity = iff(Strongest >= 0.9, "High", "Medium")
+| extend Summary = strcat("Defender protection turned off: ", strcat_array(Signals, "; "))
+| project FirstSeen, LastSeen, Host, Severity, Summary, Signals, Details

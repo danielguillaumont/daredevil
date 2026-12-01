@@ -391,6 +391,11 @@ Every phase ends with a gate. Don't start the next phase until the gate passes. 
 - [x] docs: architecture, detection catalog (generated), threat model, demo script
 - [x] Record demo GIF/video; polish README (badges, scorecard, screenshots)
 - **Gate:** `daredevil demo` runs clean on a fresh clone with no Azure; live demo runs in the lab in under 3 minutes. Tag `v1.0.0`.
+  - Gate (offline): ✅ fresh clone of `phase-4-fight-back` from GitHub on the Windows 11 dev laptop with `DAREDEVIL_WORKSPACE_ID` and `ANTHROPIC_API_KEY` unset (so no Azure or model calls): `uv sync`, `uv run daredevil demo` (exit 0, all six beats, labelled SIMULATED), `cd web && npm ci && npm run build`.
+  - Gate (offline): ✅ `daredevil deploy sentinel --what-if`: 13 analytics rules generated, `bicep build` of `deploy/main.bicep` ok; CI builds the Bicep on every push.
+  - Gate (offline): ✅ Radar view: ESLint, strict `tsc`, Vite build and 4 Playwright checks of the demo story against `daredevil serve` (normal day; blinded host vs sleeping laptop; case opens with the Verdict case file and the SIMULATED banner; no horizontal scroll at phone width), green in the CI `web` job.
+- [ ] ⏳ LAB-PENDING: the live demo in the lab in under 3 minutes (`kingpin run KP-SILENCE-WFP --host WIN11-LAB-02`, live Radar, live Verdict); needs the Phase 1–3 lab items above
+- [ ] ⏳ LIVE-PENDING: Verdict through the Anthropic API with a real key (the tool loop, structured output and fallbacks are tested with a scripted fake client only; output quality not yet reviewed) and `run_kql` against a live workspace
 
 ---
 
@@ -419,12 +424,12 @@ Coverage target: ≥ 85% on `src/daredevil/senses`, `detections`, `kingpin/guard
 
 ## 12. Definition of done (v1.0)
 
-- [ ] 13 detections, each with detection.yaml, KQL, reference impl, README, Kingpin test; Sigma where expressible
-- [ ] Kingpin scorecard 13/13 with committed evidence
-- [ ] `daredevil demo` works offline on a fresh clone
-- [ ] One-command Sentinel deploy (`daredevil deploy sentinel`)
-- [ ] README: pitch, GIF, architecture, quickstart, scorecard badge, threat model, safety notes
-- [ ] CI green; ruff, mypy, tests
+- [x] 13 detections, each with detection.yaml, KQL, reference impl, README, Kingpin test; Sigma where expressible
+- [ ] ⏳ LAB-PENDING: Kingpin scorecard 13/13 with committed evidence (lab evidence today: 0 of 13; fixture replay 13 of 13, SIMULATED)
+- [x] `daredevil demo` works offline on a fresh clone
+- [x] One-command Sentinel deploy (`daredevil deploy sentinel`); ⏳ LIVE-PENDING: a real deployment to a workspace
+- [x] README: pitch, GIF, architecture, quickstart, scorecard badge, threat model, safety notes
+- [x] CI green; ruff, mypy, tests (pytest on ubuntu and windows, Pester, web)
 
 ## 13. Open decisions
 

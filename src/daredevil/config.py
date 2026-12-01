@@ -135,6 +135,26 @@ class HostMapConfig(BaseModel):
     )
 
 
+class ScentConfig(BaseModel):
+    """Driver intelligence for Scent (BUILD_PLAN §6.3, ``senses/scent.py``)."""
+
+    drivers_files: list[Path] = Field(
+        default_factory=lambda: [
+            Path("tests/fixtures/scent/drivers.jsonl"),
+            Path("lab/emulations/KP-KILL-DRIVER/test-blocklist.jsonl"),
+            Path("lab/emulations/KP-KILL-DRIVER/test-blocklist.local.jsonl"),
+        ],
+        description="Snapshots and test blocklists (JSONL); missing files are skipped.",
+    )
+    snapshot: Path = Field(
+        Path("tests/fixtures/scent/drivers.jsonl"),
+        description="Where `daredevil scent update` writes the refreshed snapshot.",
+    )
+    dedupe_minutes: int = Field(
+        10, gt=0, description="Sysmon 6 and MDE DriverLoad of one driver within this are one hit."
+    )
+
+
 class CorrelationConfig(BaseModel):
     """Grouping findings into cases (BUILD_PLAN §6.4)."""
 
@@ -196,6 +216,7 @@ class Settings(BaseSettings):
     tripwire: TripwireConfig = Field(default_factory=TripwireConfig)
     echolocation: EcholocationConfig = Field(default_factory=EcholocationConfig)
     hostmap: HostMapConfig = Field(default_factory=HostMapConfig)
+    scent: ScentConfig = Field(default_factory=ScentConfig)
     correlation: CorrelationConfig = Field(default_factory=CorrelationConfig)
     hunt: HuntConfig = Field(default_factory=HuntConfig)
     kingpin: KingpinConfig = Field(default_factory=KingpinConfig)

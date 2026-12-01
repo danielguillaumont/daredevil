@@ -54,6 +54,10 @@ kingpin_app = typer.Typer(
 app.add_typer(kingpin_app, name="kingpin")
 export_app = typer.Typer(help="Export detection content for other tools.", no_args_is_help=True)
 app.add_typer(export_app, name="export")
+scent_app = typer.Typer(
+    help="Scent: driver intelligence (LOLDrivers, MS blocklist).", no_args_is_help=True
+)
+app.add_typer(scent_app, name="scent")
 
 console = Console()
 err_console = Console(stderr=True)
@@ -297,6 +301,62 @@ def export_sigma(
         raise typer.Exit(1)
     if not check:
         console.print(f"[green]Exported {len(report.exported)} file(s) to {target}[/]")
+
+
+@scent_app.command("update")
+def scent_update(
+    loldrivers: Annotated[
+        Path | None, typer.Option(help="Local LOLDrivers drivers.json instead of downloading.")
+    ] = None,
+    ms_blocklist: Annotated[
+        Path | None,
+        typer.Option(help="Local VulnerableDriverBlockList.zip instead of downloading."),
+    ] = None,
+    out: Annotated[
+        Path | None, typer.Option(help="Snapshot path (default: scent.snapshot).")
+    ] = None,
+) -> None:
+    """Refresh the driver snapshot: hashes and names only, never driver files."""
+    from datetime import UTC, datetime
+
+    from daredevil.config import resolve_path
+    from daredevil.senses import scent
+
+    settings = load_settings()
+    lol_bytes = loldrivers.read_bytes() if loldrivers else scent.fetch(scent.LOLDRIVERS_URL)
+    ms_bytes = ms_blocklist.read_bytes() if ms_blocklist else scent.fetch(scent.MS_BLOCKLIST_URL)
+    ms = scent.ms_blocklist_from_zip(ms_bytes)
+    header, entries = scent.build_snapshot(json.loads(lol_bytes), ms, datetime.now(UTC))
+    target = out or resolve_path(settings.scent.snapshot, "")
+    scent.write_snapshot(target, header, entries)
+    info = header["sources"]
+    console.print(
+        f"[green]{len(entries)} driver hashes[/] from LOLDrivers "
+        f"({info['loldrivers']['drivers']} drivers), "
+        f"{info['ms_blocklist']['matched_to_loldrivers']} also on the Microsoft blocklist "
+        f"(policy {ms.version}) -> {target}"
+    )
+
+
+@scent_app.command("watchlist")
+def scent_watchlist(
+    out: Annotated[Path, typer.Argument(help="CSV to upload as watchlist DaredevilDriverIntel.")],
+) -> None:
+    """Export the driver intelligence as a Sentinel watchlist CSV (SearchKey: SHA256)."""
+    import csv
+
+    from daredevil.config import resolve_path
+    from daredevil.senses import scent
+
+    settings = load_settings()
+    intel = scent.load_intel(resolve_path(p, "") for p in settings.scent.drivers_files)
+    rows = scent.watchlist_rows(intel)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=scent.WATCHLIST_COLUMNS)
+        writer.writeheader()
+        writer.writerows(rows)
+    console.print(f"{len(rows)} rows from {', '.join(intel.sources)} -> {out}")
 
 
 @detections_app.command("list")

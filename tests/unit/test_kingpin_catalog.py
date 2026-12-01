@@ -27,12 +27,13 @@ PHASE_2 = {
     "KP-ERASE-SYSMON",
     "KP-SILENCE-DNS",
 }
-NOT_YET_BUILT = {"KP-KILL-DRIVER", "KP-ERASE-ETW"}  # Phase 3
+PHASE_3 = {"KP-KILL-DRIVER"}
+NOT_YET_BUILT = {"KP-ERASE-ETW"}  # Phase 3
 
 
 def test_every_technique_folder_is_valid() -> None:
     folders = catalog.technique_folders(EMULATIONS)
-    assert set(folders) >= PHASE_1 | PHASE_2
+    assert set(folders) >= PHASE_1 | PHASE_2 | PHASE_3
     for folder in folders.values():
         spec = catalog.load_technique(folder)
         assert spec.detections
@@ -178,3 +179,17 @@ def test_cli_kingpin_check_authorizes_with_marker(
     )
     assert result.exit_code == 0, result.output
     assert "authorized" in result.output
+
+
+def test_test_driver_folder_holds_source_only() -> None:
+    """KP-KILL-DRIVER ships source and scripts, never a built, signed or third-party driver."""
+    folder = EMULATIONS / "KP-KILL-DRIVER"
+    binaries = {".sys", ".cat", ".inf", ".pfx", ".cer", ".pvk", ".dll", ".exe", ".zip"}
+    tracked = [p for p in folder.rglob("*") if p.is_file()]
+    assert not [p for p in tracked if p.suffix.lower() in binaries]
+    assert (folder / "src" / "ddtest.c").is_file()
+    source = (folder / "src" / "ddtest.c").read_text(encoding="utf-8")
+    # Benign by construction: no device object, no IOCTL dispatch.
+    assert "WdfDeviceCreate" not in source
+    assert "IRP_MJ_DEVICE_CONTROL" not in source
+    assert "EvtIoDeviceControl" not in source

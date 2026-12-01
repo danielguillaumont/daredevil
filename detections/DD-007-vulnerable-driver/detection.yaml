@@ -1,0 +1,42 @@
+id: DD-007
+name: Vulnerable or known-killer driver loaded
+family: kill
+module: scent
+severity: high
+attack: [T1068, T1685]
+status: experimental
+description: >
+  A kernel driver whose file SHA256 is a known vulnerable or malicious driver (LOLDrivers,
+  cross-checked against Microsoft's recommended driver block rules) was loaded, as reported by
+  Sysmon event 6 or MDE DriverLoad. Bring-your-own-vulnerable-driver (BYOVD) is how most EDR
+  killers get the kernel access they need to terminate the sensor. Critical when the driver is
+  classed as malicious.
+data_sources:
+  - Event where Source == Microsoft-Windows-Sysmon, EventID 6 (Sysmon Operational via AMA)
+  - DeviceEvents where ActionType == DriverLoad (MDE P2)
+  - Watchlist DaredevilDriverIntel (`daredevil scent watchlist`)
+requires: [mde-p2, ama, sysmon]
+queries:
+  sentinel: sentinel.kql
+  defender: defender.kql
+  sigma: null
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT15M
+  period: PT1H
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: A normal week of signed, benign driver loads (network, storage, CPU, USB)
+    scenario: baseline
+  - description: A vendor's patched build of a driver whose older build is on LOLDrivers (same name, new hash)
+    scenario: vendor_driver_update
+tests:
+  true_positive: [byovd]
+references:
+  - https://attack.mitre.org/techniques/T1068/
+  - https://attack.mitre.org/techniques/T1685/
+  - https://www.loldrivers.io/
+  - https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/design/microsoft-recommended-driver-block-rules
+  - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon

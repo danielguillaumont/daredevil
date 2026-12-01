@@ -1,0 +1,10 @@
+# Kingpin proof for DD-007: load a benign, self-built, test-signed driver whose hash is on a
+# *test copy* of the blocklist (lab/emulations/KP-KILL-DRIVER). No real vulnerable driver.
+technique: KP-KILL-DRIVER
+host: WIN11-LAB-02
+expect:
+  detection: DD-007
+  alert_name: "Daredevil DD-007 Vulnerable or known-killer driver loaded"
+  timeout_s: 1800
+offline:
+  scenario: byovd          # fixture replay with the FAKE test-driver hash

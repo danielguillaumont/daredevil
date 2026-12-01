@@ -743,6 +743,101 @@ blocks
   }
 }
 
+resource rule_DD_007 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: 'c5cbc315-74c1-532c-9c6b-b5d85884eae7'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-007 Vulnerable or known-killer driver loaded'
+    description: 'A kernel driver whose file SHA256 is a known vulnerable or malicious driver (LOLDrivers, cross-checked against Microsoft\'s recommended driver block rules) was loaded, as reported by Sysmon event 6 or MDE DriverLoad. Bring-your-own-vulnerable-driver (BYOVD) is how most EDR killers get the kernel access they need to terminate the sensor. Critical when the driver is classed as malicious.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-007 Vulnerable or known-killer driver loaded (Scent)
+// Sentinel scheduled rule: every 15 minutes over the last hour. Mirrors reference.py.
+//
+// Driver intelligence comes from the watchlist "DaredevilDriverIntel", generated from the
+// Scent snapshot (LOLDrivers + Microsoft driver blocklist tags + lab test blocklists):
+//     uv run daredevil scent update && uv run daredevil scent watchlist out/driver-intel.csv
+// then upload it as a watchlist with SearchKey = SHA256.
+// Only file SHA256 is matched. Microsoft's blocklist uses Authenticode hashes, which neither
+// Sysmon 6 nor MDE DriverLoad report; the watchlist's Lists column says when a LOLDrivers
+// sample is also on it. Name-only matches never alert.
+let RuleWindow = 1h;
+let DedupeWindow = 10m;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let intel = _GetWatchlist("DaredevilDriverIntel")
+    | project SHA256 = tolower(tostring(SHA256)), DriverName = tostring(Name),
+        Category = tostring(Category), Lists = tostring(Lists), Reference = tostring(Reference);
+// VERIFY-IN-LAB: Sysmon Source value under AMA, and the "Hashes" element containing SHA256=
+// (the lab Sysmon config sets HashAlgorithms to include SHA256).
+let sysmon = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where Source == "Microsoft-Windows-Sysmon" and EventID == 6
+    | extend Hashes = extract(@"<Data Name=""Hashes"">([^<]*)</Data>", 1, EventData),
+        Path = extract(@"<Data Name=""ImageLoaded"">([^<]*)</Data>", 1, EventData),
+        Signature = extract(@"<Data Name=""Signature"">([^<]*)</Data>", 1, EventData)
+    | project TimeGenerated, Host = ShortHost(Computer),
+        SHA256 = tolower(extract(@"SHA256=([0-9A-Fa-f]{64})", 1, Hashes)), Path, Signature,
+        Table = "Sysmon 6";
+let mde = DeviceEvents
+    | where TimeGenerated > ago(RuleWindow)
+    | where ActionType == "DriverLoad"
+    | project TimeGenerated, Host = ShortHost(DeviceName), SHA256 = tolower(SHA256),
+        Path = FolderPath, Signature = "", Table = "DeviceEvents DriverLoad";
+union sysmon, mde
+| where isnotempty(SHA256)
+| join kind=inner intel on SHA256
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+    Paths = make_set(Path, 5), Tables = make_set(Table), Signatures = make_set(Signature, 5)
+    by Host, SHA256, DriverName, Category, Lists, Reference
+| extend Summary = strcat(DriverName, " loaded on ", Host, "; SHA256 ", substring(SHA256, 0, 12),
+    "... is a ", iff(Category == "malicious", "known malicious", Category), " driver on ", Lists)
+| project FirstSeen, LastSeen, Host, DriverName, Category, Lists, SHA256, Paths, Tables,
+    Signatures, Reference, Summary
+'''
+    queryFrequency: 'PT15M'
+    queryPeriod: 'PT1H'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'PrivilegeEscalation'
+      'DefenseEvasion'
+    ]
+    techniques: [
+      'T1068'
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
 resource rule_DD_008 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
   scope: workspace
   name: 'e1919313-e3b1-5180-b452-4b86041863aa'
@@ -1267,4 +1362,4 @@ union sinkholed, vanished
   }
 }
 
-output ruleCount int = 11
+output ruleCount int = 12

@@ -1431,6 +1431,48 @@ def hosts_admin_entry(world: World) -> Scenario:
     )
 
 
+# --------------------------------------------------------------------------- Scent FPs
+
+# Clearly fake hash for a driver build that is on no list. Not the hash of any real file.
+FAKE_UNLISTED_DRIVER_SHA256 = hashlib.sha256(b"DAREDEVIL-FAKE-UNLISTED-VENDOR-DRIVER").hexdigest()
+
+
+@scenario
+def vendor_driver_update(world: World) -> Scenario:
+    host = "WIN11-LAB-01"
+    t0 = at(DAY, "10:42", 9)
+    path = r"C:\Windows\System32\drivers\RTCore64.sys"
+    return Scenario(
+        name="vendor_driver_update",
+        description="A hardware utility update on WIN11-LAB-01 loads a driver named "
+        "RTCore64.sys, a name LOLDrivers lists, but this build's SHA256 is on no list (a "
+        "clearly fake hash standing in for a newer vendor build). Names are not evidence: "
+        "nothing should fire.",
+        expect_absent=["*"],
+        events=[
+            sysmon_event(
+                host,
+                t0,
+                6,
+                ImageLoaded=path,
+                Hashes=f"SHA256={FAKE_UNLISTED_DRIVER_SHA256.upper()}",
+                Signed="true",
+                Signature="Contoso Hardware Ltd",
+                SignatureStatus="Valid",
+            ),
+            ev(
+                t0 + timedelta(seconds=1),
+                host,
+                "DeviceEvents",
+                ActionType="DriverLoad",
+                FileName="RTCore64.sys",
+                FolderPath=path,
+                SHA256=FAKE_UNLISTED_DRIVER_SHA256,
+            ),
+        ],
+    )
+
+
 # --------------------------------------------------------------------------- Echolocation FPs
 
 VPN_POOL_IP = "10.8.0.23"  # an address from the lab VPN concentrator's client pool

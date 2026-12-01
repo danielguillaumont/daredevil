@@ -59,8 +59,8 @@ flowchart LR
 | **Heartbeat** | Has one of a host's sources gone quieter than its own baseline while the others carry on? | ✅ DD-002 |
 | **Tripwire** | Did someone touch the controls used to blind sensors? | ✅ DD-003, DD-004, DD-005, DD-006, DD-008, DD-009, DD-010, DD-011, DD-013 |
 | **Echolocation** | Is the host still active on network/DNS/identity while its EDR is silent? (flagship) | ✅ DD-001 |
-| **Scent** | Is a known EDR killer or vulnerable driver on the box? | Phase 3 |
-| **Kingpin** | Safe, reversible lab emulation that proves each detection | guard + 9 techniques (1 replay) |
+| **Scent** | Is a known EDR killer or vulnerable driver on the box? | ✅ DD-007 (LOLDrivers + Microsoft blocklist snapshot) |
+| **Kingpin** | Safe, reversible lab emulation that proves each detection | guard + 10 techniques (1 replay) |
 | **Radar / Verdict** | Live sense map; case file with containment advice | Phase 4 |
 
 ## Quickstart (offline, no Azure needed)
@@ -108,6 +108,7 @@ the catalog, Radar v0 workbook) and [`lab/README.md`](lab/README.md) to build th
 | [DD-004](detections/DD-004-fake-av-registered/README.md) | Unknown AV registered in Security Center, no install, Defender steps down | deceive | T1685 | ✅ | — | ✅ (subset) |
 | [DD-005](detections/DD-005-rtp-disabled/README.md) | Defender real-time or related on-access protection turned off | deceive | T1685 | ✅ | ✅ | ✅ |
 | [DD-006](detections/DD-006-tamper-blocked/README.md) | Tamper Protection blocked a change (fleet-wide policy conflicts dropped) | deceive | T1685 | ✅ | ✅ | ✅ |
+| [DD-007](detections/DD-007-vulnerable-driver/README.md) | A known vulnerable or malicious driver loaded (file SHA256 on LOLDrivers, tagged when Microsoft's blocklist agrees) | kill | T1068, T1685 | ✅ | ✅ | SigmaHQ's LOLDrivers rule |
 | [DD-008](detections/DD-008-security-service-stopped/README.md) | Security service disabled, stopped (not a restart or shutdown) or crashed | kill | T1685, T1489 | ✅ | ✅ | ✅ |
 | [DD-009](detections/DD-009-log-cleared/README.md) | Security or other event log cleared | erase | T1685.005 | ✅ | ✅ | ✅ |
 | [DD-010](detections/DD-010-audit-policy-weakened/README.md) | Success/failure auditing removed (noisy subcategories excepted) | erase | T1685.001 | ✅ | — | ✅ |
@@ -119,7 +120,7 @@ logic over fixtures, scenario tests for the true positive and every listed false
 `kingpin.yaml`, and a README with triage steps and a "To verify" list. ATT&CK IDs follow
 ATT&CK v20.1 ([ADR 0010](docs/decisions/0010-attack-v20.md)); `detections validate` rejects
 revoked IDs. Findings on one host within two hours are grouped into a **case** with one
-timeline. DD-007 and DD-012 follow in Phase 3 ([BUILD_PLAN.md](BUILD_PLAN.md)).
+timeline. DD-012 follows in Phase 3 ([BUILD_PLAN.md](BUILD_PLAN.md)).
 
 ## Kingpin: prove it, don't claim it
 

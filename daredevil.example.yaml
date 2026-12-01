@@ -55,6 +55,14 @@ hostmap:                        # BUILD_PLAN §3.2: how far to trust each host k
   ip_static: 0.6                # IP known only from an untimed inventory snapshot
   min_confidence: 0.5           # rows resolved below this are not attributed to any host
 
+scent:                          # BUILD_PLAN §6.3: driver hash lists (JSONL), missing files skipped
+  drivers_files:
+    - tests/fixtures/scent/drivers.jsonl                      # LOLDrivers + MS blocklist snapshot
+    - lab/emulations/KP-KILL-DRIVER/test-blocklist.jsonl      # FAKE hash for the Kingpin test driver
+    - lab/emulations/KP-KILL-DRIVER/test-blocklist.local.jsonl  # your lab build's real hash (gitignored)
+  snapshot: tests/fixtures/scent/drivers.jsonl   # where `scent update` writes
+  dedupe_minutes: 10            # Sysmon 6 + MDE DriverLoad of one driver count once
+
 correlation:                    # BUILD_PLAN §6.4
   case_window_minutes: 120
 

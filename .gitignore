@@ -41,3 +41,7 @@ Thumbs.db
 
 # Kingpin audit trail (contains operator names); evidence is published via docs/evidence
 kingpin/audit.jsonl
+
+# Lab-only Scent test blocklist with the hash of your own ddtest.sys build
+lab/emulations/KP-KILL-DRIVER/test-blocklist.local.jsonl
+lab/emulations/KP-KILL-DRIVER/build/

@@ -52,6 +52,9 @@ Each item is also listed under its phase in [`BUILD_PLAN.md`](../BUILD_PLAN.md).
 - [ ] 48 h of real lab activity with sleeping and rebooting VMs: no DD-001 findings. Today this is proven on the generated `normal_48h` fixture only.
 - [ ] Resolve every `// VERIFY-IN-LAB` marker (counts per detection in the [catalog](detections.md); details in each detection's README under "To verify").
 - [ ] The live demo in under 3 minutes ([`docs/demo.md`](demo.md)).
+- [ ] Measure ingestion lag per table (Defender connector vs AMA) and size an
+      `ingestion_time()` offset for DD-001, DD-002 and the Tripwire look-backs
+      ([threat model E10](threat-model.md#1-evasion-attacking-the-detections)).
 
 ### ⏳ LIVE-PENDING (needs an Azure workspace or an Anthropic key)
 
@@ -96,6 +99,32 @@ No file was quarantined or blocked during the build. One finding is recorded in
 [`dev-notes.md`](dev-notes.md): Defender real-time protection showed as *off* on the laptop.
 That is pre-existing state, because a third-party antivirus is registered and Defender is
 passive. It was not a side effect of the mocked tests.
+
+## Release-readiness review
+
+Before tagging v1.0.0, a reviewer who hadn't seen the build read the threat model, the demo
+script and the README as a skeptical detection-engineering hiring manager. They reported
+28 findings: 12 on the threat model, 8 on the demo script and 8 on the README. There was one
+blocker too: `main` didn't have the Phase 4 work yet, so a fresh clone of the default branch
+couldn't run the demo, and merging this PR resolves it. Each finding was fixed on the Phase 4
+branch, in one commit per fix or per document area:
+
+- **Code:** Verdict treats telemetry as untrusted (prompt framing, fields cut to 500
+  characters, read-only check on suggested queries); the Radar API rejects foreign Host
+  headers (DNS rebinding); DD-008's Defender rule watches the Azure Monitor Agent; CI holds
+  `kingpin/guard.py` at 100% coverage.
+- **Threat model:** new rows for ingestion delay (E10) and identity-sense spoofing (E11), an
+  API-key section, and honest residuals for AMA and DCR tampering, slow baseline poisoning,
+  the Kingpin guard's limits, evidence integrity and Verdict's free-text fields.
+- **Demo script and README:** PowerShell 5.1-compatible commands (checked with its parser),
+  a beat-by-beat tab plan with a 30-second terminal fallback, the three interview questions,
+  and LIVE-PENDING and LAB-PENDING labels where the text read as proven.
+
+The `docs/demo.md` steps were then run from a fresh clone in PowerShell, offline:
+- setup took 22 s;
+- `daredevil demo` exited 0;
+- the fallback took 14 s;
+- all four beats showed the narrated state in a headless browser.
 
 ## Notes from the build
 

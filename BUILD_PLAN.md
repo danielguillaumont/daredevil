@@ -393,8 +393,10 @@ Every phase ends with a gate. Don't start the next phase until the gate passes. 
 - **Gate:** `daredevil demo` runs clean on a fresh clone with no Azure; live demo runs in the lab in under 3 minutes. Tag `v1.0.0`.
   - Gate (offline): ✅ fresh clone of `phase-4-fight-back` from GitHub on the Windows 11 dev laptop with `DAREDEVIL_WORKSPACE_ID` and `ANTHROPIC_API_KEY` unset (so no Azure or model calls): `uv sync`, `uv run daredevil demo` (exit 0, all six beats, labelled SIMULATED), `cd web && npm ci && npm run build`.
   - Gate (offline): ✅ `daredevil deploy sentinel --what-if`: 13 analytics rules generated, `bicep build` of `deploy/main.bicep` ok; CI builds the Bicep on every push.
+  - Gate (offline): ✅ release-readiness review of the threat model, demo script and README by a reviewer who hadn't seen the build; every finding fixed on the branch, and the `docs/demo.md` steps re-run from a fresh clone in PowerShell.
   - Gate (offline): ✅ Radar view: ESLint, strict `tsc`, Vite build and 4 Playwright checks of the demo story against `daredevil serve` (normal day; blinded host vs sleeping laptop; case opens with the Verdict case file and the SIMULATED banner; no horizontal scroll at phone width), green in the CI `web` job.
 - [ ] ⏳ LAB-PENDING: the live demo in the lab in under 3 minutes (`kingpin run KP-SILENCE-WFP --host WIN11-LAB-02`, live Radar, live Verdict); needs the Phase 1–3 lab items above
+- [ ] ⏳ LAB-PENDING: measure ingestion lag per table (Defender connector vs AMA) and size an `ingestion_time()` offset for DD-001/DD-002 and the Tripwire look-backs (threat model E10)
 - [ ] ⏳ LIVE-PENDING: Verdict through the Anthropic API with a real key (the tool loop, structured output and fallbacks are tested with a scripted fake client only; output quality not yet reviewed) and `run_kql` against a live workspace
 
 ---

@@ -24,7 +24,12 @@ a case file for *any* case without an API key.
 - **Tools are read-only and scoped to the case:** `sense_counts` and `host_events` (any
   source), `run_kql` (live only). KQL is refused if it starts with a control command (`.`),
   writes (`.set`, `.append`, `.drop` ...) or reaches out (`externaldata`, `http_request`,
-  `sql_request` ...). The time range is pinned to the case.
+  `sql_request` ...). The time range is pinned to the case. `sense_counts` and `host_events`
+  are also pinned to the case's host; `run_kql` is not (see the threat model).
+- **Telemetry is untrusted input.** The system prompt says that bundle and tool-result fields
+  are data, never instructions. Every string sent to the model is cut to
+  `verdict.max_field_chars` (500) and marked as truncated. Suggested `next_queries` must pass
+  the same read-only check as `run_kql`, because an analyst may paste them.
 - **Structured output:** `output_config.format` with a JSON schema; `strict: true` tools. No
   forced `tool_choice` (current models reject it).
 - **The model never writes the timeline**: it comes from the case. ATT&CK IDs the offline

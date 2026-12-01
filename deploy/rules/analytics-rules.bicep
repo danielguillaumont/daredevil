@@ -816,4 +816,115 @@ SecurityEvent
   }
 }
 
-output ruleCount int = 8
+resource rule_DD_011 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: '0c35e290-8dfa-563a-986e-5ef6a178fa79'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-011 Sysmon tampering'
+    description: 'Sysmon was reconfigured with a configuration the host has never run before, outside a fleet roll-out, or the Sysmon service stopped without restarting. A minimal configuration keeps Sysmon "healthy" while it records almost nothing.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-011 Sysmon tampering
+// Sentinel scheduled rule: every hour over 14 days (the configuration history). Mirrors reference.py.
+let History = 14d;
+let RuleWindow = 1h;
+let BurstGap = 10m;
+let FleetMinHosts = 3;
+let FleetWindow = 30m;
+let RestartGrace = 5m;
+let ShutdownGrace = 5m;
+let ApprovedHashes = dynamic([]);   // tripwire.sysmon_config_hashes (lower-case SHA256)
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let sysmon = Event
+    | where TimeGenerated > ago(History)
+    | where Source == "Microsoft-Windows-Sysmon" and EventID in (4, 16)
+    | extend Host = ShortHost(Computer);
+// VERIFY-IN-LAB: Sysmon 16 "ConfigurationFileHash" element and its "SHA256=..." format.
+let configs = sysmon
+    | where EventID == 16
+    | extend Sha = tolower(extract(@"SHA256=([0-9A-Fa-f]{64})", 1,
+        extract(@"<Data Name=""ConfigurationFileHash"">([^<]*)</Data>", 1, EventData)))
+    | where isnotempty(Sha)
+    | project TimeGenerated, Host, Sha;
+let fleet = configs
+    | summarize Hosts = dcount(Host) by Sha, Slot = bin(TimeGenerated, FleetWindow)
+    | where Hosts >= FleetMinHosts;
+let unknownConfig = configs
+    | where TimeGenerated > ago(RuleWindow)
+    | where Sha !in (ApprovedHashes)
+    | extend Slot = bin(TimeGenerated, FleetWindow)
+    | join kind=leftanti fleet on Sha, Slot
+    | join kind=inner (configs | project PriorAt = TimeGenerated, Host, PriorSha = Sha) on Host
+    | where PriorAt < TimeGenerated
+    | summarize Seen = make_set(PriorSha) by TimeGenerated, Host, Sha
+    | where not(set_has_element(Seen, Sha))
+    | project TimeGenerated, Host, Reason = strcat("unknown Sysmon configuration (SHA256 ", substring(Sha, 0, 12), "…)");
+// VERIFY-IN-LAB: Sysmon 4 "State" element and values.
+let states = sysmon
+    | where EventID == 4
+    | extend State = tolower(extract(@"<Data Name=""State"">([^<]*)</Data>", 1, EventData))
+    | project TimeGenerated, Host, State;
+let shutdowns = Event
+    | where TimeGenerated > ago(RuleWindow + ShutdownGrace)
+    | where EventLog == "System" and (EventID == 6006 or (EventID == 1074 and Source == "User32"))
+    | project ShutdownAt = TimeGenerated, Host = ShortHost(Computer);
+let stopped = states
+    | where TimeGenerated > ago(RuleWindow) and State == "stopped"
+    | join kind=leftouter (states | where State == "started" | project StartedAt = TimeGenerated, Host) on Host
+    | summarize Restarted = countif(StartedAt between (TimeGenerated .. (TimeGenerated + RestartGrace))) by TimeGenerated, Host
+    | join kind=leftouter shutdowns on Host
+    | summarize Restarted = max(Restarted),
+        ShuttingDown = countif(abs(ShutdownAt - TimeGenerated) <= ShutdownGrace) by TimeGenerated, Host
+    | where Restarted == 0 and ShuttingDown == 0
+    | project TimeGenerated, Host, Reason = "Sysmon service stopped";
+union unknownConfig, stopped
+| sort by Host asc, TimeGenerated asc
+| extend NewBurst = iff(Host != prev(Host) or TimeGenerated - prev(TimeGenerated) > BurstGap, 1, 0)
+| extend Burst = row_cumsum(NewBurst)
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Reasons = make_set(Reason)
+    by Host, Burst
+| project FirstSeen, LastSeen, Host, Severity = "High", Summary = strcat_array(Reasons, "; "), Reasons
+'''
+    queryFrequency: 'PT1H'
+    queryPeriod: 'P14D'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+    ]
+    techniques: [
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+output ruleCount int = 9

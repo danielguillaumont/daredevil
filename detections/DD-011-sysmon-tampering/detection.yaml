@@ -1,0 +1,39 @@
+id: DD-011
+name: Sysmon tampering
+family: erase
+module: tripwire
+severity: high
+attack: [T1562.001, T1562.006]
+status: experimental
+description: >
+  Sysmon was reconfigured with a configuration the host has never run before, outside a fleet
+  roll-out, or the Sysmon service stopped without restarting. A minimal configuration keeps
+  Sysmon "healthy" while it records almost nothing.
+data_sources:
+  - Event (Microsoft-Windows-Sysmon/Operational 4 and 16)
+  - Event (System 1074, 6006 for shutdowns)
+requires: [ama, sysmon]
+queries:
+  sentinel: sentinel.kql
+  defender: null
+  sigma: sigma.yml
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT1H
+  period: P14D
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: Sysmon re-reporting its configuration every night (a normal week)
+    scenario: baseline
+  - description: Sysmon upgraded in place and restarted with the same configuration
+    scenario: service_restart
+  - description: A new configuration rolled out to the whole fleet
+    scenario: sysmon_update
+tests:
+  true_positive: [sysmon_config, svc_stop]
+references:
+  - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
+  - https://attack.mitre.org/techniques/T1562/001/
+  - https://attack.mitre.org/techniques/T1562/006/

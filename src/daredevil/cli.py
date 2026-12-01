@@ -270,7 +270,7 @@ def detections_validate(
 @export_app.command("sigma")
 def export_sigma(
     out: Annotated[
-        Path | None, typer.Option(help="Output folder (default: <repo>/sigma-export).")
+        Path | None, typer.Argument(help="Output folder (default: <repo>/sigma-export).")
     ] = None,
     check: Annotated[
         bool, typer.Option("--check", help="Validate with pySigma only; write nothing.")

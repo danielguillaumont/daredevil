@@ -87,6 +87,6 @@ def test_cli_check_and_export(tmp_path: Path) -> None:
     assert "0 problem(s)" in result.output
     assert not (tmp_path / "out").exists()
 
-    result = runner.invoke(app, ["export", "sigma", "--out", str(tmp_path / "out")])
+    result = runner.invoke(app, ["export", "sigma", str(tmp_path / "out")])
     assert result.exit_code == 0, result.output
     assert (tmp_path / "out" / "DD-009-log-cleared.yml").is_file()

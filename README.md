@@ -167,6 +167,7 @@ deploy/          Bicep: DCR, generated analytics rules, Radar v0 workbook
 lab/             Hyper-V lab build, onboarding, Kingpin emulations, Pester tests
 tests/           unit + scenario tests, fixtures and their generator, live parity (opt-in)
 docs/decisions/  architecture decision records
+docs/architecture.md, docs/detections.md (generated), docs/threat-model.md, docs/demo.md
 ```
 
 ## Development

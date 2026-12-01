@@ -482,6 +482,30 @@ def scent_watchlist(
     console.print(f"{len(rows)} rows from {', '.join(intel.sources)} -> {out}")
 
 
+@detections_app.command("catalog")
+def detections_catalog(
+    check: Annotated[
+        bool, typer.Option("--check", help="Fail if docs/detections.md is out of date.")
+    ] = False,
+) -> None:
+    """Generate docs/detections.md from the detection folders."""
+    from daredevil.catalog import render
+
+    settings = load_settings()
+    root = project_root()
+    target = root / "docs" / "detections.md"
+    text = render(load_detections(detections_dir(settings)), root)
+    current = target.read_text(encoding="utf-8") if target.is_file() else ""
+    if check:
+        if current != text:
+            err_console.print(f"[red]{target} is stale[/]: run `daredevil detections catalog`")
+            raise typer.Exit(1)
+        console.print(f"[green]ok[/] {target.name} is current")
+        return
+    target.write_bytes(text.encode("utf-8"))
+    console.print(f"[green]wrote[/] {target}")
+
+
 @detections_app.command("list")
 def detections_list() -> None:
     """List the detection catalog."""

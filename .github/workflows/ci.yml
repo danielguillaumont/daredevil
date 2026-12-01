@@ -39,6 +39,8 @@ jobs:
         run: |
           uv run daredevil kingpin scorecard --check
           uv run daredevil kingpin scorecard --simulated --check
+      - name: Detection catalog current (docs/detections.md)
+        run: uv run daredevil detections catalog --check
       - name: Fixtures match generator
         run: uv run python tests/fixtures/gen.py --check
       - name: Bicep build (Sentinel deployment, no Azure login needed)

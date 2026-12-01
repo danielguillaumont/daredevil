@@ -1,0 +1,74 @@
+# Threat model
+
+Two questions:
+
+1. **Evasion.** How would an attacker who knows Daredevil blind a host without being seen?
+2. **Daredevil as an asset.** What new risk does Daredevil add (Kingpin, Verdict, the API,
+   the deployment)?
+
+The answers are written so a reviewer can disagree with them. "Residual" is what stays open
+after the listed mitigation.
+
+## Assumptions
+
+- The attacker has administrator or SYSTEM rights on one or more Windows endpoints. That is
+  the precondition for every blinding technique Daredevil covers (kill, silence, deceive,
+  erase).
+- The attacker does **not** control Sentinel, the Log Analytics workspace, the perimeter
+  firewall, the DNS servers or Entra ID. If they do, the problem is bigger than EDR blinding.
+- Telemetry arrives late but not forged in transit (AMA and MDE use TLS to Microsoft).
+- Daredevil runs from a workstation or service with a read-only workspace role.
+
+## 1. Evasion: attacking the detections
+
+| # | Attack | What Daredevil sees | Mitigation | Residual |
+|---|---|---|---|---|
+| E1 | **Blind every host-based sense at once** (EDR, event log, Sysmon via AMA) so the host looks asleep | Network, DNS and identity come from infrastructure (firewall, DNS server, Entra), not from the host. If the host keeps talking to the network, DD-001 still needs only 2 active senses. | Senses that live off the host; Tripwire on the actions used to kill the agents (DD-008, DD-009, DD-011) | An attacker who also stops all network use (an offline host) is indistinguishable from a powered-off machine. The harm they can do while offline is limited. |
+| E2 | **Short blinding** (under 30 minutes) to stay below `min_windows: 2` | Heartbeat and Echolocation stay quiet | Tripwire fires on the control change itself (WFP filter 5447, service stop 7036/7040, Defender 5001/5013, hosts-file edit) regardless of duration | Silencing through a path with no Tripwire event, for under 30 minutes, is not caught. `min_windows` can be lowered at the cost of more reboot noise. |
+| E3 | **Keep the heartbeat alive with fake events** (replay MDE traffic, or generate benign process noise while the real sensor is muted) | Counts look normal | DD-004 (fake AV registration), DD-005/006 (Defender changes), DD-003 (WFP filters) catch the usual ways to mute a sensor. `SensorHealthState` in DeviceInfo is reported by the service, not by the event stream. | A sensor patched in memory to drop only the malicious events (selective blinding) passes Heartbeat. Daredevil detects *absence*, not *selective* absence. This is the main known gap. |
+| E4 | **Slow baseline poisoning** (reduce volume gradually over weeks) | The 7-day hour-of-week baseline follows the decline | The baseline ignores the last 24 hours (`baseline_guard_hours`), and `min_baseline_p10` keeps sparse slots ineligible | A decline slower than the baseline window adapts. Fleet-relative baselines (compare a host with its peers) would close this. Not in v1. |
+| E5 | **Break host identity** (rotate IP, DHCP churn, VPN reuse) so other senses don't attach to the host | Network/DNS rows with low-confidence mappings are ignored | Time-bound IP claims with confidence, threshold 0.8 for Echolocation ([ADR 0011](decisions/0011-host-identity.md)); the `vpn_ip_reuse` scenario is a tested false positive | Hosts with no fresh IP claim lose the network and DNS senses. Identity and event log still count. |
+| E6 | **Timing the attack to a known quiet slot** (night, weekend) | Low-activity slots have lower thresholds but are also sparse | `min_baseline_p10` makes very sparse slots ineligible rather than noisy | At 3 a.m. on a Sunday, a workstation with no users is legitimately quiet, so a blinded idle host may not be distinguishable. Servers with steady load are covered better than idle laptops. |
+| E7 | **Vulnerable driver not in the list** | DD-007 misses it | LOLDrivers + Microsoft blocklist refresh (`daredevil scent update`); the driver kill still produces a heartbeat gap and DD-001 if the EDR dies | Zero-day vulnerable drivers. Scent is a speed bump, Echolocation is the net. |
+| E8 | **Disable the Sentinel rule or delete alerts** | Nothing | Out of scope: requires workspace rights (assumption). Sentinel audit and Azure Activity logs record rule changes. | Same as for any SIEM content. |
+| E9 | **Tamper with ingestion** (stop AMA, break the DCR) | Event log and Sysmon go silent | DD-002 (heartbeat gap per source) and DD-012 (channel silenced) cover the collector path. A whole-host ingestion stop with the EDR still alive is a DD-002 finding. | None specific. |
+
+## 2. Daredevil as an asset
+
+### Kingpin (lab emulation)
+
+| Risk | Mitigation |
+|---|---|
+| Emulation run against a production host | `kingpin/guard.py`: the host must be in `kingpin.allowed_hosts` **and** carry the `daredevil-lab` marker (MDE device tag or the `HKLM\SOFTWARE\Daredevil\Lab` registry value, both read-only lookups). There is no `--force` and no bypass flag. Refusals are audited. 100% test coverage on the guard. ([ADR 0009](decisions/0009-kingpin-guard.md)) |
+| Emulation left a host blinded | Every technique needs a `revert.ps1`, and the runner refuses a technique without one. Revert and the Hyper-V checkpoint restore run in `finally`, even after a failure. |
+| Kingpin becomes an attack tool | Emulations use built-in Windows tooling only (WFP via firewall cmdlets, `Set-MpPreference`, `wevtutil`, `auditpol`, service control). No EDR-killing or WFP-API code. BYOVD is emulated with a benign, self-built, test-signed driver whose hash is added to a *test copy* of the blocklist. The repository ships its source only, no binary. |
+| Who ran what | Every run is written to `kingpin/audit.jsonl` (authorized, started, completed, failed). |
+| Fabricated evidence | The lab scorecard is built only from `docs/evidence/*.json` written by real runs. Fixture replays are labelled **SIMULATED — fixture replay, not lab evidence** in the CLI, the UI and the README badge. |
+
+### Verdict (AI case file)
+
+Telemetry is attacker-influenced: process names, command lines, filter names and registry
+values reach the model's prompt. Assume **prompt injection** is possible.
+
+| Risk | Mitigation |
+|---|---|
+| Injection makes the model take an action | Verdict has no write tools. It recommends containment as text; nothing is executed automatically. |
+| Injection makes the model query or exfiltrate data | Tools are read-only and scoped to the case's host and time range. `run_kql` exists only with a live source, and queries are refused if they start with a control command or use `.set`/`.append`/`.drop`, `externaldata`, `http_request` or `sql_request`. Results are capped at 100 rows. A hard tool-call budget (`max_tool_calls: 8`) applies. |
+| Injection rewrites the story | The timeline always comes from the case, never from the model. ATT&CK IDs not in the offline v20.1 snapshot are dropped. Confidence is clamped. The output must match a JSON schema. |
+| Model unavailable, refuses or returns junk | The rule-based case file is used, labelled `offline-fixture (model unavailable)`. |
+| Data leaving the tenant | The model call sends the case's evidence bundle to the Anthropic API. It is off unless an API key is configured (`verdict.mode: auto`). Set `verdict.mode: offline` where telemetry must not leave the tenant. |
+
+### Radar API and web UI
+
+| Risk | Mitigation |
+|---|---|
+| The API changes state | GET routes only (a test asserts there is no POST). It holds no credentials of its own; live mode uses the caller's Azure identity. |
+| Exposure | Binds to `127.0.0.1` by default and has no authentication. Put it behind an authenticating reverse proxy before binding it to anything else. |
+| Path traversal through the SPA route | Static files are resolved and checked to be inside `web/dist`, and a test covers this. |
+
+### Supply chain and secrets
+
+- `uv.lock` and `web/package-lock.json` pin every dependency; CI installs with `--locked` and `npm ci`.
+- No tenant IDs, workspace IDs or credentials in the repository: `.env` is gitignored and the
+  example config carries `null`.
+- Driver intelligence is metadata (hashes and names) only.

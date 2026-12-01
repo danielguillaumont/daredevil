@@ -95,3 +95,33 @@ jobs:
             $config.Output.Verbosity = 'Detailed'
             Invoke-Pester -Configuration $config
           } else { Write-Host 'No Pester tests yet.' }
+
+  web:
+    name: Radar web UI (lint, types, build, Playwright)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+        working-directory: .
+      - run: npm ci
+      - name: ESLint
+        run: npm run lint
+      - name: TypeScript (strict)
+        run: npm run typecheck
+      - name: Vite build
+        run: npm run build
+      - name: Playwright (demo story against `daredevil serve`, offline fixture)
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test

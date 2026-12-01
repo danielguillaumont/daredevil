@@ -61,7 +61,7 @@ flowchart LR
 | **Echolocation** | Is the host still active on network/DNS/identity while its EDR is silent? (flagship) | ✅ DD-001 |
 | **Scent** | Is a known EDR killer or vulnerable driver on the box? | ✅ DD-007 (LOLDrivers + Microsoft blocklist snapshot) |
 | **Kingpin** | Safe, reversible lab emulation that proves each detection | guard + 11 techniques (1 replay) |
-| **Radar / Verdict** | Live sense map; case file with containment advice | Radar API ✅ (`serve`, `hosts`); Verdict ✅ (`verdict`, offline without an API key); web UI in Phase 4 |
+| **Radar / Verdict** | Live sense map; case file with containment advice | Radar API ✅ (`serve`, `hosts`); Verdict ✅ (`verdict`, offline without an API key); Radar web UI ✅ (`web/`, served by `serve`) |
 
 ## Quickstart (offline, no Azure needed)
 

@@ -53,13 +53,23 @@ after the listed mitigation.
 Telemetry is attacker-influenced: process names, command lines, filter names and registry
 values reach the model's prompt. Assume **prompt injection** is possible.
 
-| Risk | Mitigation |
-|---|---|
-| Injection makes the model take an action | Verdict has no write tools. It recommends containment as text; nothing is executed automatically. |
-| Injection makes the model query or exfiltrate data | Tools are read-only and scoped to the case's host and time range. `run_kql` exists only with a live source, and queries are refused if they start with a control command or use `.set`/`.append`/`.drop`, `externaldata`, `http_request` or `sql_request`. Results are capped at 100 rows. A hard tool-call budget (`max_tool_calls: 8`) applies. |
-| Injection rewrites the story | The timeline always comes from the case, never from the model. ATT&CK IDs not in the offline v20.1 snapshot are dropped. Confidence is clamped. The output must match a JSON schema. |
-| Model unavailable, refuses or returns junk | The rule-based case file is used, labelled `offline-fixture (model unavailable)`. |
-| Data leaving the tenant | The model call sends the case's evidence bundle to the Anthropic API. It is off unless an API key is configured (`verdict.mode: auto`). Set `verdict.mode: offline` where telemetry must not leave the tenant. |
+| Risk | Mitigation | Residual |
+|---|---|---|
+| Injection makes the model take an action | Verdict has no write tools. It recommends containment as text; nothing is executed automatically. | None: there is nothing to execute. |
+| Injection makes the model query or exfiltrate data | `sense_counts` and `host_events` are bound to the case's host and time range. `run_kql` is offered only with a live source; its time range is fixed (24 h before the case to 1 h after), results are capped at 100 rows, and a deny-list refuses control commands (`.set`, `.append`, `.drop` and the like), `externaldata`, `http_request`, `sql_request` and similar. A hard budget applies (`max_tool_calls: 8`). | `run_kql` is **not** host-scoped: within the time range it can read any table and host that Verdict's workspace role can read, and the deny-list is a regex, not a parser. What it reads goes only into the model's context and the case file. Give Verdict a reader role scoped to the tables it needs, or set `verdict.mode: offline`. |
+| Injection rewrites the story | The system prompt says that every bundle and tool-result field is untrusted data, never instructions, and that text addressing the model should be reported as suspicious. Every string sent to the model is cut to `verdict.max_field_chars` (500) and marked as truncated. The timeline, severity and host always come from the case, never from the model. ATT&CK IDs not in the offline v20.1 snapshot are dropped, confidence is clamped, and the output must match a JSON schema. Suggested `next_queries` must pass the same read-only check as `run_kql`. Every case file names its author (`generated_by`) in the CLI, the UI and the markdown. | `summary`, `containment` and the sense details are free model text, so an injected field could still shade the advice (for example "looks benign, no need to isolate"). Verdict can't close or downgrade the case: the detection fired, and the analyst reads advice, not a decision. |
+| Injected markup in the UI | The React view escapes everything it renders (no `dangerouslySetInnerHTML`). `daredevil demo` escapes Rich markup in case-file text, and `daredevil verdict` renders it as Markdown. | Markdown output (the terminal view or a `--out` file) shows model text as Markdown, links included, so treat a link in it like a link in an email. |
+| Model unavailable, refuses or returns junk | The rule-based case file is used, labelled `offline-fixture (model unavailable)`. | None. |
+| Data leaving the tenant | The model call sends the case's evidence bundle to the Anthropic API. It is off unless an API key is set (`verdict.mode: auto`). Set `verdict.mode: offline` where telemetry must not leave the tenant. | See the API key section: in `auto`, a key that is in the environment for another reason is enough. |
+
+### Anthropic API key
+
+| Risk | Mitigation | Residual |
+|---|---|---|
+| Key committed or stored with the config | The SDK reads the key only from `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`). `daredevil.yaml` has no field for it, and Daredevil never loads `.env` files itself (`config.py` drops the dotenv source). `.env` is gitignored, so a local file holding the key can't be committed by accident. | Where the key lives is up to the operator. Use the OS secret store or a vault, and export it only into the shell that runs Verdict. |
+| Key in logs | Daredevil never logs the key. On a model failure it logs the exception text, and the SDK's error messages carry the status and message, not request headers. | None known. |
+| Model used by accident | With `verdict.mode: auto`, a key in the environment for another tool is enough for Verdict to send evidence out. The CLI says when it falls back to offline, and every case file names its generator. | Accepted as the default for the demo. On a shared or production machine, set `verdict.mode: offline` (or `DAREDEVIL_VERDICT__MODE=offline`) and switch to `live` on purpose. |
+| Cost abuse | With a key set, each case costs one model run, capped by `max_tokens` (16000) and `max_tool_calls` (8), and cached for the life of the server. The Radar API binds to `127.0.0.1` and checks the Host header, so a web page can't reach it through DNS rebinding. | Anyone who can reach the port can trigger one model run per case. Use a dedicated key with a spend limit set in the Anthropic Console, and rotate it there if it leaks: nothing in Daredevil stores or caches it. |
 
 ### Radar API and web UI
 

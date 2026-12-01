@@ -66,7 +66,7 @@ Describe 'Set-LabMarker' {
     It 'writes the marker on a lab host' {
         $env:COMPUTERNAME = 'WIN11-LAB-01'
         Set-DaredevilLabMarker
-        Should -Invoke New-Item -Times 1 -Exactly
+        Should -Invoke New-Item -Times 1 -Exactly -ParameterFilter { $Path -eq 'HKLM:\SOFTWARE\Daredevil' }
         Should -Invoke New-ItemProperty -Times 1 -Exactly -ParameterFilter {
             $Name -eq 'Lab' -and $Value -eq 1
         }

@@ -1,34 +1,40 @@
-# Pester 5 tests for lab/hyperv. Hyper-V and networking cmdlets are always mocked; they are
-# stubbed as functions first when the Hyper-V module is absent (CI runners, dev laptops).
+# Pester 5 tests for lab/hyperv. Hyper-V and networking cmdlets are always mocked. They are
+# first shadowed by untyped global stub functions (functions take precedence over cmdlets), so
+# the tests behave the same with or without the Hyper-V module and can never reach it.
 
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Hyper-V stubs are signature-only; Mock replaces them')]
 param()
 
 BeforeAll {
     $labRoot = Split-Path -Parent $PSScriptRoot
-    foreach ($name in 'Get-VM', 'New-VM', 'Start-VM', 'Set-VMProcessor', 'Set-VMKeyProtector',
+    $script:Stubbed = @('Get-VM', 'New-VM', 'Start-VM', 'Set-VMProcessor', 'Set-VMKeyProtector',
         'Enable-VMTPM', 'Add-VMDvdDrive', 'Get-VMDvdDrive', 'Set-VMFirmware', 'Get-VMSwitch',
         'New-VMSwitch', 'Checkpoint-VM', 'Get-VMSnapshot', 'Restore-VMSnapshot',
-        'Remove-VMSnapshot', 'New-NetIPAddress', 'New-NetNat', 'Get-NetAdapter') {
-        if (-not (Get-Command $name -ErrorAction SilentlyContinue)) {
-            # Stub signature covers every parameter the lab scripts pass, so ParameterFilter
-            # can see bound values. Mocks replace these before any test calls them.
-            $stub = {
-                [CmdletBinding(SupportsShouldProcess)]
-                param(
-                    $Name, $VMName, $SnapshotName, $SwitchType, $Generation, $MemoryStartupBytes,
-                    $Path, $NewVHDPath, $NewVHDSizeBytes, $SwitchName, $Count,
-                    [switch] $NewLocalKeyProtector, $FirstBootDevice, $VMSnapshot, $IPAddress,
-                    $PrefixLength, $InterfaceIndex, $InternalIPInterfaceAddressPrefix
-                )
-            }
-            New-Item -Path "function:global:$name" -Value $stub -Force | Out-Null
-        }
+        'Remove-VMSnapshot', 'New-NetIPAddress', 'New-NetNat', 'Get-NetAdapter')
+    # Stub signature covers every parameter the lab scripts pass, untyped, so ParameterFilter
+    # can see bound values and fake objects bind. Mocks replace these before any test runs.
+    $stub = {
+        [CmdletBinding(SupportsShouldProcess)]
+        param(
+            $Name, $VMName, $SnapshotName, $SwitchType, $Generation, $MemoryStartupBytes,
+            $Path, $NewVHDPath, $NewVHDSizeBytes, $SwitchName, $Count,
+            [switch] $NewLocalKeyProtector, $FirstBootDevice, $VMSnapshot, $IPAddress,
+            $PrefixLength, $InterfaceIndex, $InternalIPInterfaceAddressPrefix
+        )
+    }
+    foreach ($name in $script:Stubbed) {
+        Set-Item -Path "function:global:$name" -Value $stub -Force
     }
     . (Join-Path $PSScriptRoot 'SafetyMocks.ps1')
     . (Join-Path $labRoot 'tools\LabCommon.ps1')
     . (Join-Path $labRoot 'hyperv\LabCheckpoint.ps1')
     . (Join-Path $labRoot 'hyperv\New-DaredevilLab.ps1') -IsoPath 'X:\none.iso'
+}
+
+AfterAll {
+    foreach ($name in $script:Stubbed) {
+        Remove-Item -Path "function:global:$name" -ErrorAction SilentlyContinue
+    }
 }
 
 Describe 'LabCheckpoint' {

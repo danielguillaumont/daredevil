@@ -1,0 +1,9 @@
+# Kingpin proof for DD-012: disable one event channel with wevtutil, then re-enable it.
+technique: KP-ERASE-ETW
+host: WIN11-LAB-02
+expect:
+  detection: DD-012
+  alert_name: "Daredevil DD-012 Event channel or ETW provider went quiet"
+  timeout_s: 3600          # two silent windows plus Sentinel's 15-minute schedule
+offline:
+  scenario: etw_quiet

@@ -1,0 +1,2 @@
+{"kind": "header", "note": "TEST COPY of a driver blocklist for KP-KILL-DRIVER. The hash below is FAKE: sha256('DAREDEVIL-FAKE-TEST-DRIVER-NOT-A-REAL-HASH'). It matches no real file. Put the hash of your own lab build of ddtest.sys in test-blocklist.local.jsonl (gitignored), never here.", "sources": {"daredevil-test": {"entries": 1}}}
+{"sha256": "fd5a501fe5231d3bc98376863d3ca13d3e848964bb63484265a60a4322a2c344", "name": "ddtest.sys", "category": "test", "source": "daredevil-test-blocklist", "note": "FAKE hash for the benign Daredevil test driver (fixtures and replay only)"}

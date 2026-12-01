@@ -1,0 +1,12 @@
+id: KP-KILL-DRIVER
+name: Load a benign test-signed driver listed on a test blocklist (BYOVD stand-in)
+emulates: An attacker loads a signed kernel driver that is on a vulnerable-driver list, the first step of a BYOVD EDR killer. Here the driver is Daredevil's own do-nothing ddtest.sys and the list is a test copy.
+kind: script
+attack: [T1068, T1685]
+detections: [DD-007]
+requires:
+  - Local administrator on the lab VM
+  - Secure Boot off and test signing on (bcdedit /set testsigning on, then reboot); see README
+  - ddtest.sys built from src/ddtest.c and signed with the lab-only "Daredevil Test Signing" certificate
+  - Its SHA256 in test-blocklist.local.jsonl (category test)
+revert: Stops (unloads) and deletes the DaredevilTest kernel service and verifies it is gone. Test-signing mode is a lab prerequisite and is left on.

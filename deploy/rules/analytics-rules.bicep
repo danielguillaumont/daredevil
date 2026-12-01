@@ -11,6 +11,219 @@ resource workspace 'Microsoft.OperationalInsights/workspaces@2022-10-01' existin
   name: workspaceName
 }
 
+resource rule_DD_001 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: '7ab7d4c9-810f-5697-9003-e8392ae13bb1'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-001 Blinded host: EDR silent while other senses stay active'
+    description: 'The host\'s EDR went silent (a heartbeat gap on the Defender for Endpoint tables, or a DeviceInfo sensor health state other than Active) while at least two independent senses (firewall/network, DNS, identity sign-ins, Windows event log) kept seeing the same host at normal levels, for at least two consecutive 15-minute windows. A sleeping or powered-off machine goes quiet on every sense at once; a blinded one keeps talking.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-001 Blinded host: EDR silent while other senses stay active (Echolocation, flagship)
+// Sentinel scheduled rule: run every 15 minutes, look back 8 days (baselines need 7 days).
+// Mirrors reference.py. Thresholds match daredevil.example.yaml (heartbeat.*, echolocation.*,
+// hostmap.*).
+//
+// For each host, in each of the last MinWindows complete windows:
+//   EDR silent   = Device* count below max(p10 * 0.25, 1) of its same-slot baseline (p10 >= 4),
+//                  or the latest DeviceInfo SensorHealthState is not "Active"
+//   other active = network / DNS / identity / event log count >= max(1, p10)
+//   blinded      = EDR silent and >= 2 other senses active
+// Alert when every evaluated window is blinded. A sleeping laptop is silent on every sense.
+//
+// Host identity (ADR 0011): DNS and firewall rows only carry an IP. An IP is credited to a host
+// only if exactly one host claimed it in the last 120 min and that claim is <= 30 min from the
+// window (the 0.85 "fresh" case; stale, shared and inventory-only IPs are below 0.8 and never
+// count). Claims come from DeviceNetworkInfo and the AMA Heartbeat.
+//
+// Severity: Sentinel's highest is High. Daredevil raises DD-001 to critical when a Tripwire
+// or Scent alert hit the same host; in Sentinel those alerts land in the same incident through
+// host-entity grouping, and RelatedAlerts below lists them.
+//
+// Cost note: for large estates, precompute per-host 15-minute counts with a summary rule.
+let BinSize = 15m;
+let BaselineDays = 7d;
+let MinHistory = 48h;
+let BaselineGuard = 24h;
+let P10Factor = 0.25;
+let MinFloor = 1.0;
+let MinBaselineP10 = 4.0;
+let MinSeasonalSamples = 8;
+let MinWindows = 2;
+let MinActiveSenses = 2;
+let IpFresh = 30m;
+let IpWindow = 120m;
+let RelatedLookback = 60m;
+let HealthyStates = dynamic(["Active"]);
+let Now = bin(now(), BinSize);
+let EvalStart = Now - MinWindows * BinSize;
+let HistoryStart = EvalStart - BaselineDays;
+let BaselineEnd = EvalStart - BaselineGuard;
+let ShortHost = (name: string) { toupper(tostring(split(tostring(split(name, "\\")[-1]), ".")[0])) };
+// ---- time-bound IP claims -> owner per (Ip, Window)
+// VERIFY-IN-LAB: DeviceNetworkInfo reporting cadence and IPAddresses element names.
+let claims = union isfuzzy=true
+    (DeviceNetworkInfo
+        | where TimeGenerated between ((HistoryStart - IpWindow) .. Now)
+        | mv-expand IPAddresses
+        | project TimeGenerated, Host = ShortHost(DeviceName), Ip = tostring(IPAddresses.IPAddress)),
+    (Heartbeat
+        | where TimeGenerated between ((HistoryStart - IpWindow) .. Now)
+        | project TimeGenerated, Host = ShortHost(Computer), Ip = tostring(ComputerIP))
+    | where isnotempty(Ip)
+    | summarize by Ip, Host, ClaimWindow = bin(TimeGenerated, BinSize);
+let claimants = claims
+    | mv-expand Window = range(ClaimWindow - IpWindow, ClaimWindow + IpWindow, BinSize) to typeof(datetime)
+    | summarize Claimants = make_set(Host) by Ip, Window;
+let fresh = claims
+    | mv-expand Window = range(ClaimWindow - IpFresh, ClaimWindow + IpFresh, BinSize) to typeof(datetime)
+    | distinct Ip, Window, Host;
+let ipOwner = claimants
+    | where array_length(Claimants) == 1
+    | extend Host = tostring(Claimants[0])
+    | join kind=inner fresh on Ip, Window, Host
+    | project Ip, Window, Host;
+// ---- per-sense counts per host and window
+let ipKeyed = (rows: (SrcIpAddr: string, SrcHostname: string, TimeGenerated: datetime), sense: string) {
+    rows
+    | extend Window = bin(TimeGenerated, BinSize)
+    | summarize Count = count() by Ip = SrcIpAddr, Name = SrcHostname, Window
+    | join kind=leftouter ipOwner on Ip, Window
+    | extend Host = iff(isnotempty(Name), ShortHost(Name), Host)    // a named row needs no IP
+    | where isnotempty(Host)
+    | summarize Count = sum(Count) by Host, Window
+    | extend Sense = sense
+};
+let counts = union
+    (union DeviceEvents, DeviceProcessEvents, DeviceNetworkEvents, DeviceRegistryEvents, DeviceFileEvents
+        | where TimeGenerated between (HistoryStart .. Now)
+        | summarize Count = count() by Host = ShortHost(DeviceName), Window = bin(TimeGenerated, BinSize)
+        | extend Sense = "edr"),
+    (union SecurityEvent, Event
+        | where TimeGenerated between (HistoryStart .. Now)
+        // VERIFY-IN-LAB: Source value for Sysmon rows collected through an AMA DCR
+        | where Type == "SecurityEvent" or Source != "Microsoft-Windows-Sysmon"
+        | summarize Count = count() by Host = ShortHost(Computer), Window = bin(TimeGenerated, BinSize)
+        | extend Sense = "eventlog"),
+    // VERIFY-IN-LAB: ASIM parsers deployed; SrcHostname populated by your firewall / DNS source.
+    ipKeyed((_Im_NetworkSession(starttime = HistoryStart, endtime = Now)
+        | project SrcIpAddr = tostring(SrcIpAddr), SrcHostname = tostring(SrcHostname), TimeGenerated), "network"),
+    ipKeyed((_Im_Dns(starttime = HistoryStart, endtime = Now)
+        | project SrcIpAddr = tostring(SrcIpAddr), SrcHostname = tostring(SrcHostname), TimeGenerated), "dns"),
+    (union isfuzzy=true
+        (SigninLogs | where TimeGenerated between (HistoryStart .. Now)
+            | extend Name = tostring(DeviceDetail.displayName)),
+        (IdentityLogonEvents | where TimeGenerated between (HistoryStart .. Now)
+            | extend Name = DeviceName)
+        | where isnotempty(Name)
+        | summarize Count = count() by Host = ShortHost(Name), Window = bin(TimeGenerated, BinSize)
+        | extend Sense = "identity")
+    | summarize Count = sum(Count) by Host, Sense, Window;
+// ---- zero-filled series and same-slot baselines (as DD-002)
+let series = counts
+    | make-series Count = sum(Count) default = 0 on Window from HistoryStart to Now step BinSize by Host, Sense
+    | mv-expand Window to typeof(datetime), Count to typeof(long)
+    | extend Slot = strcat(iff(dayofweek(Window) in (0d, 6d), "weekend", "weekday"), "-", hourofday(Window));
+let firstSeen = series | where Count > 0 | summarize FirstSeen = min(Window) by Host, Sense;
+let history = series | where Window < BaselineEnd;
+let slotBaseline = history
+    | summarize SlotP10 = percentile(Count, 10), SlotSamples = count() by Host, Sense, Slot;
+let allBaseline = history | summarize AllP10 = percentile(Count, 10) by Host, Sense;
+let evaluated = series
+    | where Window >= EvalStart and Window < Now
+    | join kind=leftouter firstSeen on Host, Sense
+    | join kind=leftouter slotBaseline on Host, Sense, Slot
+    | join kind=leftouter allBaseline on Host, Sense
+    | extend Eligible = isnotnull(FirstSeen) and Window - FirstSeen >= MinHistory
+    | extend P10 = iff(SlotSamples >= MinSeasonalSamples, SlotP10, AllP10);
+let edrLow = evaluated
+    | where Sense == "edr"
+    | extend EdrLow = Eligible and P10 >= MinBaselineP10 and Count < max_of(P10 * P10Factor, MinFloor)
+    | project Host, Window, EdrLow, EdrCount = Count, EdrP10 = P10;
+let otherActive = evaluated
+    | where Sense != "edr"
+    | where Count >= max_of(1.0, coalesce(P10, 0.0))
+    | summarize ActiveSenses = make_set(Sense) by Host, Window;
+// VERIFY-IN-LAB: SensorHealthState values other than "Active" and how fast they change.
+let health = DeviceInfo
+    | where TimeGenerated between (HistoryStart .. Now)
+    | where isnotempty(SensorHealthState)
+    | summarize arg_max(TimeGenerated, SensorHealthState) by Host = ShortHost(DeviceName)
+    | extend Unhealthy = SensorHealthState !in (HealthyStates);
+// VERIFY-IN-LAB: Entities JSON shape (Type "host", HostName) on Daredevil alerts.
+let related = SecurityAlert
+    | where TimeGenerated between ((EvalStart - RelatedLookback) .. Now)
+    | where AlertName startswith "Daredevil DD-"
+    | where not(AlertName has_any ("DD-001", "DD-002", "DD-012"))   // Tripwire and Scent only
+    | mv-expand Entity = todynamic(Entities)
+    | where tostring(Entity.Type) == "host"
+    | summarize RelatedAlerts = make_set(AlertName) by Host = toupper(tostring(Entity.HostName));
+edrLow
+| join kind=leftouter health on Host
+| join kind=leftouter otherActive on Host, Window
+| extend Active = coalesce(ActiveSenses, dynamic([]))
+| extend EdrSilent = EdrLow or coalesce(Unhealthy, false)
+| extend Blinded = EdrSilent and array_length(Active) >= MinActiveSenses
+| summarize
+    Windows = count(),
+    BlindedWindows = countif(Blinded),
+    LeastActive = min(array_length(Active)),
+    ActiveSenses = make_set(Active),
+    EdrObserved = sum(EdrCount),
+    SensorHealthState = take_any(SensorHealthState),
+    BlindedSince = min(Window)
+    by Host
+| where Windows == MinWindows and BlindedWindows == MinWindows
+| join kind=leftouter related on Host
+| extend Confidence = min_of(0.99, 0.5 + 0.15 * (LeastActive - 1) + iff(array_length(RelatedAlerts) > 0, 0.1, 0.0))
+| extend Summary = strcat("EDR silent since ", format_datetime(BlindedSince, "HH:mm"), " UTC (",
+    EdrObserved, " EDR events, sensor ", coalesce(SensorHealthState, "unknown"), ") while ",
+    strcat_array(ActiveSenses, ", "), " stayed active",
+    iff(array_length(RelatedAlerts) > 0, strcat("; follows ", strcat_array(RelatedAlerts, ", ")), ""))
+| project BlindedSince, Host, ActiveSenses, EdrObserved, SensorHealthState, RelatedAlerts, Confidence, Summary
+'''
+    queryFrequency: 'PT15M'
+    queryPeriod: 'P8D'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+    ]
+    techniques: [
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
 resource rule_DD_002 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
   scope: workspace
   name: '1c81ca27-bd21-5796-b808-f75161bd6545'
@@ -530,6 +743,101 @@ blocks
   }
 }
 
+resource rule_DD_007 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: 'c5cbc315-74c1-532c-9c6b-b5d85884eae7'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-007 Vulnerable or known-killer driver loaded'
+    description: 'A kernel driver whose file SHA256 is a known vulnerable or malicious driver (LOLDrivers, cross-checked against Microsoft\'s recommended driver block rules) was loaded, as reported by Sysmon event 6 or MDE DriverLoad. Bring-your-own-vulnerable-driver (BYOVD) is how most EDR killers get the kernel access they need to terminate the sensor. Critical when the driver is classed as malicious.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-007 Vulnerable or known-killer driver loaded (Scent)
+// Sentinel scheduled rule: every 15 minutes over the last hour. Mirrors reference.py.
+//
+// Driver intelligence comes from the watchlist "DaredevilDriverIntel", generated from the
+// Scent snapshot (LOLDrivers + Microsoft driver blocklist tags + lab test blocklists):
+//     uv run daredevil scent update && uv run daredevil scent watchlist out/driver-intel.csv
+// then upload it as a watchlist with SearchKey = SHA256.
+// Only file SHA256 is matched. Microsoft's blocklist uses Authenticode hashes, which neither
+// Sysmon 6 nor MDE DriverLoad report; the watchlist's Lists column says when a LOLDrivers
+// sample is also on it. Name-only matches never alert.
+let RuleWindow = 1h;
+let DedupeWindow = 10m;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let intel = _GetWatchlist("DaredevilDriverIntel")
+    | project SHA256 = tolower(tostring(SHA256)), DriverName = tostring(Name),
+        Category = tostring(Category), Lists = tostring(Lists), Reference = tostring(Reference);
+// VERIFY-IN-LAB: Sysmon Source value under AMA, and the "Hashes" element containing SHA256=
+// (the lab Sysmon config sets HashAlgorithms to include SHA256).
+let sysmon = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where Source == "Microsoft-Windows-Sysmon" and EventID == 6
+    | extend Hashes = extract(@"<Data Name=""Hashes"">([^<]*)</Data>", 1, EventData),
+        Path = extract(@"<Data Name=""ImageLoaded"">([^<]*)</Data>", 1, EventData),
+        Signature = extract(@"<Data Name=""Signature"">([^<]*)</Data>", 1, EventData)
+    | project TimeGenerated, Host = ShortHost(Computer),
+        SHA256 = tolower(extract(@"SHA256=([0-9A-Fa-f]{64})", 1, Hashes)), Path, Signature,
+        Table = "Sysmon 6";
+let mde = DeviceEvents
+    | where TimeGenerated > ago(RuleWindow)
+    | where ActionType == "DriverLoad"
+    | project TimeGenerated, Host = ShortHost(DeviceName), SHA256 = tolower(SHA256),
+        Path = FolderPath, Signature = "", Table = "DeviceEvents DriverLoad";
+union sysmon, mde
+| where isnotempty(SHA256)
+| join kind=inner intel on SHA256
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+    Paths = make_set(Path, 5), Tables = make_set(Table), Signatures = make_set(Signature, 5)
+    by Host, SHA256, DriverName, Category, Lists, Reference
+| extend Summary = strcat(DriverName, " loaded on ", Host, "; SHA256 ", substring(SHA256, 0, 12),
+    "... is a ", iff(Category == "malicious", "known malicious", Category), " driver on ", Lists)
+| project FirstSeen, LastSeen, Host, DriverName, Category, Lists, SHA256, Paths, Tables,
+    Signatures, Reference, Summary
+'''
+    queryFrequency: 'PT15M'
+    queryPeriod: 'PT1H'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'PrivilegeEscalation'
+      'DefenseEvasion'
+    ]
+    techniques: [
+      'T1068'
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
 resource rule_DD_008 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
   scope: workspace
   name: 'e1919313-e3b1-5180-b452-4b86041863aa'
@@ -927,6 +1235,132 @@ union unknownConfig, stopped
   }
 }
 
+resource rule_DD_012 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: '04efac97-61f5-5883-9174-1900db52c1c8'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-012 Event channel or ETW provider went quiet'
+    description: 'One Windows event channel (for example PowerShell Operational, Defender Operational or Sysmon Operational) dropped far below its own per-host baseline for at least two consecutive 15-minute windows while at least two other channels on the same host kept logging. That is what a disabled channel (wevtutil sl /e:false), a stopped collector or a patched ETW provider looks like; a sleeping or rebooting host goes quiet on every channel at once.'
+    severity: 'Medium'
+    enabled: enabled
+    query: '''
+// DD-012 Event channel or ETW provider went quiet
+// Sentinel scheduled rule: run every 15 minutes, look back 8 days (baseline needs 7 days).
+// Mirrors reference.py: DD-002's heartbeat logic per event *channel* instead of per sense.
+// Thresholds match daredevil.example.yaml (heartbeat.*).
+//
+// A channel fell below max(p10 * 0.25, 1) of its own same-slot baseline (p10 >= 4) for the
+// last 2 complete windows, while >= 2 other channels on the same host kept logging. If every
+// channel went quiet, the host is asleep or offline: no alert.
+let BinSize = 15m;
+let BaselineDays = 7d;
+let MinHistory = 48h;
+let BaselineGuard = 24h;
+let P10Factor = 0.25;
+let MinFloor = 1.0;
+let MinBaselineP10 = 4.0;
+let MinSeasonalSamples = 8;
+let MinWindows = 2;
+let MinOtherChannels = 2;
+let Now = bin(now(), BinSize);
+let EvalStart = Now - MinWindows * BinSize;
+let HistoryStart = EvalStart - BaselineDays;
+let BaselineEnd = EvalStart - BaselineGuard;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+// VERIFY-IN-LAB: EventLog holds the channel name for AMA-collected Event rows (including
+// Sysmon, "Microsoft-Windows-Sysmon/Operational").
+let counts = union
+    (SecurityEvent
+        | where TimeGenerated between (HistoryStart .. Now)
+        | summarize Count = count() by Host = ShortHost(Computer), Channel = "Security",
+            Window = bin(TimeGenerated, BinSize)),
+    (Event
+        | where TimeGenerated between (HistoryStart .. Now)
+        | summarize Count = count() by Host = ShortHost(Computer), Channel = EventLog,
+            Window = bin(TimeGenerated, BinSize));
+let series = counts
+    | make-series Count = sum(Count) default = 0 on Window from HistoryStart to Now step BinSize by Host, Channel
+    | mv-expand Window to typeof(datetime), Count to typeof(long)
+    | extend Slot = strcat(iff(dayofweek(Window) in (0d, 6d), "weekend", "weekday"), "-", hourofday(Window));
+let firstSeen = series | where Count > 0 | summarize FirstSeen = min(Window) by Host, Channel;
+let history = series | where Window < BaselineEnd;
+let slotBaseline = history
+    | summarize SlotP10 = percentile(Count, 10), SlotP50 = percentile(Count, 50), SlotSamples = count()
+        by Host, Channel, Slot;
+let allBaseline = history
+    | summarize AllP10 = percentile(Count, 10), AllP50 = percentile(Count, 50) by Host, Channel;
+let evaluated = series
+    | where Window >= EvalStart and Window < Now
+    | join kind=inner firstSeen on Host, Channel
+    | where Window - FirstSeen >= MinHistory
+    | join kind=leftouter slotBaseline on Host, Channel, Slot
+    | join kind=inner allBaseline on Host, Channel
+    | extend UseSlot = SlotSamples >= MinSeasonalSamples
+    | extend P10 = iff(UseSlot, SlotP10, AllP10), P50 = iff(UseSlot, SlotP50, AllP50)
+    | extend Low = P10 >= MinBaselineP10 and Count < max_of(P10 * P10Factor, MinFloor);
+let alive = series
+    | where Window >= EvalStart and Window < Now and Count > 0
+    | summarize LiveChannels = make_set(Channel) by Host, Window;
+evaluated
+| join kind=leftouter alive on Host, Window
+| extend OtherLive = set_difference(coalesce(LiveChannels, dynamic([])), pack_array(Channel))
+| summarize
+    Windows = count(),
+    LowWindows = countif(Low),
+    LeastOtherLive = min(array_length(OtherLive)),
+    OtherChannels = make_set(OtherLive),
+    Observed = sum(Count),
+    ExpectedP50 = sum(P50),
+    GapStart = min(Window)
+    by Host, Channel
+| where Windows == MinWindows and LowWindows == MinWindows
+| where LeastOtherLive >= MinOtherChannels
+| extend Summary = strcat(Channel, " silent since ", format_datetime(GapStart, "HH:mm"),
+    " UTC (", Observed, " events vs ~", round(ExpectedP50), " expected) while ",
+    array_length(OtherChannels), " other channel(s) kept logging")
+| project GapStart, Host, Channel, Observed, ExpectedP50, OtherChannels, Summary
+'''
+    queryFrequency: 'PT15M'
+    queryPeriod: 'P8D'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+    ]
+    techniques: [
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
 resource rule_DD_013 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
   scope: workspace
   name: 'a0f68150-7ece-5755-867a-807cbc36b816'
@@ -1054,4 +1488,4 @@ union sinkholed, vanished
   }
 }
 
-output ruleCount int = 10
+output ruleCount int = 13

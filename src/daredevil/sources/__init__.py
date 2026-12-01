@@ -15,13 +15,14 @@ __all__ = ["FixtureSource", "LogAnalyticsSource", "TelemetrySource", "open_sourc
 def open_source(settings: Settings, offline: Path | None = None) -> TelemetrySource:
     """Pick the source: an explicit fixture dir, else live if a workspace is configured."""
     if offline is not None:
-        return FixtureSource(offline)
+        return FixtureSource(offline, hostmap=settings.hostmap)
     if settings.live.workspace_id:
         return LogAnalyticsSource(
             settings.live.workspace_id,
             window_minutes=settings.heartbeat.window_minutes,
             timespan_hours=settings.live.timespan_hours,
             timeout_s=settings.live.query_timeout_s,
+            hostmap=settings.hostmap,
         )
     raise ValueError(
         "no telemetry source: pass --offline FIXTURE_DIR or set DAREDEVIL_WORKSPACE_ID"

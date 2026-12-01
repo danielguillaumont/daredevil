@@ -1,0 +1,10 @@
+id: KP-ERASE-ETW
+name: Disable one event channel (PowerShell Operational)
+emulates: An attacker with local admin turns off a single event channel with the built-in wevtutil.exe, so the events that would record their activity stop while the rest of the log keeps looking healthy.
+kind: script
+attack: [T1685.001]
+detections: [DD-012]
+requires:
+  - Local administrator on the lab VM
+  - The channel collected by the lab data collection rule, with at least 48 h of history
+revert: Re-enables the channel with wevtutil and verifies wevtutil gl reports enabled true.

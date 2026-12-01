@@ -38,7 +38,7 @@ ENV_ALIASES: dict[str, str] = {
 
 
 class HeartbeatConfig(BaseModel):
-    """Per-host, per-sense rate baselines (BUILD_PLAN Â§6.1)."""
+    """Per-host, per-sense rate baselines (BUILD_PLAN §6.1)."""
 
     window_minutes: int = Field(15, gt=0)
     baseline_days: int = Field(7, gt=0)
@@ -65,6 +65,9 @@ class HeartbeatConfig(BaseModel):
         1, ge=0, description="Other senses that must stay active for a per-source gap (DD-002)."
     )
     senses: list[Sense] = ["edr", "eventlog", "sysmon"]  # pydantic copies defaults
+    min_other_channels: int = Field(
+        2, ge=1, description="Other channels that must keep logging for a channel gap (DD-012)."
+    )
 
 
 class TripwireConfig(BaseModel):
@@ -102,7 +105,7 @@ class TripwireConfig(BaseModel):
 
 
 class EcholocationConfig(BaseModel):
-    """Cross-sense comparison (BUILD_PLAN Â§6.2)."""
+    """Cross-sense comparison (BUILD_PLAN §6.2)."""
 
     min_active_senses: int = Field(2, ge=1)
     other_senses: list[Sense] = ["network", "dns", "identity", "eventlog"]
@@ -112,10 +115,51 @@ class EcholocationConfig(BaseModel):
     tripwire_bonus: float = 0.1
     max_confidence: float = Field(0.99, le=1.0)
     min_hostmap_confidence: float = Field(0.8, ge=0, le=1)
+    min_windows: int = Field(2, ge=1, description="Consecutive blinded windows before a finding.")
+    healthy_sensor_states: list[str] = Field(
+        default_factory=lambda: ["Active"],
+        description="DeviceInfo.SensorHealthState values that mean the sensor is fine.",
+    )
+
+
+class HostMapConfig(BaseModel):
+    """How far to trust each kind of host key (BUILD_PLAN §3.2, ``sources/hostmap.py``)."""
+
+    ip_fresh_minutes: int = Field(30, gt=0, description="An IP claim this recent is trusted.")
+    ip_window_minutes: int = Field(
+        120, gt=0, description="Claims older than this no longer attribute an IP at all."
+    )
+    ip_fresh: float = Field(0.85, ge=0, le=1)
+    ip_stale: float = Field(0.65, ge=0, le=1)
+    ip_shared: float = Field(0.55, ge=0, le=1)
+    ip_static: float = Field(0.6, ge=0, le=1)
+    min_confidence: float = Field(
+        0.5, ge=0, le=1, description="Rows resolved below this are not attributed to any host."
+    )
+
+
+class ScentConfig(BaseModel):
+    """Driver intelligence for Scent (BUILD_PLAN §6.3, ``senses/scent.py``)."""
+
+    drivers_files: list[Path] = Field(
+        default_factory=lambda: [
+            Path("tests/fixtures/scent/drivers.jsonl"),
+            Path("lab/emulations/KP-KILL-DRIVER/test-blocklist.jsonl"),
+            Path("lab/emulations/KP-KILL-DRIVER/test-blocklist.local.jsonl"),
+        ],
+        description="Snapshots and test blocklists (JSONL); missing files are skipped.",
+    )
+    snapshot: Path = Field(
+        Path("tests/fixtures/scent/drivers.jsonl"),
+        description="Where `daredevil scent update` writes the refreshed snapshot.",
+    )
+    dedupe_minutes: int = Field(
+        10, gt=0, description="Sysmon 6 and MDE DriverLoad of one driver within this are one hit."
+    )
 
 
 class CorrelationConfig(BaseModel):
-    """Grouping findings into cases (BUILD_PLAN Â§6.4)."""
+    """Grouping findings into cases (BUILD_PLAN §6.4)."""
 
     case_window_minutes: int = Field(120, gt=0)
 
@@ -174,6 +218,8 @@ class Settings(BaseSettings):
     heartbeat: HeartbeatConfig = Field(default_factory=HeartbeatConfig)
     tripwire: TripwireConfig = Field(default_factory=TripwireConfig)
     echolocation: EcholocationConfig = Field(default_factory=EcholocationConfig)
+    hostmap: HostMapConfig = Field(default_factory=HostMapConfig)
+    scent: ScentConfig = Field(default_factory=ScentConfig)
     correlation: CorrelationConfig = Field(default_factory=CorrelationConfig)
     hunt: HuntConfig = Field(default_factory=HuntConfig)
     kingpin: KingpinConfig = Field(default_factory=KingpinConfig)

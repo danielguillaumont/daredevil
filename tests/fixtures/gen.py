@@ -749,6 +749,10 @@ class Scenario:
     mask: list[dict[str, Any]] = field(default_factory=list)
     events: list[dict[str, Any]] = field(default_factory=list)
     telemetry: list[dict[str, Any]] = field(default_factory=list)
+    hosts: list[dict[str, Any]] = field(default_factory=list)
+    identities: list[dict[str, Any]] = field(default_factory=list)
+    observations: list[dict[str, Any]] = field(default_factory=list)
+    hunt_hours: float | None = None
     notes: str = ""
 
 
@@ -1427,6 +1431,182 @@ def hosts_admin_entry(world: World) -> Scenario:
     )
 
 
+# --------------------------------------------------------------------------- Scent FPs
+
+# Clearly fake hash for a driver build that is on no list. Not the hash of any real file.
+FAKE_UNLISTED_DRIVER_SHA256 = hashlib.sha256(b"DAREDEVIL-FAKE-UNLISTED-VENDOR-DRIVER").hexdigest()
+
+
+@scenario
+def vendor_driver_update(world: World) -> Scenario:
+    host = "WIN11-LAB-01"
+    t0 = at(DAY, "10:42", 9)
+    path = r"C:\Windows\System32\drivers\RTCore64.sys"
+    return Scenario(
+        name="vendor_driver_update",
+        description="A hardware utility update on WIN11-LAB-01 loads a driver named "
+        "RTCore64.sys, a name LOLDrivers lists, but this build's SHA256 is on no list (a "
+        "clearly fake hash standing in for a newer vendor build). Names are not evidence: "
+        "nothing should fire.",
+        expect_absent=["*"],
+        events=[
+            sysmon_event(
+                host,
+                t0,
+                6,
+                ImageLoaded=path,
+                Hashes=f"SHA256={FAKE_UNLISTED_DRIVER_SHA256.upper()}",
+                Signed="true",
+                Signature="Contoso Hardware Ltd",
+                SignatureStatus="Valid",
+            ),
+            ev(
+                t0 + timedelta(seconds=1),
+                host,
+                "DeviceEvents",
+                ActionType="DriverLoad",
+                FileName="RTCore64.sys",
+                FolderPath=path,
+                SHA256=FAKE_UNLISTED_DRIVER_SHA256,
+            ),
+        ],
+    )
+
+
+# --------------------------------------------------------------------------- Echolocation FPs
+
+VPN_POOL_IP = "10.8.0.23"  # an address from the lab VPN concentrator's client pool
+
+
+def ip_claim(host_id: str, t: datetime, ip: str, source: str) -> dict[str, Any]:
+    return {"time": iso(t), "host_id": host_id, "kind": "ip", "value": ip, "source": source}
+
+
+@scenario
+def vpn_ip_reuse(world: World) -> Scenario:
+    laptop = next(p for p in world.profiles if p.host_id == "WIN11-LAB-01")
+    on_vpn, lid_closed, reused = at(DAY, "08:05"), at(DAY, "13:00"), at(DAY, "13:20")
+    back = at(DAY, "16:30")
+    # MDE reports the laptop's VPN address while it is connected (DeviceNetworkInfo).
+    claims = [
+        ip_claim(laptop.host_id, w + timedelta(minutes=4), VPN_POOL_IP, "DeviceNetworkInfo")
+        for w in windows(on_vpn, lid_closed)
+    ]
+    # An unmanaged contractor device gets the same pool address and is busy all afternoon.
+    # It has no MDE and no AMA, so it never claims the IP itself: only DNS and firewall see it.
+    observations = []
+    for w in windows(floor_window(reused) + WINDOW, back):
+        usual = world.row(laptop.host_id, w)["senses"]
+        for sense in ("dns", "network"):
+            observations.append(
+                {
+                    "window_start": iso(w),
+                    "sense": sense,
+                    "key": VPN_POOL_IP,
+                    "count": usual[sense],
+                    "note": "contractor device on the reused VPN address",
+                }
+            )
+    host = laptop.host_row()
+    host["ips"] = sorted({*host["ips"], VPN_POOL_IP})  # the inventory still lists it
+    return Scenario(
+        name="vpn_ip_reuse",
+        description="WIN11-LAB-01 works on the VPN all morning, then closes its lid at 13:00. "
+        f"At 13:20 the VPN pool hands {VPN_POOL_IP} to an unmanaged contractor device, whose "
+        "DNS and firewall traffic carries on all afternoon. A static IP map would credit that "
+        "traffic to the sleeping laptop and make it look blinded; time-bound claims don't.",
+        expect_absent=["*"],
+        mask=[
+            mask(
+                laptop.host_id,
+                lid_closed,
+                back,
+                senses=["*"],
+                tables=["*"],
+                reason="laptop asleep, VPN disconnected",
+            )
+        ],
+        hosts=[host],
+        identities=claims,
+        observations=observations,
+    )
+
+
+def reboot_rows(world: World, host_id: str, t: datetime) -> list[dict[str, Any]]:
+    """Telemetry for a reboot at ``t``: a dip, boot noise on System, a slow EDR reconnect."""
+    w0 = floor_window(t)
+    rows = []
+    for w, factor, edr in ((w0, 0.6, 0.6), (w0 + WINDOW, 1.0, 0.3)):
+        row = world.row(host_id, w)
+        for key in row["senses"]:
+            row["senses"][key] = round(row["senses"][key] * factor)
+        row["senses"]["edr"] = round(world.row(host_id, w)["senses"]["edr"] * edr)
+        for key in row["channels"]:
+            row["channels"][key] = round(row["channels"][key] * factor)
+        if w == w0:
+            row["channels"][CH_SYSTEM] += 35
+        row["senses"]["eventlog"] = sum(v for k, v in row["channels"].items() if k != CH_SYSMON)
+        rows.append(row)
+    return rows
+
+
+@scenario
+def normal_48h(world: World) -> Scenario:
+    laptop = "WIN11-LAB-01"
+    lunch, lunch_end = at(DAY, "12:30"), at(DAY, "13:10")
+    vpn_drop, vpn_back = at(DAY, "15:00"), at(DAY, "16:30")
+    patch = at(DAY, "17:05", 40)
+    return Scenario(
+        name="normal_48h",
+        description="Phase 3 gate: two ordinary lab days (Sunday and Monday). Sunday has the "
+        "desktop and DC patch reboots and the laptop asleep all day. On Monday the laptop "
+        "closes its lid over lunch, drops off the VPN from 15:00 to 16:30 (corporate DNS and "
+        "firewall lose it, the EDR doesn't) and reboots for a patch at 17:05. Nothing fires.",
+        hunt_hours=48,
+        expect_absent=["*"],
+        mask=[
+            mask(laptop, lunch, lunch_end, senses=["*"], tables=["*"], reason="lid closed"),
+            mask(
+                laptop,
+                vpn_drop,
+                vpn_back,
+                senses=["network", "dns"],
+                tables=["DnsEvents"],
+                reason="off VPN: corporate DNS and firewall no longer see the laptop",
+            ),
+        ],
+        telemetry=reboot_rows(world, laptop, patch),
+        events=[
+            ev(
+                patch,
+                laptop,
+                "Event",
+                1074,
+                channel=CH_SYSTEM,
+                provider="User32",
+                Reason="Operating System: Upgrade (Planned)",
+                Process=r"C:\Windows\servicing\TrustedInstaller.exe",
+            ),
+            ev(
+                patch + timedelta(seconds=20),
+                laptop,
+                "Event",
+                6006,
+                channel=CH_SYSTEM,
+                provider="EventLog",
+            ),
+            ev(
+                patch + timedelta(minutes=2),
+                laptop,
+                "Event",
+                6005,
+                channel=CH_SYSTEM,
+                provider="EventLog",
+            ),
+        ],
+    )
+
+
 # --------------------------------------------------------------------------- writer
 
 
@@ -1476,6 +1656,7 @@ def write_scenario(out: Path, sc: Scenario) -> None:
         "end": iso(END),
         "window_minutes": 15,
         "simulated": True,
+        **({"hunt_hours": sc.hunt_hours} if sc.hunt_hours else {}),
         "mask": sc.mask,
         "expect": sc.expect,
         "expect_absent": sc.expect_absent,
@@ -1486,6 +1667,13 @@ def write_scenario(out: Path, sc: Scenario) -> None:
         _dump_jsonl(target / "events.jsonl", sorted(sc.events, key=lambda e: e["time"]))
     if sc.telemetry:
         _dump_jsonl(target / "telemetry.jsonl", sc.telemetry)
+    for stem, rows in (
+        ("hosts", sc.hosts),
+        ("identities", sc.identities),
+        ("observations", sc.observations),
+    ):
+        if rows:
+            _dump_jsonl(target / f"{stem}.jsonl", rows)
 
 
 # Replay techniques (ADR 0003): Kingpin injects these rows instead of touching a host. They are

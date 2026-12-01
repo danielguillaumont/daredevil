@@ -6,11 +6,19 @@ A fixture directory holds::
     hosts.jsonl        one Host per line
     telemetry.jsonl    {"host_id", "window_start", "senses": {...}, "channels": {...}}
     events.jsonl       one TelemetryEvent per line
+    identities.jsonl   optional: one IdentityFact per line (host X used IP Y at time T)
+    observations.jsonl optional: {"window_start", "sense", "key", "count"} counts keyed by a
+                       raw host key (an IP, FQDN or device ID), resolved through ``HostMap``
 
 Any ``.jsonl`` file may instead be ``.jsonl.gz``. A window with no telemetry row counts as
 zero on every sense: silence is data. A scenario may set ``base: ../baseline`` to overlay
 another fixture: its telemetry rows replace the base counts key by key for the same host and
-window, its events are appended, and its hosts replace base hosts with the same ID.
+window, its events, identity facts and observations are appended, and its hosts replace base
+hosts with the same ID. Masks apply to base telemetry and events, not to observations.
+
+Observations exercise the same host-identity resolution as the live source: each row is
+attributed with ``HostMap.attribute`` at its window, added to that host's sense count, and the
+reading's ``mapping_confidence`` becomes the lowest confidence among the rows it counts.
 """
 
 from __future__ import annotations
@@ -27,7 +35,9 @@ from typing import IO, Any, cast
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from daredevil.config import HostMapConfig
 from daredevil.models import SENSES, Host, Sense, SenseReading, TelemetryEvent
+from daredevil.sources.hostmap import HostMap, IdentityFact
 
 CHANNEL_SENSE: dict[str, Sense] = {"Microsoft-Windows-Sysmon/Operational": "sysmon"}
 """Channels that belong to a sense other than ``eventlog``."""
@@ -113,6 +123,20 @@ class _Layer:
     hosts: dict[str, Host] = field(default_factory=dict)
     counts: dict[tuple[str, datetime], dict[str, int]] = field(default_factory=dict)
     events: list[TelemetryEvent] = field(default_factory=list)
+    facts: list[IdentityFact] = field(default_factory=list)
+    observations: list[Observation] = field(default_factory=list)
+
+
+class Observation(BaseModel):
+    """Events counted for a raw host key (an IP, FQDN or device ID) in one window."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    window_start: datetime
+    sense: Sense
+    key: str
+    count: int = Field(ge=0)
+    note: str = ""
 
 
 def load_manifest(directory: Path) -> FixtureManifest:
@@ -180,13 +204,17 @@ def _load_layer(directory: Path, seen: frozenset[Path] = frozenset()) -> _Layer:
     layer.events.extend(
         TelemetryEvent.model_validate(row) for row in _open_jsonl(directory, "events")
     )
+    layer.facts.extend(IdentityFact.model_validate(r) for r in _open_jsonl(directory, "identities"))
+    layer.observations.extend(
+        Observation.model_validate(r) for r in _open_jsonl(directory, "observations")
+    )
     return layer
 
 
 class FixtureSource:
     """``TelemetrySource`` over a fixture directory."""
 
-    def __init__(self, directory: Path | str) -> None:
+    def __init__(self, directory: Path | str, hostmap: HostMapConfig | None = None) -> None:
         self.directory = Path(directory)
         if not self.directory.is_dir():
             raise FixtureError(f"fixture directory not found: {self.directory}")
@@ -195,6 +223,18 @@ class FixtureSource:
         self._hosts = layer.hosts
         self._counts = layer.counts
         self._events = sorted(layer.events, key=lambda e: e.time)
+        self.host_map = HostMap(list(layer.hosts.values()), layer.facts, hostmap)
+        self._confidence: dict[tuple[str, datetime, str], float] = {}
+        self.unattributed = 0
+        for obs in layer.observations:
+            res = self.host_map.attribute(obs.key, obs.window_start)
+            if res.host_id is None or res.host_id not in self._hosts:
+                self.unattributed += obs.count
+                continue
+            bucket = self._counts.setdefault((res.host_id, obs.window_start), {})
+            bucket[obs.sense] = bucket.get(obs.sense, 0) + obs.count
+            ckey = (res.host_id, obs.window_start, obs.sense)
+            self._confidence[ckey] = min(self._confidence.get(ckey, 1.0), res.confidence)
         self._channels: dict[str, set[str]] = defaultdict(set)
         for (host_id, _), bucket in self._counts.items():
             self._channels[host_id].update(k[3:] for k in bucket if k.startswith("ch:"))
@@ -261,6 +301,7 @@ class FixtureSource:
                             sense=sense,
                             window_start=window,
                             event_count=bucket.get(sense, 0),
+                            mapping_confidence=self._confidence.get((hid, window, sense), 1.0),
                         )
                         for sense in SENSES
                         if sense in wanted

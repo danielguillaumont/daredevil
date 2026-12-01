@@ -18,6 +18,7 @@ heartbeat:                      # BUILD_PLAN §6.1
   gap_lookback_hours: 12.0      # look this far back for the true start of a gap
   min_other_active: 1           # DD-002: other senses still active (else host is just offline)
   senses: [edr, eventlog, sysmon]
+  min_other_channels: 2         # DD-012: other channels on the host still logging
 
 tripwire:                       # BUILD_PLAN §6.3
   burst_minutes: 10             # hits on one host closer than this become one finding
@@ -42,7 +43,26 @@ echolocation:                   # BUILD_PLAN §6.2
   per_extra_sense: 0.15
   tripwire_bonus: 0.1
   max_confidence: 0.99
-  min_hostmap_confidence: 0.8   # host identity mappings below this are ignored
+  min_hostmap_confidence: 0.8   # host identity mappings below this are ignored (ADR 0011)
+  min_windows: 2                # consecutive blinded windows before a finding
+  healthy_sensor_states: [Active]   # DeviceInfo.SensorHealthState values that mean "fine"
+
+hostmap:                        # BUILD_PLAN §3.2: how far to trust each host key
+  ip_fresh_minutes: 30          # an IP claimed this recently by one host is trusted
+  ip_window_minutes: 120        # older IP claims attribute nothing
+  ip_fresh: 0.85                # confidence: one recent claimant
+  ip_stale: 0.65                # one claimant, older than ip_fresh_minutes
+  ip_shared: 0.55               # several hosts claimed the IP in the window (DHCP/VPN reuse)
+  ip_static: 0.6                # IP known only from an untimed inventory snapshot
+  min_confidence: 0.5           # rows resolved below this are not attributed to any host
+
+scent:                          # BUILD_PLAN §6.3: driver hash lists (JSONL), missing files skipped
+  drivers_files:
+    - tests/fixtures/scent/drivers.jsonl                      # LOLDrivers + MS blocklist snapshot
+    - lab/emulations/KP-KILL-DRIVER/test-blocklist.jsonl      # FAKE hash for the Kingpin test driver
+    - lab/emulations/KP-KILL-DRIVER/test-blocklist.local.jsonl  # your lab build's real hash (gitignored)
+  snapshot: tests/fixtures/scent/drivers.jsonl   # where `scent update` writes
+  dedupe_minutes: 10            # Sysmon 6 + MDE DriverLoad of one driver count once
 
 correlation:                    # BUILD_PLAN §6.4
   case_window_minutes: 120

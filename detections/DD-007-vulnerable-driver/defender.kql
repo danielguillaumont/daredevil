@@ -1,0 +1,21 @@
+// DD-007 Vulnerable or known-killer driver loaded: Defender XDR advanced hunting / custom detection
+// Advanced hunting has no watchlists, so this reads the LOLDrivers CSV directly with
+// externaldata. Lab test drivers (category "test") need the Sentinel rule and watchlist.
+// VERIFY-IN-LAB: externaldata from loldrivers.io allowed in your tenant (outbound fetch by
+// the service), and the CSV columns (KnownVulnerableSamples_SHA256 is a comma-separated list).
+let LolDrivers = externaldata(Id: string, Category: string, Tags: string,
+        KnownVulnerableSamples_SHA256: string)
+    [@"https://www.loldrivers.io/api/drivers.csv"]
+    with (format = "csv", ignoreFirstRecord = true)
+    | extend SHA256 = split(KnownVulnerableSamples_SHA256, ",")
+    | mv-expand SHA256 to typeof(string)
+    | extend SHA256 = tolower(trim(@"[\s""]+", SHA256))
+    | where strlen(SHA256) == 64
+    | project SHA256, Category, DriverName = Tags, LolDriversId = Id;
+DeviceEvents
+| where Timestamp > ago(1h)
+| where ActionType == "DriverLoad"
+| extend SHA256 = tolower(SHA256)
+| join kind=inner LolDrivers on SHA256
+| project Timestamp, DeviceId, DeviceName, FileName, FolderPath, SHA256, Category, DriverName,
+    LolDriversId, ReportId

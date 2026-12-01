@@ -55,6 +55,12 @@ class SenseReading(_Frozen):
     baseline_p50: float | None = None
     baseline_p10: float | None = None
     channel: str | None = None
+    mapping_confidence: float = Field(
+        1.0,
+        ge=0.0,
+        le=1.0,
+        description="Lowest host-identity confidence among the rows counted (sources/hostmap).",
+    )
 
 
 class TelemetryEvent(_Frozen):

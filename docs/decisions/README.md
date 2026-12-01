@@ -14,3 +14,4 @@ Short records of decisions that shape Daredevil. Format: context, decision, cons
 | [0008](0008-heartbeat-baseline.md) | Heartbeat: weekday/weekend slots, sparse-slot floor, guard band, live-host check |
 | [0009](0009-kingpin-guard.md) | Kingpin guard: two layers, either marker, no bypass, audited refusals |
 | [0010](0010-attack-v20.md) | Current ATT&CK (v20.1) IDs; translated to v16 for Sentinel |
+| [0011](0011-host-identity.md) | Host identity: time-bound IP claims with confidence; Echolocation uses ≥ 0.8 |

@@ -27,12 +27,12 @@ PHASE_2 = {
     "KP-ERASE-SYSMON",
     "KP-SILENCE-DNS",
 }
-NOT_YET_BUILT = {"KP-KILL-DRIVER", "KP-ERASE-ETW"}  # Phase 3
+PHASE_3 = {"KP-KILL-DRIVER", "KP-ERASE-ETW"}
 
 
 def test_every_technique_folder_is_valid() -> None:
     folders = catalog.technique_folders(EMULATIONS)
-    assert set(folders) >= PHASE_1 | PHASE_2
+    assert set(folders) >= PHASE_1 | PHASE_2 | PHASE_3
     for folder in folders.values():
         spec = catalog.load_technique(folder)
         assert spec.detections
@@ -61,9 +61,8 @@ def test_every_detection_kingpin_yaml_parses_and_agrees() -> None:
         test = catalog.load_kingpin_test(det.path(det.kingpin))
         assert test.expect.detection == det.id
         assert test.expect.alert_name.startswith(f"Daredevil {det.id} ")
-        if test.technique not in NOT_YET_BUILT:
-            assert test.technique in techniques, f"{det.id}: {test.technique} has no folder"
-            assert det.id in techniques[test.technique].detections
+        assert test.technique in techniques, f"{det.id}: {test.technique} has no folder"
+        assert det.id in techniques[test.technique].detections
         if test.offline:
             assert test.offline.scenario in det.tests.true_positive
 
@@ -178,3 +177,17 @@ def test_cli_kingpin_check_authorizes_with_marker(
     )
     assert result.exit_code == 0, result.output
     assert "authorized" in result.output
+
+
+def test_test_driver_folder_holds_source_only() -> None:
+    """KP-KILL-DRIVER ships source and scripts, never a built, signed or third-party driver."""
+    folder = EMULATIONS / "KP-KILL-DRIVER"
+    binaries = {".sys", ".cat", ".inf", ".pfx", ".cer", ".pvk", ".dll", ".exe", ".zip"}
+    tracked = [p for p in folder.rglob("*") if p.is_file()]
+    assert not [p for p in tracked if p.suffix.lower() in binaries]
+    assert (folder / "src" / "ddtest.c").is_file()
+    source = (folder / "src" / "ddtest.c").read_text(encoding="utf-8")
+    # Benign by construction: no device object, no IOCTL dispatch.
+    assert "WdfDeviceCreate" not in source
+    assert "IRP_MJ_DEVICE_CONTROL" not in source
+    assert "EvtIoDeviceControl" not in source

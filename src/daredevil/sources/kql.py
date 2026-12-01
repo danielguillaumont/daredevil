@@ -171,6 +171,26 @@ def hosts_query(start: datetime, end: datetime) -> str:
     )
 
 
+def ip_claims_query(start: datetime, end: datetime, window_minutes: int) -> str:
+    """Time-stamped IP claims (``Time, Name, Ip, Source``) for ``HostMap``, one per window.
+
+    VERIFY-IN-LAB: DeviceNetworkInfo reporting cadence and the IPAddresses element names;
+    Heartbeat.ComputerIP is the address AMA reports, which can be a NAT address.
+    """
+    tf = time_filter(start, end)
+    b = _bin(window_minutes)
+    return (
+        "union isfuzzy=true "
+        f"(DeviceNetworkInfo {tf} | mv-expand IPAddresses "
+        "| extend Ip = tostring(IPAddresses.IPAddress) "
+        f"| summarize by Time = {b}, Name = DeviceName, Ip, Source = 'DeviceNetworkInfo'), "
+        f"(Heartbeat {tf} "
+        f"| summarize by Time = {b}, Name = Computer, Ip = tostring(ComputerIP), "
+        "Source = 'Heartbeat') "
+        "| where isnotempty(Ip) | project Time, Name, Ip, Source"
+    )
+
+
 TABLE_PROBES: tuple[str, ...] = (
     "DeviceInfo",
     "DeviceEvents",

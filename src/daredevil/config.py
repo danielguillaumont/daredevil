@@ -206,6 +206,9 @@ class VerdictConfig(BaseModel):
     effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
     max_tokens: int = Field(16000, gt=0)
     max_tool_calls: int = Field(8, ge=0)
+    max_field_chars: int = Field(
+        500, gt=0, description="Telemetry strings sent to the model are cut to this length."
+    )
 
 
 class PathsConfig(BaseModel):

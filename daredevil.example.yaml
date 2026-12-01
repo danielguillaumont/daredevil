@@ -91,6 +91,7 @@ verdict:                        # case files; read-only tools, recommendations o
   effort: medium                # low | medium | high | xhigh | max
   max_tokens: 16000
   max_tool_calls: 8             # read-only tool calls per case file
+  max_field_chars: 500          # telemetry strings sent to the model are cut to this length
 
 paths:
   detections: null              # default: <repo>/detections

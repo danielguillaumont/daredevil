@@ -42,3 +42,32 @@ lines, commit messages and tag messages.
 | Public IPs | IPv4 outside RFC 1918, loopback, link-local and documentation ranges | `20.50.60-61.x`: synthetic DNS answers drawn at random by the fixture generator (`gen.py`), not observed traffic. `1.2.3.4`: a placeholder in DD-013's reference. `2.13.0.10`, `5.4.11.1`: version strings. |
 | Sensitive files ever committed | file names: `.env`, keys, certificates, `.sys`, `.exe`, `.dll`, `KICKOFF.md` | none. The only binary files ever committed are the four `docs/img` images. |
 | Offensive tooling in `lab/` | review of every emulation script and the driver source; grep for P/Invoke, the WFP API, process-kill IOCTLs, injection APIs, downloads, encoded commands | none. The emulations use built-in tools only: `Set-MpPreference`, `New-NetFirewallRule`, `auditpol`, `wevtutil`, `sc.exe`, `Set-Service`/`Stop-Service`, the Sysmon CLI and a hosts-file append. Each calls `Assert-LabHost`. `ddtest.c` is a log-only KMDF stub (no device object, no IOCTLs), and `test-blocklist.jsonl` holds only the documented fake hash. `bcdedit` appears only as a read-only `/enum` and in manual README steps. |
+
+## 2026-12-01: Public launch
+
+The repository went public after the audit above came back clean.
+
+- **Site:** https://danielguillaumont.github.io/daredevil/ (landing page) and
+  https://danielguillaumont.github.io/daredevil/demo/ (static Radar demo), deployed by
+  `pages.yml` with build type "workflow". The site smoke test passes against the deployed copy
+  (`SITE_BASE_URL=… npm run test:site`).
+- **Lighthouse** (CI run 46707628103, `vite preview`, median of 3 runs): landing page 92 mobile
+  and 96 desktop for performance, 100 for accessibility, best practices and SEO; demo 81
+  mobile and 90 desktop for performance, 100 for the rest. The landing page is gated at 90;
+  the demo is reported only (ADR 0013).
+- **Repository settings** (made through the API): description, homepage, 20 topics; Issues on,
+  Wiki and Discussions off; private vulnerability reporting, secret scanning with push
+  protection, Dependabot alerts and security updates on. `main` requires the six CI checks,
+  forbids force-pushes and deletion; administrators can still bypass in an emergency.
+- **CodeQL** (python, javascript-typescript, actions) found only `actions/unpinned-tag`
+  warnings for `astral-sh/setup-uv`, which is now pinned by commit SHA. GitHub's own actions
+  stay on version tags.
+- **Pages hiccup:** the first deploy after the follow-up merge hung at `updating_pages` until
+  `deploy-pages` timed out. Re-runs and a fresh dispatch reuse the same build version (the
+  commit SHA) and hung the same way, while GitHub's status page showed Pages operational. The
+  site kept serving the previous deploy, whose content was identical. A new commit on `main`
+  deploys under a new build version.
+- **Measuring Lighthouse locally on the build laptop is unreliable:** its CPU benchmark index
+  ranged from 443 to 808 under memory pressure, against roughly 1,000 or more on a CI runner,
+  and the same build scored anywhere from 67 to 100. Use the CI or post-deploy figures.
+

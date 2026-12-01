@@ -369,7 +369,7 @@ Every phase ends with a gate. Don't start the next phase until the gate passes. 
 
 ### Phase 3 (v0.3) — See without eyes
 - [x] Host identity resolution (§3.2)
-- [ ] Echolocation engine (§6.2) + DD-001 (flagship; extra tests for the laptop-sleep, VPN-off and reboot false-positive cases)
+- [x] Echolocation engine (§6.2) + DD-001 (flagship; extra tests for the laptop-sleep, VPN-off and reboot false-positive cases)
 - [ ] Scent: `scent update`, DD-007, benign test driver + KP-KILL-DRIVER (document test-signing setup)
 - [ ] DD-012 + KP-ERASE-ETW
 - [ ] Kingpin full loop `kingpin all` + scorecard + badge

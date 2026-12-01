@@ -1,0 +1,52 @@
+id: DD-001
+name: "Blinded host: EDR silent while other senses stay active"
+family: [kill, silence]
+module: echolocation
+severity: high
+attack: [T1685]
+status: experimental
+description: >
+  The host's EDR went silent (a heartbeat gap on the Defender for Endpoint tables, or a
+  DeviceInfo sensor health state other than Active) while at least two independent senses
+  (firewall/network, DNS, identity sign-ins, Windows event log) kept seeing the same host at
+  normal levels, for at least two consecutive 15-minute windows. A sleeping or powered-off
+  machine goes quiet on every sense at once; a blinded one keeps talking.
+data_sources:
+  - DeviceInfo (SensorHealthState), DeviceEvents, DeviceProcessEvents, DeviceNetworkEvents, DeviceRegistryEvents, DeviceFileEvents (MDE P2)
+  - SecurityEvent and Event (Windows event log via AMA)
+  - ASIM _Im_NetworkSession (perimeter firewall, e.g. CommonSecurityLog)
+  - ASIM _Im_Dns (e.g. DnsEvents from the corporate DNS server)
+  - SigninLogs and IdentityLogonEvents (Entra ID, Defender for Identity)
+  - DeviceNetworkInfo and Heartbeat (time-bound IP claims for host identity)
+requires: [mde-p2, ama, asim, entra]
+queries:
+  sentinel: sentinel.kql
+  defender: null
+  sigma: null
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT15M
+  period: P8D
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: A normal week with diurnal lows, quiet nights and weekends
+    scenario: baseline
+  - description: Laptop asleep mid-afternoon (every sense goes quiet together)
+    scenario: laptop_sleep
+  - description: Reboot where the EDR sensor reconnects one window late
+    scenario: reboot_lag
+  - description: Laptop off VPN and asleep while its VPN pool address is reused by another device
+    scenario: vpn_ip_reuse
+  - description: Two normal lab days with laptop sleep, lunch lid-close, VPN drop and patch reboots
+    scenario: normal_48h
+  - description: Only Sysmon stopped; the EDR keeps reporting (DD-008 / DD-011, not a blinded EDR)
+    scenario: svc_stop
+tests:
+  true_positive: [blinded_wfp, byovd, dns_sinkhole]
+references:
+  - https://attack.mitre.org/techniques/T1685/
+  - https://www.trendmicro.com/en_ca/research/24/j/edrsilencer-disrupting-endpoint-security-solutions.html
+  - https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-deviceinfo-table
+  - https://learn.microsoft.com/en-us/azure/sentinel/normalization-about-parsers

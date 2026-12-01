@@ -73,6 +73,11 @@ describe only what changes:
 | `reboot_lag` | LAB-02 reboots; the EDR sensor reconnects one window late | nothing |
 | `rtp_restore` | Admin turns real-time protection back on for LAB-01 | nothing |
 | `log_rollover` | DC Security log archived automatically when full (1105) | nothing |
+| `vpn_ip_reuse` | LAB-01 asleep; its VPN pool address goes to an unmanaged device whose DNS/firewall traffic continues (identities + observations through the host map) | nothing |
+| `normal_48h` | Phase 3 gate, 48 h hunt: Sunday patch reboots and laptop asleep; Monday lunch lid-close, VPN drop 15:00-16:30, laptop patch reboot | nothing |
+
+Phase 2 Tripwire scenarios (`wsc_fake`, `svc_stop`, `dns_sinkhole` and their false positives)
+are described in each scenario's `manifest.yaml`.
 
 The driver hash in `byovd` is `sha256("DAREDEVIL-FAKE-TEST-DRIVER-NOT-A-REAL-HASH")`. It is
 deliberately fake and matches no real file.

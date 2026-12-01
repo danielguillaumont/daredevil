@@ -30,7 +30,7 @@
     "requires": {
       "type": "array",
       "description": "Licences or components needed, e.g. mde-p2, sysmon, ama.",
-      "items": { "enum": ["mde-p2", "mde-av", "sysmon", "ama", "mdi", "entra"] }
+      "items": { "enum": ["mde-p2", "mde-av", "sysmon", "ama", "mdi", "entra", "asim"] }
     },
     "queries": {
       "type": "object",

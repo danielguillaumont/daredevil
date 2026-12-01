@@ -1,0 +1,3 @@
+{"time":"2026-11-09T17:05:40+00:00","host_id":"WIN11-LAB-01","table":"Event","event_id":1074,"channel":"System","provider":"User32","fields":{"Reason":"Operating System: Upgrade (Planned)","Process":"C:\\Windows\\servicing\\TrustedInstaller.exe"}}
+{"time":"2026-11-09T17:06:00+00:00","host_id":"WIN11-LAB-01","table":"Event","event_id":6006,"channel":"System","provider":"EventLog","fields":{}}
+{"time":"2026-11-09T17:07:40+00:00","host_id":"WIN11-LAB-01","table":"Event","event_id":6005,"channel":"System","provider":"EventLog","fields":{}}

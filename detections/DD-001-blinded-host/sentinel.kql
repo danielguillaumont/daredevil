@@ -1,0 +1,162 @@
+// DD-001 Blinded host: EDR silent while other senses stay active (Echolocation, flagship)
+// Sentinel scheduled rule: run every 15 minutes, look back 8 days (baselines need 7 days).
+// Mirrors reference.py. Thresholds match daredevil.example.yaml (heartbeat.*, echolocation.*,
+// hostmap.*).
+//
+// For each host, in each of the last MinWindows complete windows:
+//   EDR silent   = Device* count below max(p10 * 0.25, 1) of its same-slot baseline (p10 >= 4),
+//                  or the latest DeviceInfo SensorHealthState is not "Active"
+//   other active = network / DNS / identity / event log count >= max(1, p10)
+//   blinded      = EDR silent and >= 2 other senses active
+// Alert when every evaluated window is blinded. A sleeping laptop is silent on every sense.
+//
+// Host identity (ADR 0011): DNS and firewall rows only carry an IP. An IP is credited to a host
+// only if exactly one host claimed it in the last 120 min and that claim is <= 30 min from the
+// window (the 0.85 "fresh" case; stale, shared and inventory-only IPs are below 0.8 and never
+// count). Claims come from DeviceNetworkInfo and the AMA Heartbeat.
+//
+// Severity: Sentinel's highest is High. Daredevil raises DD-001 to critical when a Tripwire
+// or Scent alert hit the same host; in Sentinel those alerts land in the same incident through
+// host-entity grouping, and RelatedAlerts below lists them.
+//
+// Cost note: for large estates, precompute per-host 15-minute counts with a summary rule.
+let BinSize = 15m;
+let BaselineDays = 7d;
+let MinHistory = 48h;
+let BaselineGuard = 24h;
+let P10Factor = 0.25;
+let MinFloor = 1.0;
+let MinBaselineP10 = 4.0;
+let MinSeasonalSamples = 8;
+let MinWindows = 2;
+let MinActiveSenses = 2;
+let IpFresh = 30m;
+let IpWindow = 120m;
+let RelatedLookback = 60m;
+let HealthyStates = dynamic(["Active"]);
+let Now = bin(now(), BinSize);
+let EvalStart = Now - MinWindows * BinSize;
+let HistoryStart = EvalStart - BaselineDays;
+let BaselineEnd = EvalStart - BaselineGuard;
+let ShortHost = (name: string) { toupper(tostring(split(tostring(split(name, "\\")[-1]), ".")[0])) };
+// ---- time-bound IP claims -> owner per (Ip, Window)
+// VERIFY-IN-LAB: DeviceNetworkInfo reporting cadence and IPAddresses element names.
+let claims = union isfuzzy=true
+    (DeviceNetworkInfo
+        | where TimeGenerated between ((HistoryStart - IpWindow) .. Now)
+        | mv-expand IPAddresses
+        | project TimeGenerated, Host = ShortHost(DeviceName), Ip = tostring(IPAddresses.IPAddress)),
+    (Heartbeat
+        | where TimeGenerated between ((HistoryStart - IpWindow) .. Now)
+        | project TimeGenerated, Host = ShortHost(Computer), Ip = tostring(ComputerIP))
+    | where isnotempty(Ip)
+    | summarize by Ip, Host, ClaimWindow = bin(TimeGenerated, BinSize);
+let claimants = claims
+    | mv-expand Window = range(ClaimWindow - IpWindow, ClaimWindow + IpWindow, BinSize) to typeof(datetime)
+    | summarize Claimants = make_set(Host) by Ip, Window;
+let fresh = claims
+    | mv-expand Window = range(ClaimWindow - IpFresh, ClaimWindow + IpFresh, BinSize) to typeof(datetime)
+    | distinct Ip, Window, Host;
+let ipOwner = claimants
+    | where array_length(Claimants) == 1
+    | extend Host = tostring(Claimants[0])
+    | join kind=inner fresh on Ip, Window, Host
+    | project Ip, Window, Host;
+// ---- per-sense counts per host and window
+let ipKeyed = (rows: (SrcIpAddr: string, SrcHostname: string, TimeGenerated: datetime), sense: string) {
+    rows
+    | extend Window = bin(TimeGenerated, BinSize)
+    | summarize Count = count() by Ip = SrcIpAddr, Name = SrcHostname, Window
+    | join kind=leftouter ipOwner on Ip, Window
+    | extend Host = iff(isnotempty(Name), ShortHost(Name), Host)    // a named row needs no IP
+    | where isnotempty(Host)
+    | summarize Count = sum(Count) by Host, Window
+    | extend Sense = sense
+};
+let counts = union
+    (union DeviceEvents, DeviceProcessEvents, DeviceNetworkEvents, DeviceRegistryEvents, DeviceFileEvents
+        | where TimeGenerated between (HistoryStart .. Now)
+        | summarize Count = count() by Host = ShortHost(DeviceName), Window = bin(TimeGenerated, BinSize)
+        | extend Sense = "edr"),
+    (union SecurityEvent, Event
+        | where TimeGenerated between (HistoryStart .. Now)
+        // VERIFY-IN-LAB: Source value for Sysmon rows collected through an AMA DCR
+        | where Type == "SecurityEvent" or Source != "Microsoft-Windows-Sysmon"
+        | summarize Count = count() by Host = ShortHost(Computer), Window = bin(TimeGenerated, BinSize)
+        | extend Sense = "eventlog"),
+    // VERIFY-IN-LAB: ASIM parsers deployed; SrcHostname populated by your firewall / DNS source.
+    ipKeyed((_Im_NetworkSession(starttime = HistoryStart, endtime = Now)
+        | project SrcIpAddr = tostring(SrcIpAddr), SrcHostname = tostring(SrcHostname), TimeGenerated), "network"),
+    ipKeyed((_Im_Dns(starttime = HistoryStart, endtime = Now)
+        | project SrcIpAddr = tostring(SrcIpAddr), SrcHostname = tostring(SrcHostname), TimeGenerated), "dns"),
+    (union isfuzzy=true
+        (SigninLogs | where TimeGenerated between (HistoryStart .. Now)
+            | extend Name = tostring(DeviceDetail.displayName)),
+        (IdentityLogonEvents | where TimeGenerated between (HistoryStart .. Now)
+            | extend Name = DeviceName)
+        | where isnotempty(Name)
+        | summarize Count = count() by Host = ShortHost(Name), Window = bin(TimeGenerated, BinSize)
+        | extend Sense = "identity")
+    | summarize Count = sum(Count) by Host, Sense, Window;
+// ---- zero-filled series and same-slot baselines (as DD-002)
+let series = counts
+    | make-series Count = sum(Count) default = 0 on Window from HistoryStart to Now step BinSize by Host, Sense
+    | mv-expand Window to typeof(datetime), Count to typeof(long)
+    | extend Slot = strcat(iff(dayofweek(Window) in (0d, 6d), "weekend", "weekday"), "-", hourofday(Window));
+let firstSeen = series | where Count > 0 | summarize FirstSeen = min(Window) by Host, Sense;
+let history = series | where Window < BaselineEnd;
+let slotBaseline = history
+    | summarize SlotP10 = percentile(Count, 10), SlotSamples = count() by Host, Sense, Slot;
+let allBaseline = history | summarize AllP10 = percentile(Count, 10) by Host, Sense;
+let evaluated = series
+    | where Window >= EvalStart and Window < Now
+    | join kind=leftouter firstSeen on Host, Sense
+    | join kind=leftouter slotBaseline on Host, Sense, Slot
+    | join kind=leftouter allBaseline on Host, Sense
+    | extend Eligible = isnotnull(FirstSeen) and Window - FirstSeen >= MinHistory
+    | extend P10 = iff(SlotSamples >= MinSeasonalSamples, SlotP10, AllP10);
+let edrLow = evaluated
+    | where Sense == "edr"
+    | extend EdrLow = Eligible and P10 >= MinBaselineP10 and Count < max_of(P10 * P10Factor, MinFloor)
+    | project Host, Window, EdrLow, EdrCount = Count, EdrP10 = P10;
+let otherActive = evaluated
+    | where Sense != "edr"
+    | where Count >= max_of(1.0, coalesce(P10, 0.0))
+    | summarize ActiveSenses = make_set(Sense) by Host, Window;
+// VERIFY-IN-LAB: SensorHealthState values other than "Active" and how fast they change.
+let health = DeviceInfo
+    | where TimeGenerated between (HistoryStart .. Now)
+    | where isnotempty(SensorHealthState)
+    | summarize arg_max(TimeGenerated, SensorHealthState) by Host = ShortHost(DeviceName)
+    | extend Unhealthy = SensorHealthState !in (HealthyStates);
+// VERIFY-IN-LAB: Entities JSON shape (Type "host", HostName) on Daredevil alerts.
+let related = SecurityAlert
+    | where TimeGenerated between ((EvalStart - RelatedLookback) .. Now)
+    | where AlertName startswith "Daredevil DD-"
+    | where not(AlertName has_any ("DD-001", "DD-002", "DD-012"))   // Tripwire and Scent only
+    | mv-expand Entity = todynamic(Entities)
+    | where tostring(Entity.Type) == "host"
+    | summarize RelatedAlerts = make_set(AlertName) by Host = toupper(tostring(Entity.HostName));
+edrLow
+| join kind=leftouter health on Host
+| join kind=leftouter otherActive on Host, Window
+| extend Active = coalesce(ActiveSenses, dynamic([]))
+| extend EdrSilent = EdrLow or coalesce(Unhealthy, false)
+| extend Blinded = EdrSilent and array_length(Active) >= MinActiveSenses
+| summarize
+    Windows = count(),
+    BlindedWindows = countif(Blinded),
+    LeastActive = min(array_length(Active)),
+    ActiveSenses = make_set(Active),
+    EdrObserved = sum(EdrCount),
+    SensorHealthState = take_any(SensorHealthState),
+    BlindedSince = min(Window)
+    by Host
+| where Windows == MinWindows and BlindedWindows == MinWindows
+| join kind=leftouter related on Host
+| extend Confidence = min_of(0.99, 0.5 + 0.15 * (LeastActive - 1) + iff(array_length(RelatedAlerts) > 0, 0.1, 0.0))
+| extend Summary = strcat("EDR silent since ", format_datetime(BlindedSince, "HH:mm"), " UTC (",
+    EdrObserved, " EDR events, sensor ", coalesce(SensorHealthState, "unknown"), ") while ",
+    strcat_array(ActiveSenses, ", "), " stayed active",
+    iff(array_length(RelatedAlerts) > 0, strcat("; follows ", strcat_array(RelatedAlerts, ", ")), ""))
+| project BlindedSince, Host, ActiveSenses, EdrObserved, SensorHealthState, RelatedAlerts, Confidence, Summary

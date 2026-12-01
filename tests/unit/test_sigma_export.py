@@ -37,7 +37,9 @@ def test_every_repository_rule_passes_pysigma() -> None:
     report = export(detections, None, check_only=True)
     assert report.problems == []
     assert report.rules >= 10  # DD-009 holds two rules
-    assert report.skipped == ["DD-002"]  # heartbeat logic does not fit Sigma
+    # Baseline and cross-sense logic (Heartbeat, Echolocation) does not fit Sigma.
+    assert report.skipped == [d.id for d in detections if not d.queries.sigma]
+    assert "DD-002" in report.skipped
     assert report.exported == []
 
 

@@ -112,6 +112,11 @@ class EcholocationConfig(BaseModel):
     tripwire_bonus: float = 0.1
     max_confidence: float = Field(0.99, le=1.0)
     min_hostmap_confidence: float = Field(0.8, ge=0, le=1)
+    min_windows: int = Field(2, ge=1, description="Consecutive blinded windows before a finding.")
+    healthy_sensor_states: list[str] = Field(
+        default_factory=lambda: ["Active"],
+        description="DeviceInfo.SensorHealthState values that mean the sensor is fine.",
+    )
 
 
 class HostMapConfig(BaseModel):

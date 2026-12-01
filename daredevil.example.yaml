@@ -42,7 +42,9 @@ echolocation:                   # BUILD_PLAN §6.2
   per_extra_sense: 0.15
   tripwire_bonus: 0.1
   max_confidence: 0.99
-  min_hostmap_confidence: 0.8   # host identity mappings below this are ignored
+  min_hostmap_confidence: 0.8   # host identity mappings below this are ignored (ADR 0011)
+  min_windows: 2                # consecutive blinded windows before a finding
+  healthy_sensor_states: [Active]   # DeviceInfo.SensorHealthState values that mean "fine"
 
 hostmap:                        # BUILD_PLAN §3.2: how far to trust each host key
   ip_fresh_minutes: 30          # an IP claimed this recently by one host is trusted

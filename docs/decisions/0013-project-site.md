@@ -42,7 +42,8 @@ Option 3.
   the site on every pull request, runs a Playwright smoke test against `vite preview`, and runs
   Lighthouse (median of three runs). The landing page is gated at 90 in every category. The demo
   page is reported but not gated: it is the full D3 app with continuous animation, and its
-  performance score depends on the runner.
+  performance score depends on the runner. After each deploy, Pages runs Lighthouse again
+  against the live site (report only).
 
 ## Consequences
 
@@ -53,3 +54,11 @@ Option 3.
   code. CI and the Pages workflow install both.
 - The demo is a replay of fixture data. It can't show anything live, and it is labelled that way
   everywhere.
+
+## Screenshots (live site)
+
+![Landing page](../img/site-landing.png)
+
+![Live demo: WIN11-LAB-02 blinded at 15:00, with the synthetic-data banner](../img/site-demo.png)
+
+Captured from the deployed site with `SITE_BASE_URL=https://danielguillaumont.github.io/daredevil/ SITE_SHOTS=1 npm run test:site`.

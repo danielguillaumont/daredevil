@@ -1,6 +1,7 @@
 // Lighthouse over the built project site (served by `npm run preview:site`), with Playwright's
 // Chromium. Each page and preset runs RUNS times; the median per category is reported (stdout,
-// and the GitHub job summary in CI). Exits 1 if a gated page scores below MIN in any category.
+// and the GitHub job summary in CI). Exits 1 if a gated page scores below MIN in any category,
+// unless LH_REPORT_ONLY=1 (used for the deployed site, after the fact).
 //
 //   node scripts/lighthouse.mjs [base-url]     default http://127.0.0.1:4173/daredevil/
 import { spawnSync } from "node:child_process";
@@ -73,4 +74,4 @@ const table = [
 ].join("\n");
 console.log(table);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Site Lighthouse\n\n${table}\n`);
-process.exit(failed ? 1 : 0);
+process.exit(failed && process.env.LH_REPORT_ONLY !== "1" ? 1 : 0);

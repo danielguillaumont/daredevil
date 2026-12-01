@@ -56,6 +56,29 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5.0.1
+
+  lighthouse:
+    name: Lighthouse (live site, report only)
+    needs: deploy
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Lighthouse against the deployed site (scores in the job summary)
+        env:
+          LH_REPORT_ONLY: "1"
+        run: node scripts/lighthouse.mjs "${{ needs.deploy.outputs.page_url }}"

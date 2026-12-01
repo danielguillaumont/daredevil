@@ -48,9 +48,10 @@ On each VM, in an elevated PowerShell 7 session:
 .\lab\onboarding\Set-LabMarker.ps1
 ```
 
-This writes `HKLM\SOFTWARE\Daredevil\LabMarker = daredevil-lab`, which must match
-`kingpin.lab_marker` in `daredevil.yaml`. Also add the device tag **`daredevil-lab`** in the
-Defender portal (device page → *Manage tags*) so the marker is visible in `DeviceInfo`.
+This writes the registry marker `HKLM\SOFTWARE\Daredevil\Lab = 1` (DWORD). Also add the
+Defender device tag **`daredevil-lab`** (device page → *Manage tags*; it must match
+`kingpin.lab_marker`) so the marker is visible in `DeviceInfo`. Kingpin accepts either one,
+but the host must also be in `kingpin.allowed_hosts`.
 
 ## 3. Microsoft Defender for Endpoint (P2 trial)
 

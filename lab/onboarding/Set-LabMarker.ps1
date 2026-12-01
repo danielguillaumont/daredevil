@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Marks this machine as a Daredevil lab host (HKLM\SOFTWARE\Daredevil\LabMarker = 'daredevil-lab').
+    Marks this machine as a Daredevil lab host (HKLM\SOFTWARE\Daredevil\Lab = 1).
 
 .DESCRIPTION
     Kingpin refuses to emulate anything on a host without this marker, and every lab script
@@ -31,13 +31,13 @@ function Set-DaredevilLabMarker {
     $path = 'HKLM:\SOFTWARE\Daredevil'
     if ($Remove) {
         if ($PSCmdlet.ShouldProcess($path, 'Remove lab marker')) {
-            Remove-ItemProperty -Path $path -Name 'LabMarker' -ErrorAction SilentlyContinue
+            Remove-ItemProperty -Path $path -Name 'Lab' -ErrorAction SilentlyContinue
         }
         return
     }
-    if ($PSCmdlet.ShouldProcess($path, "Set LabMarker = 'daredevil-lab'")) {
+    if ($PSCmdlet.ShouldProcess($path, 'Set Lab = 1')) {
         if (-not (Test-Path $path)) { New-Item -Path $path -Force | Out-Null }
-        New-ItemProperty -Path $path -Name 'LabMarker' -PropertyType String -Value 'daredevil-lab' -Force | Out-Null
+        New-ItemProperty -Path $path -Name 'Lab' -PropertyType DWord -Value 1 -Force | Out-Null
         Write-LabLog "Lab marker set on $env:COMPUTERNAME"
     }
 }

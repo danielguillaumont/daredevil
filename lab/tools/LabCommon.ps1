@@ -9,8 +9,8 @@
     on the target.
 
     Assert-LabHost refuses to continue unless the computer name matches the lab naming pattern
-    and (unless -SkipMarker) the HKLM\SOFTWARE\Daredevil\LabMarker value equals
-    'daredevil-lab' (kingpin.lab_marker). It is a second
+    and (unless -SkipMarker) the lab marker HKLM\SOFTWARE\Daredevil\Lab is set to 1
+    (BUILD_PLAN 7.1). The MDE device tag 'daredevil-lab' is the cloud-side equivalent. It is a second
     line of defence: Kingpin's guard.py checks the allow-list and marker before connecting.
 #>
 
@@ -18,8 +18,8 @@ Set-StrictMode -Version Latest
 
 $script:LabNamePattern = '^(WIN11-LAB-0[0-9]|SRV22-LAB-DC)$'
 $script:LabMarkerPath = 'HKLM:\SOFTWARE\Daredevil'
-$script:LabMarkerName = 'LabMarker'
-$script:LabMarkerValue = 'daredevil-lab'
+$script:LabMarkerName = 'Lab'
+$script:LabMarkerValue = 1
 
 function Test-LabHostName {
     <#
@@ -35,7 +35,7 @@ function Test-LabHostName {
 function Get-LabMarker {
     <#
     .SYNOPSIS
-        Reads the lab marker value (HKLM\SOFTWARE\Daredevil\LabMarker). Returns $null when absent.
+        Reads the lab marker value (HKLM\SOFTWARE\Daredevil\Lab). Returns $null when absent.
     #>
     [CmdletBinding()]
     param()
@@ -58,7 +58,7 @@ function Assert-LabHost {
         throw "Refusing to run: '$name' is not a Daredevil lab host (expected WIN11-LAB-0x or SRV22-LAB-DC)."
     }
     if (-not $SkipMarker -and (Get-LabMarker) -ne $script:LabMarkerValue) {
-        throw "Refusing to run: lab marker HKLM\SOFTWARE\Daredevil\LabMarker is not '$script:LabMarkerValue' on '$name'."
+        throw "Refusing to run: lab marker HKLM\SOFTWARE\Daredevil\Lab is not set to $script:LabMarkerValue on '$name'."
     }
 }
 

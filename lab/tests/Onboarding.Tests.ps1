@@ -31,7 +31,7 @@ Describe 'Lab host guard' {
 
     It 'refuses a non-lab computer even with the marker' {
         $env:COMPUTERNAME = 'DANIEL-LAPTOP'
-        Mock Get-LabMarker { 'daredevil-lab' }
+        Mock Get-LabMarker { 1 }
         { Assert-LabHost } | Should -Throw '*not a Daredevil lab host*'
     }
 
@@ -43,13 +43,13 @@ Describe 'Lab host guard' {
 
     It 'refuses a wrong marker value' {
         $env:COMPUTERNAME = 'WIN11-LAB-02'
-        Mock Get-LabMarker { '1' }
+        Mock Get-LabMarker { 0 }
         { Assert-LabHost } | Should -Throw '*lab marker*'
     }
 
     It 'passes on a marked lab host and when the marker check is skipped' {
         $env:COMPUTERNAME = 'WIN11-LAB-02'
-        Mock Get-LabMarker { 'daredevil-lab' }
+        Mock Get-LabMarker { 1 }
         { Assert-LabHost } | Should -Not -Throw
         Mock Get-LabMarker { $null }
         { Assert-LabHost -SkipMarker } | Should -Not -Throw
@@ -68,7 +68,7 @@ Describe 'Set-LabMarker' {
         Set-DaredevilLabMarker
         Should -Invoke New-Item -Times 1 -Exactly
         Should -Invoke New-ItemProperty -Times 1 -Exactly -ParameterFilter {
-            $Name -eq 'LabMarker' -and $Value -eq 'daredevil-lab'
+            $Name -eq 'Lab' -and $Value -eq 1
         }
     }
 

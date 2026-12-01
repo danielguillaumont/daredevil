@@ -1,1 +1,25 @@
 """Telemetry sources: offline fixtures and live Log Analytics."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from daredevil.config import Settings
+from daredevil.sources.base import TelemetrySource
+from daredevil.sources.fixture import FixtureSource
+from daredevil.sources.loganalytics import LogAnalyticsSource
+
+__all__ = ["FixtureSource", "LogAnalyticsSource", "TelemetrySource", "open_source"]
+
+
+def open_source(settings: Settings, offline: Path | None = None) -> TelemetrySource:
+    """Pick the source: an explicit fixture dir, else live if a workspace is configured."""
+    if offline is not None:
+        return FixtureSource(offline)
+    if settings.live.workspace_id:
+        return LogAnalyticsSource(
+            settings.live.workspace_id, window_minutes=settings.heartbeat.window_minutes
+        )
+    raise ValueError(
+        "no telemetry source: pass --offline FIXTURE_DIR or set DAREDEVIL_WORKSPACE_ID"
+    )

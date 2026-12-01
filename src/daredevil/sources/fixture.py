@@ -1,0 +1,237 @@
+"""Offline telemetry from JSONL fixture directories.
+
+A fixture directory holds::
+
+    manifest.yaml      name, description, start, end, window_minutes, optional base, expect
+    hosts.jsonl        one Host per line
+    telemetry.jsonl    {"host_id", "window_start", "senses": {...}, "channels": {...}}
+    events.jsonl       one TelemetryEvent per line
+
+Any ``.jsonl`` file may instead be ``.jsonl.gz``. A window with no telemetry row counts as
+zero on every sense: silence is data. A scenario may set ``base: ../baseline`` to overlay
+another fixture: its telemetry rows replace the base counts key by key for the same host and
+window, its events are appended, and its hosts replace base hosts with the same ID.
+"""
+
+from __future__ import annotations
+
+import gzip
+import json
+from collections import defaultdict
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import IO, Any, cast
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field
+
+from daredevil.models import SENSES, Host, Sense, SenseReading, TelemetryEvent
+
+CHANNEL_SENSE: dict[str, Sense] = {"Microsoft-Windows-Sysmon/Operational": "sysmon"}
+"""Channels that belong to a sense other than ``eventlog``."""
+
+
+class ExpectedFinding(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    detection: str
+    host: str
+    min_severity: str | None = None
+
+
+class FixtureManifest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    description: str = ""
+    start: datetime
+    end: datetime
+    window_minutes: int = 15
+    base: str | None = None
+    simulated: bool = True
+    expect: list[ExpectedFinding] = Field(default_factory=list)
+    expect_absent: list[str] = Field(
+        default_factory=list, description="Detection IDs that must not fire, or '*' for all."
+    )
+    notes: str = ""
+
+
+class FixtureError(ValueError):
+    """A fixture directory is missing or malformed."""
+
+
+def channel_sense(channel: str) -> Sense:
+    return CHANNEL_SENSE.get(channel, "eventlog")
+
+
+def _open_jsonl(directory: Path, stem: str) -> Iterator[dict[str, Any]]:
+    plain, packed = directory / f"{stem}.jsonl", directory / f"{stem}.jsonl.gz"
+    handle: IO[str]
+    if plain.is_file():
+        handle = plain.open(encoding="utf-8")
+    elif packed.is_file():
+        handle = gzip.open(packed, "rt", encoding="utf-8")  # noqa: SIM115 - closed below
+    else:
+        return
+    with handle:
+        for lineno, line in enumerate(handle, 1):
+            if not line.strip():
+                continue
+            try:
+                yield cast(dict[str, Any], json.loads(line))
+            except json.JSONDecodeError as exc:
+                raise FixtureError(f"{directory / stem}.jsonl line {lineno}: {exc}") from exc
+
+
+@dataclass
+class _Layer:
+    manifest: FixtureManifest
+    hosts: dict[str, Host] = field(default_factory=dict)
+    counts: dict[tuple[str, datetime], dict[str, int]] = field(default_factory=dict)
+    events: list[TelemetryEvent] = field(default_factory=list)
+
+
+def load_manifest(directory: Path) -> FixtureManifest:
+    path = directory / "manifest.yaml"
+    if not path.is_file():
+        raise FixtureError(f"no manifest.yaml in {directory}")
+    return FixtureManifest.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+
+def _load_layer(directory: Path, seen: frozenset[Path] = frozenset()) -> _Layer:
+    directory = directory.resolve()
+    if directory in seen:
+        raise FixtureError(f"fixture base cycle at {directory}")
+    manifest = load_manifest(directory)
+    if manifest.base:
+        layer = _load_layer(directory / manifest.base, seen | {directory})
+        layer.manifest = manifest
+    else:
+        layer = _Layer(manifest)
+    for row in _open_jsonl(directory, "hosts"):
+        host = Host.model_validate(row)
+        layer.hosts[host.host_id] = host
+    for row in _open_jsonl(directory, "telemetry"):
+        key = (str(row["host_id"]), datetime.fromisoformat(row["window_start"]))
+        bucket = layer.counts.setdefault(key, {})
+        for sense, count in (row.get("senses") or {}).items():
+            bucket[sense] = int(count)
+        for channel, count in (row.get("channels") or {}).items():
+            bucket[f"ch:{channel}"] = int(count)
+    layer.events.extend(
+        TelemetryEvent.model_validate(row) for row in _open_jsonl(directory, "events")
+    )
+    return layer
+
+
+class FixtureSource:
+    """``TelemetrySource`` over a fixture directory."""
+
+    def __init__(self, directory: Path | str) -> None:
+        self.directory = Path(directory)
+        if not self.directory.is_dir():
+            raise FixtureError(f"fixture directory not found: {self.directory}")
+        layer = _load_layer(self.directory)
+        self.manifest = layer.manifest
+        self._hosts = layer.hosts
+        self._counts = layer.counts
+        self._events = sorted(layer.events, key=lambda e: e.time)
+        self._channels: dict[str, set[str]] = defaultdict(set)
+        for (host_id, _), bucket in self._counts.items():
+            self._channels[host_id].update(k[3:] for k in bucket if k.startswith("ch:"))
+
+    @property
+    def name(self) -> str:
+        return f"fixture:{self.manifest.name}"
+
+    @property
+    def simulated(self) -> bool:
+        return self.manifest.simulated
+
+    @property
+    def window_minutes(self) -> int:
+        return self.manifest.window_minutes
+
+    def time_range(self) -> tuple[datetime, datetime]:
+        return self.manifest.start, self.manifest.end
+
+    def hosts(self) -> list[Host]:
+        return sorted(self._hosts.values(), key=lambda h: h.host_id)
+
+    def _windows(self, start: datetime, end: datetime) -> Iterator[datetime]:
+        step = timedelta(minutes=self.window_minutes)
+        lo, hi = max(start, self.manifest.start), min(end, self.manifest.end)
+        offset = (lo - self.manifest.start) % step
+        current = lo if not offset else lo + (step - offset)
+        while current < hi:
+            yield current
+            current += step
+
+    def readings(
+        self,
+        start: datetime,
+        end: datetime,
+        *,
+        host_id: str | None = None,
+        senses: Iterable[Sense] | None = None,
+        by_channel: bool = False,
+    ) -> list[SenseReading]:
+        wanted = set(senses) if senses is not None else set(SENSES)
+        host_ids = [host_id] if host_id else [h.host_id for h in self.hosts()]
+        out: list[SenseReading] = []
+        for hid in host_ids:
+            channels = sorted(self._channels.get(hid, set()))
+            for window in self._windows(start, end):
+                bucket = self._counts.get((hid, window), {})
+                if by_channel:
+                    out.extend(
+                        SenseReading(
+                            host_id=hid,
+                            sense=channel_sense(channel),
+                            window_start=window,
+                            event_count=bucket.get(f"ch:{channel}", 0),
+                            channel=channel,
+                        )
+                        for channel in channels
+                        if channel_sense(channel) in wanted
+                    )
+                else:
+                    out.extend(
+                        SenseReading(
+                            host_id=hid,
+                            sense=sense,
+                            window_start=window,
+                            event_count=bucket.get(sense, 0),
+                        )
+                        for sense in SENSES
+                        if sense in wanted
+                    )
+        return out
+
+    def events(
+        self,
+        start: datetime,
+        end: datetime,
+        *,
+        host_id: str | None = None,
+        tables: Iterable[str] | None = None,
+        event_ids: Iterable[int] | None = None,
+    ) -> list[TelemetryEvent]:
+        table_set = set(tables) if tables is not None else None
+        id_set = set(event_ids) if event_ids is not None else None
+        return [
+            e
+            for e in self._events
+            if start <= e.time < end
+            and (host_id is None or e.host_id == host_id)
+            and (table_set is None or e.table in table_set)
+            and (id_set is None or e.event_id in id_set)
+        ]
+
+    def inject(self, events: Iterable[TelemetryEvent]) -> int:
+        """Add replayed events (Kingpin ``replay`` emulations). Returns how many were added."""
+        added = [e.model_copy(update={"replay": True}) for e in events]
+        self._events = sorted([*self._events, *added], key=lambda e: e.time)
+        return len(added)

@@ -130,6 +130,15 @@ export interface RadarData {
   scorecards: Scorecards;
 }
 
+// Static demo build (the project site): the same responses, exported by
+// `daredevil export site` to <base>/demo/api/*.json. Otherwise the live API.
+export const STATIC_DEMO = import.meta.env.VITE_RADAR_STATIC === "1";
+export const SITE_HOME = import.meta.env.BASE_URL;
+
+function route(name: string): string {
+  return STATIC_DEMO ? `${import.meta.env.BASE_URL}demo/api/${name}.json` : `/api/${name}`;
+}
+
 async function get<T>(path: string): Promise<T> {
   const response = await fetch(path, { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
@@ -138,17 +147,17 @@ async function get<T>(path: string): Promise<T> {
 
 export async function loadRadar(): Promise<RadarData> {
   const [meta, hosts, frames, cases, scorecards] = await Promise.all([
-    get<Meta>("/api/meta"),
-    get<RadarHost[]>("/api/hosts"),
-    get<{ frames: Frame[]; marks: Mark[] }>("/api/frames"),
-    get<Case[]>("/api/cases"),
-    get<Scorecards>("/api/scorecard"),
+    get<Meta>(route("meta")),
+    get<RadarHost[]>(route("hosts")),
+    get<{ frames: Frame[]; marks: Mark[] }>(route("frames")),
+    get<Case[]>(route("cases")),
+    get<Scorecards>(route("scorecard")),
   ]);
   return { meta, hosts, frames: frames.frames, marks: frames.marks, cases, scorecards };
 }
 
 export function loadVerdict(caseId: string): Promise<CaseFile> {
-  return get<CaseFile>(`/api/verdict/${encodeURIComponent(caseId)}`);
+  return get<CaseFile>(route(`verdict/${encodeURIComponent(caseId)}`));
 }
 
 export const SENSE_LABEL: Record<Sense, string> = {
@@ -161,6 +170,7 @@ export const SENSE_LABEL: Record<Sense, string> = {
 };
 
 export const SIMULATED_LABEL = "SIMULATED — fixture replay, not lab evidence";
+export const DEMO_LABEL = "Demo — synthetic fixture data";
 
 export function hhmm(iso: string): string {
   return iso.slice(11, 16);

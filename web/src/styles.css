@@ -37,6 +37,35 @@ button {
   color: var(--muted);
 }
 
+/* ---- static demo banner (project site) ----------------------------------------------- */
+.demo-banner {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  padding: 8px 28px;
+  background: var(--red-wash);
+  border-bottom: 1px solid var(--red-dim);
+  font-size: 13px;
+}
+
+.demo-banner strong {
+  color: var(--amber);
+  letter-spacing: 0.04em;
+}
+
+.demo-banner span {
+  color: var(--text);
+  flex: 1 1 320px;
+}
+
+.demo-banner a {
+  color: var(--red-text);
+}
+
 /* ---- header ---------------------------------------------------------------------------- */
 .top {
   display: grid;

@@ -1,0 +1,52 @@
+name: Bug report
+description: Something in Daredevil doesn't work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please don't paste tenant, subscription or workspace IDs,
+        hostnames or telemetry from a production environment: redact them first.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: "Ideally offline, against a bundled fixture (for example `uv run daredevil hunt --offline tests/fixtures/blinded_wfp`)."
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or traceback
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "`uv run daredevil --version`"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Offline (fixtures)
+        - Live (Log Analytics / Sentinel)
+        - Radar web UI or project site
+        - Kingpin (lab)
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: OS, Python and Node versions.

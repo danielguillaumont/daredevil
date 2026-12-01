@@ -1,10 +1,30 @@
-# Daredevil
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/banner-light.svg" />
+    <img src="docs/brand/banner-dark.svg" alt="Daredevil: silence is a signal" width="560" />
+  </picture>
+</p>
 
-> **When your EDR goes blind, Daredevil still fights.**
+<h1 align="center">Daredevil</h1>
 
-[![CI](https://github.com/danielguillaumont/daredevil/actions/workflows/ci.yml/badge.svg)](https://github.com/danielguillaumont/daredevil/actions/workflows/ci.yml)
-[![Kingpin lab](docs/img/kingpin-badge.svg)](docs/scorecard.md)
-![License](https://img.shields.io/badge/license-Apache--2.0-blue)
+<p align="center"><strong>When your EDR goes blind, Daredevil still fights.</strong></p>
+
+<p align="center">
+  <a href="https://danielguillaumont.github.io/daredevil/demo/"><strong>Try the live demo</strong></a> ·
+  <a href="https://danielguillaumont.github.io/daredevil/">Project site</a> ·
+  <a href="docs/demo.md">3-minute walkthrough</a> ·
+  <a href="docs/detections.md">Detection catalog</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/danielguillaumont/daredevil/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/danielguillaumont/daredevil/actions/workflows/ci.yml/badge.svg" /></a>
+  <a href="https://github.com/danielguillaumont/daredevil/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/danielguillaumont/daredevil?color=e5202e" /></a>
+  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue" /></a>
+  <a href="https://danielguillaumont.github.io/daredevil/"><img alt="Pages" src="https://github.com/danielguillaumont/daredevil/actions/workflows/pages.yml/badge.svg" /></a>
+  <a href="docs/scorecard-simulated.md"><img alt="Kingpin simulated scorecard" src="docs/img/kingpin-badge-simulated.svg" /></a>
+  <a href="docs/scorecard.md"><img alt="Kingpin lab scorecard" src="docs/img/kingpin-badge.svg" /></a>
+</p>
 
 Attackers who want to stay hidden go after the EDR first. They **kill** it (stop the
 service, load a vulnerable driver), **silence** it (block its cloud traffic with WFP filters
@@ -245,6 +265,8 @@ docs/            architecture, detection catalog, threat model, demo script, ADR
 | [Demo script](docs/demo.md) | The 3-minute interview walkthrough |
 | [Decisions](docs/decisions/README.md) | Architecture decision records |
 | [Build report](docs/BUILD_REPORT.md) | What was built, test numbers, and what is still lab-pending |
+| [Brand](docs/brand/BRAND.md) | The sonar identity, colour tokens and type |
+| [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) | How to help, how to report a vulnerability, and the safety posture |
 
 ## Development
 
@@ -256,6 +278,12 @@ uv run ruff check .; uv run ruff format --check .; uv run mypy src; uv run pytes
 Push-Location web
 npm.cmd run lint; npm.cmd run typecheck; npm.cmd run build
 npx.cmd playwright install chromium; npx.cmd playwright test
+Pop-Location
+
+# Project site (landing page + static demo, ADR 0013): export the data, build, smoke-test
+uv run daredevil export site
+Push-Location web
+npm.cmd run build:site; npm.cmd run test:site
 Pop-Location
 
 # PowerShell 7: static analysis, then the Pester tests (every system-changing cmdlet is

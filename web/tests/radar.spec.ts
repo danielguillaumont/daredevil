@@ -6,7 +6,8 @@ const SIMULATED = "SIMULATED — fixture replay, not lab evidence";
 
 async function at(page: Page, time: string, host = "WIN11-LAB-02") {
   await page.goto(`/?play=0&t=${time}&host=${host}`);
-  await expect(page.getByTestId("clock")).toHaveText(`${time} UTC`);
+  // The first request builds the replay on the server, which can take a few seconds cold.
+  await expect(page.getByTestId("clock")).toHaveText(`${time} UTC`, { timeout: 20_000 });
 }
 
 async function shot(page: Page, name: string) {

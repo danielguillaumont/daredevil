@@ -130,3 +130,37 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npx playwright test
+
+  site:
+    name: Project site (build, Playwright smoke, Lighthouse)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+        working-directory: .
+      - name: Export demo and catalog data
+        run: uv run daredevil export site
+        working-directory: .
+      - run: npm ci
+      - name: Build site (base /daredevil/)
+        run: npm run build:site
+      - name: Playwright smoke test (landing + static demo)
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:site
+      - name: Lighthouse (landing gated at 90 in every category; demo reported)
+        run: |
+          npm run preview:site &
+          curl --retry 30 --retry-connrefused --retry-delay 2 -sf -o /dev/null http://127.0.0.1:4173/daredevil/
+          node scripts/lighthouse.mjs

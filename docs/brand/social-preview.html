@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- Source of social-preview.png (1280x640). Rendered by scripts/build_brand.py. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Daredevil social preview</title>
+    <link rel="stylesheet" href="../../web/src/tokens.css" />
+    <style>
+      @font-face {
+        font-family: "Inter Variable";
+        src: url("../../web/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+        font-weight: 100 900;
+      }
+      @font-face {
+        font-family: "JetBrains Mono Variable";
+        src: url("../../web/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+        font-weight: 100 800;
+      }
+      html, body { margin: 0; width: 1280px; height: 640px; overflow: hidden; }
+      body {
+        font-family: var(--font-sans);
+        color: var(--text);
+        background:
+          radial-gradient(circle at 78% 50%, var(--glow) 0, transparent 38%),
+          radial-gradient(circle at 10% -20%, var(--glow-soft) 0, transparent 50%),
+          var(--bg);
+        position: relative;
+      }
+      .copy { position: absolute; left: 80px; top: 92px; width: 640px; }
+      .wordmark { height: 60px; display: block; }
+      h1 { font-size: 64px; line-height: 1.05; letter-spacing: -0.02em; margin: 52px 0 22px; font-weight: 750; }
+      h1 em { font-style: normal; color: var(--red); }
+      p { font-size: 25px; line-height: 1.4; color: var(--muted); margin: 0; }
+      .meta { position: absolute; left: 80px; bottom: 64px; font-family: var(--font-mono); font-size: 19px; color: var(--muted); }
+      .meta b { color: var(--text); font-weight: 600; }
+      .rings { position: absolute; right: 60px; top: 70px; width: 500px; height: 500px; }
+    </style>
+  </head>
+  <body>
+    <div class="copy">
+      <img class="wordmark" src="wordmark-dark.svg" alt="Daredevil" />
+      <h1>Silence is <em>a signal.</em></h1>
+      <p>Detects EDR blinding (kill, silence, deceive, erase) by cross-checking independent telemetry senses in Microsoft Sentinel and Defender XDR.</p>
+    </div>
+    <div class="meta"><b>github.com/danielguillaumont/daredevil</b> · open source · Apache-2.0</div>
+    <svg class="rings" viewBox="0 0 500 500" aria-hidden="true">
+      <defs>
+        <linearGradient id="sweep" gradientUnits="userSpaceOnUse" x1="250" y1="30" x2="60" y2="150">
+          <stop offset="0" stop-color="#e5202e" stop-opacity="0.5" />
+          <stop offset="1" stop-color="#e5202e" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      <path d="M250 250 L250 20 A230 230 0 0 0 50.8 135 Z" fill="url(#sweep)" />
+      <g fill="none" stroke-width="3">
+        <circle cx="250" cy="250" r="230" stroke="#e5202e" />
+        <circle cx="250" cy="250" r="172" stroke="#e5202e" stroke-opacity="0.75" />
+        <circle cx="250" cy="250" r="114" stroke="#464652" stroke-dasharray="2 10" />
+        <circle cx="250" cy="250" r="56" stroke="#e5202e" />
+      </g>
+      <line x1="250" y1="250" x2="250" y2="20" stroke="#e5202e" stroke-width="3" stroke-linecap="round" />
+      <circle cx="250" cy="250" r="9" fill="#e5202e" />
+      <!-- one host: its EDR segment silent (red), the other senses still active (green) -->
+      <g transform="translate(372 330)">
+        <circle r="30" fill="#121218" stroke="#26262f" />
+        <g fill="none" stroke-width="7">
+          <path d="M0 -22 A22 22 0 0 1 19.05 -11" stroke="#e5202e" />
+          <path d="M19.05 -11 A22 22 0 0 1 19.05 11" stroke="#2fbf71" />
+          <path d="M19.05 11 A22 22 0 0 1 0 22" stroke="#2fbf71" />
+          <path d="M0 22 A22 22 0 0 1 -19.05 11" stroke="#2fbf71" />
+          <path d="M-19.05 11 A22 22 0 0 1 -19.05 -11" stroke="#2fbf71" />
+          <path d="M-19.05 -11 A22 22 0 0 1 0 -22" stroke="#2fbf71" />
+        </g>
+        <circle r="40" fill="none" stroke="#e5202e" stroke-opacity="0.5" stroke-width="2" />
+      </g>
+    </svg>
+  </body>
+</html>

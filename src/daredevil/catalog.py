@@ -31,7 +31,7 @@ def _rel(path: Path, root: Path) -> str:
     return path.relative_to(root).as_posix()
 
 
-def _markers(d: Detection) -> int:
+def markers(d: Detection) -> int:
     total = 0
     for name in (d.queries.sentinel, d.queries.defender):
         if name and d.path(name).is_file():
@@ -39,7 +39,7 @@ def _markers(d: Detection) -> int:
     return total
 
 
-def _technique(d: Detection) -> str:
+def technique(d: Detection) -> str:
     if not d.kingpin or not d.path(d.kingpin).is_file():
         return "-"
     data = yaml.safe_load(d.path(d.kingpin).read_text(encoding="utf-8")) or {}
@@ -66,8 +66,8 @@ def render(detections: list[Detection], root: Path) -> str:
         lines.append(
             f"| [{d.id}](#{d.id.lower()}) | [{d.name}](../{folder}/README.md) "
             f"| {'/'.join(d.families)} | {' + '.join(d.modules)} | {d.severity} "
-            f"| {', '.join(d.attack)} | {', '.join(queries)} | {_technique(d)} "
-            f"| {_markers(d)} |"
+            f"| {', '.join(d.attack)} | {', '.join(queries)} | {technique(d)} "
+            f"| {markers(d)} |"
         )
     lines.append("")
     for d in detections:
@@ -84,7 +84,7 @@ def render(detections: list[Detection], root: Path) -> str:
             f"- **Requires:** {', '.join(d.requires) or 'nothing beyond the listed tables'}",
             "- **Data sources:**",
             *[f"  - {s}" for s in d.data_sources],
-            f"- **Proved by:** Kingpin `{_technique(d)}`; offline true positives "
+            f"- **Proved by:** Kingpin `{technique(d)}`; offline true positives "
             f"{', '.join(f'`{s}`' for s in d.tests.true_positive)}",
             "- **False positives tested:**",
             *[f"  - {fp.description} (`{fp.scenario}`)" for fp in d.false_positives],

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { SIMULATED_LABEL, hhmm, loadRadar, type RadarData } from "./api";
+import { DEMO_LABEL, SIMULATED_LABEL, SITE_HOME, STATIC_DEMO, hhmm, loadRadar, type RadarData } from "./api";
 import { CaseView } from "./components/CaseView";
 import { EventFeed, HostPanel } from "./components/Panels";
 import { Radar } from "./components/Radar";
 import { Timeline } from "./components/Timeline";
+import markUrl from "./assets/logo-mark.svg";
 
 const FRAME_MS = 320;
 const DEFAULT_START = "12:00";
@@ -85,9 +86,17 @@ export function App() {
     return (
       <main className="fatal">
         <h1>DAREDEVIL</h1>
-        <p>Could not reach the Radar API ({error}).</p>
+        <p>
+          Could not {STATIC_DEMO ? "load the demo data" : "reach the Radar API"} ({error}).
+        </p>
         <p className="muted">
-          Start it with <code>uv run daredevil serve</code>, then reload.
+          {STATIC_DEMO ? (
+            <a href={SITE_HOME}>Back to the project page</a>
+          ) : (
+            <>
+              Start it with <code>uv run daredevil serve</code>, then reload.
+            </>
+          )}
         </p>
       </main>
     );
@@ -97,12 +106,16 @@ export function App() {
   const { meta, scorecards } = data;
   return (
     <div className={`app${blinded.length ? " alarm" : ""}`}>
+      {STATIC_DEMO && <DemoBanner />}
       <header className="top">
         <div className="brand">
-          <h1>
-            DARE<span>DEVIL</span>
-          </h1>
-          <p>Silence is a signal.</p>
+          <img className="brand-mark" src={markUrl} alt="" width={44} height={44} />
+          <div>
+            <h1>
+              DARE<span>DEVIL</span>
+            </h1>
+            <p>Silence is a signal.</p>
+          </div>
         </div>
         <div className="status-line" data-testid="status-line">
           {blinded.length > 0 ? (
@@ -172,5 +185,18 @@ export function App() {
       </main>
       {openCaseData && <CaseView caseData={openCaseData} onClose={closeCase} />}
     </div>
+  );
+}
+
+function DemoBanner() {
+  return (
+    <aside className="demo-banner" aria-label="About this demo" data-testid="demo-banner">
+      <strong>{DEMO_LABEL}</strong>
+      <span>
+        A replayed day in a three-host lab, computed by Daredevil's real detection code from generated telemetry. Press ▶ or drag
+        the timeline; at 14:45 WIN11-LAB-02 is blinded, then open its case.
+      </span>
+      <a href={SITE_HOME}>About Daredevil</a>
+    </aside>
   );
 }

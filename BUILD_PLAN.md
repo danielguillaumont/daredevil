@@ -355,7 +355,7 @@ Every phase ends with a gate. Don't start the next phase until the gate passes. 
 - [ ] ⏳ LIVE-PENDING: `daredevil deploy sentinel --what-if -g <rg> -w <ws>` against a real workspace; live parity tests (`DAREDEVIL_LIVE=1 uv run pytest -m live`)
 
 ### Phase 2 (v0.2) — Tripwires
-- [ ] `security_products.yaml` (binaries, services, cloud domains)
+- [x] `security_products.yaml` (binaries, services, cloud domains)
 - [ ] DD-003, DD-004, DD-006, DD-008, DD-010, DD-011, DD-013
 - [ ] Kingpin: KP-SILENCE-WFP, KP-DECEIVE-TAMPER, KP-DECEIVE-WSC (spike + decision record), KP-KILL-SVC, KP-ERASE-AUDIT, KP-ERASE-SYSMON, KP-SILENCE-DNS
 - [ ] Case correlation (§6.4)

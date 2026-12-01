@@ -39,6 +39,8 @@ from typing import Any
 
 import yaml
 
+from daredevil.products import load_catalog
+
 HERE = Path(__file__).resolve().parent
 
 START = datetime(2026, 11, 3, tzinfo=UTC)  # Tuesday
@@ -1077,7 +1079,17 @@ def write_scenario(out: Path, sc: Scenario) -> None:
         _dump_jsonl(target / "telemetry.jsonl", sc.telemetry)
 
 
+def check_catalog() -> None:
+    """Fixture constants must agree with the product catalog every detection reads."""
+    catalog = load_catalog()
+    for binary in MDE_BINARIES:
+        assert catalog.binary_in(binary), f"{binary} missing from security_products.yaml"
+    for domain in EDR_DOMAINS:
+        assert catalog.is_edr_domain(domain), f"{domain} missing from security_products.yaml"
+
+
 def generate(out: Path) -> list[str]:
+    check_catalog()
     profiles = build_profiles()
     telemetry = baseline_telemetry(profiles)
     write_baseline(out, profiles, telemetry)

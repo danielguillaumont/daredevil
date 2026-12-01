@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- `security_products.yaml` catalog (security binaries, services, drivers, Security Center
+  names, EDR cloud domains) with sourced entries, and matchers every rule shares.
+
 ## [0.1.0] - 2026-12-01
 
 Phase 1, "Hear the silence". Offline gate passed; lab and live checks are pending.

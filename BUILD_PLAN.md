@@ -335,7 +335,7 @@ Every phase ends with a gate. Don't start the next phase until the gate passes. 
 - [x] `models.py`, `config.py` (pydantic-settings, `daredevil.yaml` + `DAREDEVIL_*` env vars)
 - [x] `TelemetrySource` protocol, `FixtureSource`, stub `LogAnalyticsSource`
 - [x] Detection registry + JSON Schema + CI check
-- [ ] Fixture generator `tests/fixtures/gen.py`: 3 hosts × 7 days of synthetic multi-sense telemetry, plus scenario overlays (`blinded_wfp`, `laptop_sleep`, `log_clear`, `rtp_off`, `byovd`, `etw_quiet`)
+- [x] Fixture generator `tests/fixtures/gen.py`: 3 hosts × 7 days of synthetic multi-sense telemetry, plus scenario overlays (`blinded_wfp`, `laptop_sleep`, `log_clear`, `rtp_off`, `byovd`, `etw_quiet`)
 - [ ] CI workflow green
 - **Gate:** `pytest` green; `daredevil hunt --offline tests/fixtures/baseline` runs and returns zero findings.
 

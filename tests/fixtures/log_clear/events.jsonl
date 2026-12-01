@@ -1,0 +1,2 @@
+{"time":"2026-11-09T15:20:44+00:00","host_id":"WIN11-LAB-02","table":"SecurityEvent","event_id":1102,"channel":"Security","provider":"Microsoft-Windows-Security-Auditing","fields":{"SubjectUserName":"labadmin","SubjectDomainName":"WIN11-LAB-02","SubjectLogonId":"0x3e7a1f"}}
+{"time":"2026-11-09T15:20:46+00:00","host_id":"WIN11-LAB-02","table":"Event","event_id":104,"channel":"System","provider":"Microsoft-Windows-Eventlog","fields":{"Channel":"System","SubjectUserName":"labadmin"}}

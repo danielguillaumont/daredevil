@@ -1,0 +1,3 @@
+{"host_id":"WIN11-LAB-01","fqdn":"win11-lab-01.lab.daredevil.local","device_id":"c50d53eea83df1b979d3e5baaea6a987376d89a4","aad_device_id":"9f44932a-fed4-be66-c14e-e2a3ce7a91f4","ips":["10.20.0.21"],"kind":"laptop","tags":["daredevil-lab"]}
+{"host_id":"WIN11-LAB-02","fqdn":"win11-lab-02.lab.daredevil.local","device_id":"50f1ade1b8b1b274d8881d4bce40da8fa3d0cc97","aad_device_id":"a02985a2-5c11-2e20-38f1-b7578012d080","ips":["10.20.0.22"],"kind":"workstation","tags":["daredevil-lab"]}
+{"host_id":"SRV22-LAB-DC","fqdn":"srv22-lab-dc.lab.daredevil.local","device_id":"d8b0c390a91d86c58630410cb93624c933cbac14","aad_device_id":"7b4ec360-82c2-6f11-a53e-dd4565d5fc53","ips":["10.20.0.10"],"kind":"server","tags":["daredevil-lab"]}

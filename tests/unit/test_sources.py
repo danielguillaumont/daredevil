@@ -176,3 +176,30 @@ def test_open_source_selection(base_dir: Path) -> None:
     assert live.simulated is False
     with pytest.raises(ValueError, match="no telemetry source"):
         open_source(Settings())
+
+
+def test_mask_zeroes_senses_channels_and_drops_events(base_dir: Path, tmp_path: Path) -> None:
+    overlay = tmp_path / "masked"
+    overlay.mkdir()
+    (overlay / "manifest.yaml").write_text(
+        "name: masked\n"
+        f"start: '{T0.isoformat()}'\nend: '{(T0 + 4 * W).isoformat()}'\n"
+        "base: ../baseline\n"
+        "mask:\n"
+        f"  - {{host_id: WIN11-LAB-01, start: '{(T0 + W).isoformat()}',"
+        f" end: '{(T0 + 2 * W).isoformat()}', senses: [eventlog], tables: ['*']}}\n"
+        f"  - {{host_id: WIN11-LAB-01, start: '{(T0 + 2 * W).isoformat()}',"
+        f" end: '{(T0 + 3 * W).isoformat()}', senses: ['*']}}\n"
+        f"  - {{host_id: WIN11-LAB-01, start: '{T0.isoformat()}',"
+        f" end: '{(T0 + W).isoformat()}', senses: [sysmon]}}\n",
+        encoding="utf-8",
+    )
+    src = FixtureSource(overlay)
+    w1 = src.readings(T0 + W, T0 + 2 * W, host_id="WIN11-LAB-01", by_channel=True)
+    assert {r.channel: r.event_count for r in w1}["Security"] == 0
+    assert {r.channel: r.event_count for r in w1}["Microsoft-Windows-Sysmon/Operational"] == 5
+    w2 = src.readings(T0 + 2 * W, T0 + 3 * W, host_id="WIN11-LAB-01")
+    assert all(r.event_count == 0 for r in w2)
+    w0 = src.readings(T0, T0 + W, host_id="WIN11-LAB-01", by_channel=True)
+    assert {r.channel: r.event_count for r in w0}["Microsoft-Windows-Sysmon/Operational"] == 0
+    assert src.events(T0, T0 + 4 * W, host_id="WIN11-LAB-01") == []

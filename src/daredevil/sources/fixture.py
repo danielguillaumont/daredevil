@@ -41,6 +41,26 @@ class ExpectedFinding(BaseModel):
     min_severity: str | None = None
 
 
+class Mask(BaseModel):
+    """Silence part of the base fixture for one host and time span.
+
+    ``senses`` and ``channels`` zero those counts (``["*"]`` means every sense and channel);
+    masking a channel also removes its share from the owning sense total. ``tables`` drops base
+    events from those tables (``["*"]`` means all). This is how a scenario says "the laptop was
+    asleep" or "the EDR went quiet" without copying the whole baseline.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    host_id: str
+    start: datetime
+    end: datetime
+    senses: list[str] = Field(default_factory=list)
+    channels: list[str] = Field(default_factory=list)
+    tables: list[str] = Field(default_factory=list)
+    reason: str = ""
+
+
 class FixtureManifest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -51,6 +71,8 @@ class FixtureManifest(BaseModel):
     window_minutes: int = 15
     base: str | None = None
     simulated: bool = True
+    hunt_hours: float = Field(24.0, gt=0, description="Look-back used by scenario tests.")
+    mask: list[Mask] = Field(default_factory=list)
     expect: list[ExpectedFinding] = Field(default_factory=list)
     expect_absent: list[str] = Field(
         default_factory=list, description="Detection IDs that must not fire, or '*' for all."
@@ -100,6 +122,39 @@ def load_manifest(directory: Path) -> FixtureManifest:
     return FixtureManifest.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
+def _apply_mask(layer: _Layer, mask: Mask) -> None:
+    every = "*" in mask.senses
+    for (host_id, window), bucket in layer.counts.items():
+        if host_id != mask.host_id or not mask.start <= window < mask.end:
+            continue
+        if every:
+            for key in bucket:
+                bucket[key] = 0
+            continue
+        for channel in mask.channels:
+            removed = bucket.get(f"ch:{channel}", 0)
+            owner = channel_sense(channel)
+            bucket[owner] = max(0, bucket.get(owner, 0) - removed)
+            bucket[f"ch:{channel}"] = 0
+        for sense in mask.senses:
+            bucket[sense] = 0
+            if sense in ("eventlog", "sysmon"):
+                for key in bucket:
+                    if key.startswith("ch:") and channel_sense(key[3:]) == sense:
+                        bucket[key] = 0
+    if mask.tables:
+        drop_all = "*" in mask.tables
+        layer.events = [
+            e
+            for e in layer.events
+            if not (
+                e.host_id == mask.host_id
+                and mask.start <= e.time < mask.end
+                and (drop_all or e.table in mask.tables)
+            )
+        ]
+
+
 def _load_layer(directory: Path, seen: frozenset[Path] = frozenset()) -> _Layer:
     directory = directory.resolve()
     if directory in seen:
@@ -108,6 +163,8 @@ def _load_layer(directory: Path, seen: frozenset[Path] = frozenset()) -> _Layer:
     if manifest.base:
         layer = _load_layer(directory / manifest.base, seen | {directory})
         layer.manifest = manifest
+        for mask in manifest.mask:
+            _apply_mask(layer, mask)
     else:
         layer = _Layer(manifest)
     for row in _open_jsonl(directory, "hosts"):

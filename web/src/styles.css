@@ -1,22 +1,6 @@
 :root {
-  --bg: #09090c;
-  --panel: #121218;
-  --panel-2: #181820;
-  --line: #26262f;
-  --text: #e9e7ea;
-  --muted: #8b8994;
-  --red: #e5202e;
-  --red-dim: #7a1119;
-  --green: #2fbf71;
-  --amber: #f2a93b;
-  --grey: #464652;
-  --sev-critical: #ff2d3d;
-  --sev-high: #ff6b3d;
-  --sev-medium: #f2a93b;
-  --sev-low: #8bb3ff;
-  --sev-info: #8b8994;
   color-scheme: dark;
-  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   font-size: 15px;
   line-height: 1.45;
   color: var(--text);
@@ -30,7 +14,7 @@
 body {
   margin: 0;
   background:
-    radial-gradient(circle at 30% -10%, rgba(229, 32, 46, 0.12), transparent 45%),
+    radial-gradient(circle at 30% -10%, var(--glow-soft), transparent 45%),
     var(--bg);
   min-height: 100vh;
 }
@@ -40,7 +24,7 @@ pre,
 time,
 .num,
 .clock {
-  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
 }
 
 button {
@@ -61,6 +45,18 @@ button {
   gap: 24px;
   padding: 18px 28px;
   border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.brand-mark {
+  width: 44px;
+  height: 44px;
+  flex: none;
 }
 
 .brand h1 {
@@ -86,7 +82,7 @@ button {
 }
 
 .alarm-text {
-  color: var(--red);
+  color: var(--red-text);
   letter-spacing: 0.04em;
   animation: blink 1.6s ease-in-out infinite;
 }
@@ -151,12 +147,12 @@ button {
 
 .ring {
   fill: none;
-  stroke: #2a1a1d;
+  stroke: var(--red-grid);
   stroke-width: 1;
 }
 
 .crosshair {
-  stroke: #1f1a1c;
+  stroke: var(--grid);
   stroke-dasharray: 2 6;
 }
 
@@ -187,13 +183,13 @@ button {
 
 .host.selected .halo,
 .host:focus-visible .halo {
-  stroke: #ffffff33;
+  stroke: var(--sweep-edge);
   stroke-dasharray: 3 4;
 }
 
 .host .node {
   fill: var(--panel-2);
-  stroke: #33333d;
+  stroke: var(--ring);
 }
 
 .host .glyph {
@@ -239,7 +235,7 @@ button {
 .host.status-blinded .node {
   stroke: var(--red);
   stroke-width: 2;
-  fill: #2a0b10;
+  fill: var(--red-deep);
 }
 
 .seg {
@@ -328,14 +324,14 @@ button {
   height: 40px;
   border-radius: 50%;
   border: 1px solid var(--red);
-  background: #1d0b0e;
+  background: var(--red-wash);
   color: var(--red);
   font-size: 14px;
 }
 
 .play:hover {
   background: var(--red-dim);
-  color: #fff;
+  color: var(--white);
 }
 
 .clock {
@@ -358,7 +354,7 @@ button {
 }
 
 .axis {
-  stroke: #33333d;
+  stroke: var(--ring);
   stroke-width: 8;
   stroke-linecap: round;
 }
@@ -368,7 +364,7 @@ button {
 }
 
 .tick {
-  stroke: #44444f;
+  stroke: var(--ring-strong);
 }
 
 .tick-label {
@@ -412,12 +408,12 @@ button {
 }
 
 .cursor line {
-  stroke: #fff;
+  stroke: var(--white);
   stroke-width: 1.5;
 }
 
 .cursor circle {
-  fill: #fff;
+  fill: var(--white);
   stroke: var(--red);
   stroke-width: 3;
 }
@@ -449,7 +445,7 @@ button {
 
 .host-panel.status-blinded {
   border-color: var(--red);
-  box-shadow: 0 0 0 1px var(--red-dim), 0 0 32px rgba(229, 32, 46, 0.18);
+  box-shadow: 0 0 0 1px var(--red-dim), 0 0 32px var(--glow);
 }
 
 .pill {
@@ -475,7 +471,7 @@ button {
 }
 
 .pill.status-blinded {
-  color: #fff;
+  color: var(--white);
   background: var(--red);
   border-color: var(--red);
 }
@@ -518,7 +514,7 @@ button {
 
 .bar {
   height: 6px;
-  background: #22222a;
+  background: var(--panel-3);
   border-radius: 3px;
   overflow: hidden;
 }
@@ -554,11 +550,11 @@ button {
   margin-top: 10px;
   width: 100%;
   border: 1px solid var(--red);
-  background: #1d0b0e;
+  background: var(--red-wash);
   border-radius: 10px;
   padding: 10px;
   font-weight: 600;
-  color: #fff;
+  color: var(--white);
 }
 
 .case-button:hover {
@@ -607,7 +603,7 @@ button {
 .link {
   background: none;
   border: none;
-  color: var(--red);
+  color: var(--red-text);
   text-decoration: underline;
   padding: 0;
 }
@@ -621,7 +617,7 @@ button {
 .case-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(5, 5, 8, 0.82);
+  background: var(--scrim);
   backdrop-filter: blur(4px);
   display: flex;
   justify-content: center;
@@ -637,7 +633,7 @@ button {
   border: 1px solid var(--red-dim);
   border-radius: 16px;
   padding: 24px 28px;
-  box-shadow: 0 0 60px rgba(229, 32, 46, 0.15);
+  box-shadow: 0 0 60px var(--glow);
 }
 
 .case-head {
@@ -687,7 +683,7 @@ button {
   font-size: 15px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--red);
+  color: var(--red-text);
   margin: 8px 0;
 }
 
@@ -733,7 +729,7 @@ button {
 }
 
 .state-silent .state {
-  color: var(--red);
+  color: var(--red-text);
   font-weight: 700;
 }
 
@@ -759,7 +755,7 @@ button {
 }
 
 pre {
-  background: #0c0c11;
+  background: var(--panel-sunken);
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 10px;
@@ -854,7 +850,7 @@ pre {
 }
 
 .error {
-  color: var(--red);
+  color: var(--red-text);
 }
 
 /* ---- motion ---------------------------------------------------------------------------- */

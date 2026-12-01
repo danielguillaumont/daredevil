@@ -14,3 +14,8 @@ def test_tokens_json_matches_tokens_css() -> None:
     assert (
         json.loads((ROOT / "docs" / "brand" / "tokens.json").read_text(encoding="utf-8")) == tokens
     )
+
+
+def test_app_styles_use_tokens_only() -> None:
+    styles = (ROOT / "web" / "src" / "styles.css").read_text(encoding="utf-8")
+    assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\(", styles)

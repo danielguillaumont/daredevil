@@ -4,6 +4,7 @@ import { CaseView } from "./components/CaseView";
 import { EventFeed, HostPanel } from "./components/Panels";
 import { Radar } from "./components/Radar";
 import { Timeline } from "./components/Timeline";
+import markUrl from "./assets/logo-mark.svg";
 
 const FRAME_MS = 320;
 const DEFAULT_START = "12:00";
@@ -99,10 +100,13 @@ export function App() {
     <div className={`app${blinded.length ? " alarm" : ""}`}>
       <header className="top">
         <div className="brand">
-          <h1>
-            DARE<span>DEVIL</span>
-          </h1>
-          <p>Silence is a signal.</p>
+          <img className="brand-mark" src={markUrl} alt="" width={44} height={44} />
+          <div>
+            <h1>
+              DARE<span>DEVIL</span>
+            </h1>
+            <p>Silence is a signal.</p>
+          </div>
         </div>
         <div className="status-line" data-testid="status-line">
           {blinded.length > 0 ? (

@@ -178,8 +178,12 @@ path is tested with a scripted fake client only and has not called the real API 
 
 ## Kingpin: prove it, don't claim it
 
-Every detection gets a lab emulation that uses only built-in Windows tooling, saves state
-first and has a verified `revert.ps1`.
+Every detection has a lab emulation written for it. Each one saves state first, uses
+built-in Windows tooling and ships a `revert.ps1`. There are two exceptions: KP-DECEIVE-WSC
+replays recorded telemetry instead of registering a fake antivirus
+([ADR 0003](docs/decisions/0003-wsc-replay.md)), and KP-KILL-DRIVER needs a benign,
+self-built, test-signed driver, shipped as source only. No emulation or revert has run on a
+real host yet.
 
 **Lab evidence so far: 0 of 13 detections have been run in the lab.** The lab hasn't been
 built yet. Everything above is proven against fixtures only, which is why every offline
@@ -190,18 +194,21 @@ result says *simulated*.
 | [Lab](docs/scorecard.md) | Built only from evidence real runs wrote to [`docs/evidence/`](docs/evidence/README.md) | 0 of 13 run in lab |
 | [Simulated](docs/scorecard-simulated.md) | **SIMULATED — fixture replay, not lab evidence**: each detection's offline proof scenario | 13 of 13 detected |
 
-`daredevil kingpin all --host WIN11-LAB-02` runs the full loop for every technique: guard,
-Hyper-V checkpoint, `emulate.ps1` over PowerShell remoting, poll Sentinel for the expected
-alert, `revert.ps1`, restore the checkpoint, write evidence, regenerate the scorecard. The
-revert and the restore run even when the emulation or the polling fails.
+`daredevil kingpin all --host WIN11-LAB-02` is built to run the full loop for every
+technique: guard, Hyper-V checkpoint, `emulate.ps1` over PowerShell remoting, poll Sentinel
+for the expected alert, `revert.ps1`, restore the checkpoint, write evidence, regenerate the
+scorecard. The revert and the restore run even when the emulation or the polling fails. So
+far the runner is tested with a fake executor, a fake poller and fake clocks
+(⏳ LAB-PENDING).
 
 Safety is enforced in code, not by convention ([ADR 0009](docs/decisions/0009-kingpin-guard.md)):
 
 - Kingpin runs a technique only on a host that is in `kingpin.allowed_hosts` **and** carries
   the lab marker (`HKLM\SOFTWARE\Daredevil\Lab = 1` or the `daredevil-lab` device tag). It
   never targets the machine it runs on, and there is no `--force`.
-- It refuses techniques without a working `revert.ps1`, and logs every decision to
-  `kingpin/audit.jsonl`.
+- It refuses techniques without a `revert.ps1`, and logs every decision to
+  `kingpin/audit.jsonl`. On the host, every emulate and revert script checks the lab
+  computer name and the registry marker again before it changes anything.
 - No real vulnerable drivers, EDR killers or WFP-API tools. BYOVD is emulated with a benign,
   self-built test driver.
 - Lab scripts are checked by PSScriptAnalyzer and Pester tests that mock every

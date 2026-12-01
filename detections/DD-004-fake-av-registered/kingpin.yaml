@@ -1,0 +1,10 @@
+# KP-DECEIVE-WSC is a replay technique (ADR 0003): recorded telemetry is injected instead of
+# running third-party fake-AV code on a host.
+technique: KP-DECEIVE-WSC
+host: WIN11-LAB-01
+expect:
+  detection: DD-004
+  alert_name: "Daredevil DD-004 Fake AV registered in Security Center"
+  timeout_s: 1800
+offline:
+  scenario: wsc_fake

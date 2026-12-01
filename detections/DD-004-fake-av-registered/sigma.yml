@@ -1,0 +1,30 @@
+title: Non-Defender Antivirus Registered With Windows Security Center
+id: 39c93cdf-9282-4764-a06c-4b391f42af1f
+status: experimental
+description: >
+  Detects a product other than Microsoft Defender reporting itself to Windows Security Center as
+  an active antivirus. Windows then turns Defender Antivirus off by design. On fleets that only
+  run Defender, any such registration deserves a look. Daredevil's full rule additionally
+  requires the absence of a matching install, which Sigma cannot express (see README).
+references:
+  - https://github.com/danielguillaumont/daredevil/tree/main/detections/DD-004-fake-av-registered
+author: Daniel Guillaumont
+date: 2026-12-01
+tags:
+  - attack.t1562.001
+logsource:
+  product: windows
+  service: application
+detection:
+  selection:
+    Provider_Name: 'SecurityCenter'
+    EventID: 15
+    Data|contains: 'SECURITY_PRODUCT_STATE_ON'
+  filter_defender:
+    Data|contains:
+      - 'Windows Defender'
+      - 'Microsoft Defender Antivirus'
+  condition: selection and not filter_defender
+falsepositives:
+  - Legitimate third-party antivirus products (allow-list them by name)
+level: medium

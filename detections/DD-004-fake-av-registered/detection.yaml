@@ -1,0 +1,36 @@
+id: DD-004
+name: Fake AV registered in Security Center
+family: deceive
+module: tripwire
+severity: high
+attack: [T1562.001]
+status: experimental
+description: >
+  A product other than Microsoft Defender registered itself with Windows Security Center as an
+  active antivirus without a matching software install, and Defender stepped down. Registering
+  a fake AV makes Windows switch Defender Antivirus off by design, so no tampering alert fires.
+data_sources:
+  - Event (Application, source SecurityCenter 15; MsiInstaller 11707/1033 via AMA)
+  - Event (Microsoft-Windows-Windows Defender/Operational 5001, 5010, 5012 via AMA)
+requires: [ama]
+queries:
+  sentinel: sentinel.kql
+  defender: null
+  sigma: sigma.yml
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT15M
+  period: P1D
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: Defender reporting itself healthy after each boot (a normal week)
+    scenario: baseline
+  - description: A real antivirus installed by Windows Installer, then registered
+    scenario: av_install
+tests:
+  true_positive: [wsc_fake]
+references:
+  - https://learn.microsoft.com/en-us/defender-endpoint/microsoft-defender-antivirus-compatibility
+  - https://attack.mitre.org/techniques/T1562/001/

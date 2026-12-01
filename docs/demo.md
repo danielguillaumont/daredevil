@@ -63,7 +63,7 @@ fast to talk over. To step by hand, click the timeline (that pauses it) and use 
 | 0:00 | README headline | "Attackers don't fight EDR any more, they blind it: kill it, cut it off the network, feed it a lie, or erase what it wrote. The console then shows a quiet, healthy-looking device. Daredevil treats that silence as the signal." |
 | 0:20 | Tab 1 (12:45): three hosts, all rings green, the SIMULATED badge top right | "This is a replayed demo day, labelled SIMULATED: fixture data, not lab evidence. Each node is a host. The ring is six independent senses: EDR, Windows event log, Sysmon, network, DNS and identity. Green means each one is at its own baseline for that time of the week." |
 | 0:40 | Tab 2 (13:00): WIN11-LAB-01 greyed out, its panel says asleep | "That laptop just closed its lid. Every sense went quiet *together*, so it's asleep, and nothing fires. That's the false positive every 'agent stopped reporting' rule drowns in." |
-| 1:00 | Tab 3 (14:15): the DD-003 entry in the event feed, at 14:02 | "This is a replay of what Kingpin's KP-SILENCE-WFP emulation does to LAB-02: it adds WFP block filters for the Defender processes, the way EDRSilencer does. The sensor keeps running but can't phone home. Tripwire catches the filter being added: Security event 5447." |
+| 1:00 | Tab 3 (14:15): DD-003 at 14:02 in the Detections list, LAB-02 on alert | "This is a replay of what Kingpin's KP-SILENCE-WFP emulation does to LAB-02: it adds WFP block filters for the Defender processes, the way EDRSilencer does. The sensor keeps running but can't phone home. Tripwire catches the filter being added: Security event 5447." |
 | 1:20 | Tab 4 (14:45): LAB-02 pulses red, only its EDR segment is red | "Two full 15-minute windows later, Echolocation confirms it: the EDR is silent while the event log, Sysmon, network, DNS and identity all still see the host working. Same silence as the laptop, opposite meaning. That's DD-001, critical." |
 | 1:50 | Tab 4: click **Open case**, the Verdict case file | "Verdict writes the case file: the timeline, which senses disagreed, ATT&CK T1685, and containment. Look at the containment: isolate at the network layer and revoke the identity's sessions, *not* MDE device isolation, because the agent can't hear the command. Verdict only recommends; its tools are read-only. This one is the rule-based builder; with an API key, a model writes it under the same limits." |
 | 2:20 | `docs/scorecard.md` on GitHub | "Every detection has a reversible lab emulation written for it, with a revert script. None has run yet: the lab scorecard says 0 of 13 because the lab isn't built. The 13 of 13 you saw is fixture replay, and it's labelled SIMULATED everywhere." |
@@ -80,7 +80,7 @@ uv run daredevil demo --pace 2
 
 **Say:** "The web view sits on the same API, so here's the same story in the terminal:
 the radar, the laptop asleep, the WFP filter, DD-001, the case file and the scorecard."
-That takes about 20 seconds. If there's time left, `uv run daredevil verdict --demo` prints
+That takes about 15 seconds. If there's time left, `uv run daredevil verdict --demo` prints
 the full case file.
 
 ## Likely questions

@@ -374,6 +374,14 @@ Every phase ends with a gate. Don't start the next phase until the gate passes. 
 - [x] DD-012 + KP-ERASE-ETW
 - [x] Kingpin full loop `kingpin all` + scorecard + badge
 - **Gate:** 13 of 13 detected in the lab; no DD-001 findings on 48 h of normal lab activity with laptops sleeping and rebooting. Tag `v0.3.0`.
+  - Gate (offline): ✅ all 13 detections pass their true-positive and every listed false-positive scenario (`tests/unit/test_detections.py`), including DD-001 `blinded_wfp`, `byovd`, `dns_sinkhole` / `laptop_sleep`, `reboot_lag`, `vpn_ip_reuse`, `svc_stop`; DD-007 `byovd` / `vendor_driver_update`; DD-012 `etw_quiet`, `svc_stop` / `laptop_sleep`, `reboot_lag`, `service_restart`.
+  - Gate (offline): ✅ the generated 48 h normal fixture `normal_48h` (overnight sleep, lunch-break sleep, VPN drop, two patch reboots) produces zero DD-001 findings, and zero findings of any kind.
+  - Gate (offline): ✅ all 11 Kingpin techniques have `emulate.ps1` + `revert.ps1` (KP-DECEIVE-WSC: replay), PSScriptAnalyzer clean, 107 mocked Pester tests green; the `kingpin run|all` loop is tested end to end with fake executor and poller (guard refusal touches nothing; revert and checkpoint restore run after any failure).
+  - Gate (offline): ✅ `daredevil kingpin scorecard --simulated`: 13 of 13 detected (**SIMULATED — fixture replay, not lab evidence**). The lab scorecard says 0 of 13 run in lab.
+- [ ] ⏳ LAB-PENDING: 13 of 13 detected in the lab (lab evidence today: 0 of 13); `daredevil kingpin all --host WIN11-LAB-02`, ingest the KP-DECEIVE-WSC replay, and build, test-sign and register ddtest.sys for KP-KILL-DRIVER
+- [ ] ⏳ LAB-PENDING: no DD-001 findings on 48 h of real lab activity with the VMs sleeping and rebooting (today: proven on the generated `normal_48h` fixture only)
+- [ ] ⏳ LAB-PENDING: resolve `// VERIFY-IN-LAB` markers in DD-001 (DeviceNetworkInfo IP claims, ASIM network/DNS source IPs, SigninLogs device names, sensor health values), DD-007 (Sysmon 6 hash format, DriverLoad SHA256), DD-012 (`EventLog` channel names for AMA rows) and `kingpin/lab.py` (Copy-Item -ToSession, alert entity matching)
+- [ ] ⏳ LIVE-PENDING: upload the `DaredevilDriverIntel` watchlist (`daredevil scent watchlist`) and confirm Defender's `externaldata` reaches the LOLDrivers CSV
 
 ### Phase 4 (v1.0) — Fight back
 - [ ] FastAPI `radar/api.py`

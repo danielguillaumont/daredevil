@@ -48,3 +48,26 @@ az deployment group create  -g <rg> -f deploy/main.bicep -p workspaceName=<ws> m
 
 `az bicep build` passes in CI. A real `what-if`/`create` against a Sentinel workspace is
 **LIVE-PENDING** until a lab workspace exists.
+
+## Least privilege for Daredevil itself
+
+Whoever holds Daredevil's identity can read what Daredevil reads. In v1 that was "the
+workspace". [`roles/daredevil-reader.json`](roles/daredevil-reader.json) is a custom Azure
+role that can query only the tables Daredevil's detections and Verdict read (table-level
+RBAC, `Microsoft.OperationalInsights/workspaces/query/<Table>/read`), plus reading
+watchlists. A unit test keeps it in step with the tables the code queries.
+
+```bash
+# Put your resource group into AssignableScopes first.
+az role definition create --role-definition deploy/roles/daredevil-reader.json
+az role assignment create --assignee <daredevil-identity> --role "Daredevil Reader" \
+  --scope /subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>
+```
+
+- ASIM parsers (`_Im_NetworkSession`, `_Im_Dns`) read the tables behind them. Add those
+  tables (for example your firewall's `CommonSecurityLog` source) to the role.
+- Give the identity that **deploys** Daredevil (`daredevil deploy sentinel`) a separate,
+  time-bound role, and list it in `tamper.approved_callers` so its changes don't raise DD-015.
+- Every KQL statement Daredevil sends is logged, hash-chained, to `audit/queries.jsonl`
+  (`daredevil audit verify`). `// VERIFY-IN-LAB`: table-level read actions for `Device*`
+  tables that arrive through the Defender XDR connector.

@@ -1,0 +1,36 @@
+{
+  "Name": "Daredevil Reader",
+  "IsCustom": true,
+  "Description": "Least-privilege read for Daredevil: query only the tables its detections and Verdict read, nothing else in the workspace. Assign at the workspace scope. See deploy/README.md.",
+  "Actions": [
+    "Microsoft.OperationalInsights/workspaces/read",
+    "Microsoft.OperationalInsights/workspaces/query/read",
+    "Microsoft.OperationalInsights/workspaces/query/AzureActivity/read",
+    "Microsoft.OperationalInsights/workspaces/query/CommonSecurityLog/read",
+    "Microsoft.OperationalInsights/workspaces/query/DeviceEvents/read",
+    "Microsoft.OperationalInsights/workspaces/query/DeviceFileEvents/read",
+    "Microsoft.OperationalInsights/workspaces/query/DeviceImageLoadEvents/read",
+    "Microsoft.OperationalInsights/workspaces/query/DeviceInfo/read",
+    "Microsoft.OperationalInsights/workspaces/query/DeviceNetworkEvents/read",
+    "Microsoft.OperationalInsights/workspaces/query/DeviceNetworkInfo/read",
+    "Microsoft.OperationalInsights/workspaces/query/DeviceProcessEvents/read",
+    "Microsoft.OperationalInsights/workspaces/query/DeviceRegistryEvents/read",
+    "Microsoft.OperationalInsights/workspaces/query/DnsEvents/read",
+    "Microsoft.OperationalInsights/workspaces/query/Event/read",
+    "Microsoft.OperationalInsights/workspaces/query/Heartbeat/read",
+    "Microsoft.OperationalInsights/workspaces/query/IdentityLogonEvents/read",
+    "Microsoft.OperationalInsights/workspaces/query/SecurityAlert/read",
+    "Microsoft.OperationalInsights/workspaces/query/SecurityEvent/read",
+    "Microsoft.OperationalInsights/workspaces/query/SentinelAudit/read",
+    "Microsoft.OperationalInsights/workspaces/query/SentinelHealth/read",
+    "Microsoft.OperationalInsights/workspaces/query/SigninLogs/read",
+    "Microsoft.OperationalInsights/workspaces/query/Watchlist/read",
+    "Microsoft.SecurityInsights/watchlists/read"
+  ],
+  "NotActions": [],
+  "DataActions": [],
+  "NotDataActions": [],
+  "AssignableScopes": [
+    "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/<your-resource-group>"
+  ]
+}

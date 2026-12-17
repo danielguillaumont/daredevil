@@ -148,3 +148,7 @@ links, BYOI, BYOEDR, BTR), because the project never ships EDR-killing tools.
 - A generic NDJSON source, so any SIEM export (Splunk, Elastic, Chronicle) can be replayed.
 - A container image, release SBOM (CycloneDX) and build provenance attestations.
 - A final build report covering v2 to v10.
+- Shipped 2026-12-17 ([ADR 0022](docs/decisions/0022-platform.md),
+  [docs/platform.md](docs/platform.md), [build report](docs/BUILD_REPORT.md)). Vendor profiles
+  cover CrowdStrike, SentinelOne, Sophos and Elastic (Trellix and others are in the catalog);
+  the generic source reads ECS and Splunk exports.

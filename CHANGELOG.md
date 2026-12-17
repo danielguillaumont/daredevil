@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [10.0.0] - 2026-12-17
+
+"Platform": Daredevil for any EDR and any SIEM export, shipped with an SBOM and provenance
+([ADR 0022](docs/decisions/0022-platform.md), [docs/platform.md](docs/platform.md)).
+
+### Added
+- EDR vendor profiles (`edr.profile`, `daredevil profiles`, `hunt --profile`): mde,
+  crowdstrike, sentinelone, sophos, elastic. Detections carry `edr_scope` (`any` or
+  `defender`); Defender-only rules are skipped and listed as not applicable.
+- CrowdStrike Falcon and Sophos in the security product catalog (sourced or VERIFY-IN-LAB).
+- Generic NDJSON source: `--offline` reads a folder of SIEM exports through a mapping (`ecs`,
+  `splunk` or your own) plus summary rows for history. `daredevil export ndjson` writes any
+  fixture in that shape.
+- Gate export `tests/fixtures/ndjson/falcon_blinded`: a Falcon estate exported from Elastic.
+- Dockerfile and a CI job that builds and smoke-tests the image.
+- Release: wheel, sdist and a CycloneDX SBOM attached; build provenance attested for every
+  asset and for the GHCR image (`gh attestation verify`).
+- Build report for v2 to v10 (`docs/BUILD_REPORT.md`); threat model T14.
+
 ## [9.0.0] - 2026-12-17
 
 "Agentic SOC": agents can ask Daredevil, and Verdict holds up when the telemetry talks back

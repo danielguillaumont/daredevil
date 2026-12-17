@@ -1,0 +1,12 @@
+**/__pycache__
+**/*.pyc
+.git
+.venv
+.mypy_cache
+.ruff_cache
+.pytest_cache
+web/node_modules
+web/dist
+dist
+dist-release
+audit

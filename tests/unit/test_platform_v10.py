@@ -252,3 +252,25 @@ def test_ndjson_config_window(tmp_path: Path) -> None:
     src = NdjsonSource(tmp_path, NdjsonConfig(window_minutes=60))
     assert src.window_minutes == 60
     assert src.time_range()[0] == datetime(2026, 11, 9, 10, tzinfo=UTC)
+
+
+# --------------------------------------------------------------------------- supply chain
+
+
+def test_container_image_carries_what_offline_mode_needs() -> None:
+    root = FIXTURES.parents[1]
+    dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
+    for path in ("detections", "tests/fixtures", "lab/emulations", "evals", "pyproject.toml"):
+        assert f" {path}" in dockerfile, path
+    assert "USER daredevil" in dockerfile
+    assert "uv sync --locked --no-dev" in dockerfile
+
+
+def test_release_attaches_sbom_and_attests_provenance() -> None:
+    release = (FIXTURES.parents[1] / ".github" / "workflows" / "release.yml").read_text(
+        encoding="utf-8"
+    )
+    assert release.count("uses: actions/attest@v4") == 4
+    assert "cyclonedx-py environment" in release
+    assert "push-to-registry: true" in release
+    assert "id-token: write" in release

@@ -16,7 +16,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -297,6 +297,100 @@ class RecordedConfig(BaseModel):
     timeout_s: int = Field(120, gt=0, description="Per download.")
 
 
+GROUP_SECTIONS = ("heartbeat", "tripwire", "blinding", "echolocation", "scent")
+"""Settings sections a host group may override. Everything else is global."""
+
+
+class HostGroupMatch(BaseModel):
+    """Which hosts belong to a group. A host matches when any list matches it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    hosts: list[str] = Field(default_factory=list, description="Host ID globs, e.g. SRV-*.")
+    kinds: list[Literal["workstation", "laptop", "server"]] = Field(default_factory=list)
+    tags: list[str] = Field(default_factory=list, description="Any of these host tags.")
+
+
+class HostGroup(BaseModel):
+    """Hosts that need their own thresholds (servers stricter than laptops). First match wins."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(pattern=r"^[a-z0-9][a-z0-9_\-]*$")
+    match: HostGroupMatch
+    overrides: dict[str, dict[str, Any]] = Field(
+        default_factory=dict, description=f"Only these sections: {', '.join(GROUP_SECTIONS)}."
+    )
+
+    @field_validator("overrides")
+    @classmethod
+    def _known_sections(cls, value: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+        unknown = sorted(set(value) - set(GROUP_SECTIONS))
+        if unknown:
+            raise ValueError(f"host groups can't override {', '.join(unknown)}")
+        return value
+
+
+class WebhookOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    format: Literal["generic", "slack", "teams"] = "generic"
+    url_env: str = Field(
+        description="Environment variable holding the URL: webhook URLs are secrets."
+    )
+    timeout_s: int = Field(10, gt=0)
+
+
+class SyslogOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    host: str
+    port: int = Field(514, gt=0, lt=65536)
+    protocol: Literal["udp", "tcp"] = "udp"
+    format: Literal["cef", "rfc5424"] = "cef"
+
+
+class OutputsConfig(BaseModel):
+    jsonl: Path | None = Field(None, description="Append every alert as one JSON line.")
+    webhooks: list[WebhookOutput] = Field(default_factory=list)
+    syslog: list[SyslogOutput] = Field(default_factory=list)
+
+
+class WatchConfig(BaseModel):
+    """`daredevil watch` (BUILD_PLAN Phase 8): hunt on a schedule, alert once per incident."""
+
+    interval_minutes: int = Field(15, gt=0)
+    lookback_hours: float = Field(24.0, gt=0, description="Hunt window each run.")
+    max_lookback_days: int = Field(
+        7, gt=0, description="Open incidents keep the window back to their start, up to this."
+    )
+    state: Path = Field(Path("state/watch.sqlite"), description="SQLite state store.")
+    resolve_after_minutes: int = Field(
+        60, gt=0, description="An incident not seen for this long is resolved."
+    )
+    escalate_after_minutes: list[int] = Field(
+        default_factory=lambda: [60, 240],
+        description="Each step the incident has lasted raises its severity one level.",
+    )
+    heartbeat_minutes: int = Field(
+        60, gt=0, description="Watch emits its own heartbeat alert this often."
+    )
+    fail_on: Literal["low", "medium", "high", "critical"] = Field(
+        "high", description="`watch --once` exits 4 when an open incident is this severe."
+    )
+    max_delivery_attempts: int = Field(5, gt=0, description="Then the alert is dropped.")
+    outputs: OutputsConfig = Field(default_factory=OutputsConfig)
+
+    @field_validator("escalate_after_minutes")
+    @classmethod
+    def _ascending(cls, value: list[int]) -> list[int]:
+        if value != sorted(set(value)) or any(v <= 0 for v in value):
+            raise ValueError("escalate_after_minutes must be positive and ascending")
+        return value
+
+
 class LiveConfig(BaseModel):
     workspace_id: str | None = None
     timespan_hours: float = Field(24.0 * 8, gt=0)
@@ -351,6 +445,8 @@ class Settings(BaseSettings):
     tamper: TamperConfig = Field(default_factory=TamperConfig)
     audit: AuditConfig = Field(default_factory=AuditConfig)
     api: ApiConfig = Field(default_factory=ApiConfig)
+    watch: WatchConfig = Field(default_factory=WatchConfig)
+    host_groups: list[HostGroup] = Field(default_factory=list)
     maintenance_windows: list[MaintenanceWindow] = Field(default_factory=list)
     suppressions: list[Suppression] = Field(default_factory=list)
     ignore_tag: str = Field(
@@ -358,7 +454,7 @@ class Settings(BaseSettings):
         description="Watched for, not obeyed: a host carrying this tag raises DD-014.",
     )
 
-    @field_validator("maintenance_windows", "suppressions", mode="before")
+    @field_validator("maintenance_windows", "suppressions", "host_groups", mode="before")
     @classmethod
     def _none_is_empty(cls, value: Any) -> Any:
         return [] if value is None else value

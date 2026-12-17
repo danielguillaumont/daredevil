@@ -2866,7 +2866,9 @@ def write_scenario(out: Path, sc: Scenario) -> None:
         _dump_jsonl(target / "telemetry.jsonl", sc.telemetry)
     if sc.inventory:
         lines = ["host,owner,os", *(f"{name},it-ops,Windows" for name in sc.inventory)]
-        (target / "inventory.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        (target / "inventory.csv").write_text(
+            "\n".join(lines) + "\n", encoding="utf-8", newline="\n"
+        )
     for stem, rows in (
         ("hosts", sc.hosts),
         ("identities", sc.identities),

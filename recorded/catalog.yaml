@@ -1,0 +1,111 @@
+# Public attack recordings, pinned by URL (at a commit) and SHA-256.
+# `daredevil recorded run` downloads each one on demand (nothing is stored in this repository),
+# refuses a file whose hash differs, hunts it with every detection and writes
+# docs/scorecard-recorded.{md,json}. Licences are the recording authors'.
+
+recordings:
+  - id: otrf-auditpol-modified
+    title: "Audit policy weakened with auditpol"
+    source: OTRF Security-Datasets
+    licence: MIT
+    url: https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/defense_evasion/host/auditpol_system_user_auditpolicy_modification.zip
+    sha256: 5eb1776e7e9f79060a87ed9efcce0eebbab7940f8f51db8b2d67368c64e2187d
+    format: otrf
+    attack: [T1685.001]
+    expect: [DD-010]
+    notes: "OTRF clears the System log (104) before each recording, so DD-009 also fires; that is a real log clear, not a false positive."
+  - id: otrf-eventlog-disabled-set-service
+    title: "EventLog service disabled with Set-Service"
+    source: OTRF Security-Datasets
+    licence: MIT
+    url: https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/defense_evasion/host/psh_disable_eventlog_service_startuptype_modification.zip
+    sha256: aaf99c001735e37dcf64206d369114087f0bd239f9d5c477a44f6d0d4cbce85a
+    format: otrf
+    attack: [T1685.001]
+    expect: [DD-008]
+    notes: "services.exe writes the change, so System 7040 reports it (DD-008), and DD-025 rightly leaves it to DD-008."
+  - id: otrf-eventlog-disabled-reg-exe
+    title: "EventLog service disabled by writing its Start value with reg.exe"
+    source: OTRF Security-Datasets
+    licence: MIT
+    url: https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/defense_evasion/host/cmd_disable_eventlog_service_startuptype_modification_via_registry.zip
+    sha256: 4312946d5bb0883e691da3b1130d4179b951a413278b450a75c05d56a2858a1a
+    format: otrf
+    attack: [T1685.001, T1112]
+    expect: [DD-025]
+    notes: "No System 7040: v3 missed this. Found by this catalog; DD-025 added in v4."
+  - id: otrf-eventlog-disabled-reg-payload
+    title: "EventLog service disabled by a payload writing its Start value"
+    source: OTRF Security-Datasets
+    licence: MIT
+    url: https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/defense_evasion/host/reg_disable_eventlog_service_startuptype_modification_via_registry.zip
+    sha256: d79d5a13fbb1e7957d748955a1be5c68294e58d322b76e41393d6987fe769656
+    format: otrf
+    attack: [T1685.001, T1112]
+    expect: [DD-025]
+    notes: "Same as above, written by a payload instead of reg.exe."
+  - id: otrf-minint-reg-exe
+    title: "Event logging stopped by creating the MiniNt key with reg.exe"
+    source: OTRF Security-Datasets
+    licence: MIT
+    url: https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/defense_evasion/host/cmd_stop_event_logging_controlset_minint_key.zip
+    sha256: 564715635a46a0eae5985e770e1ef01cf33aac170652aca3b8a388ea9eb27c23
+    format: otrf
+    attack: [T1685.001, T1112]
+    expect: [DD-025]
+  - id: otrf-minint-payload
+    title: "Event logging stopped by a payload creating the MiniNt key"
+    source: OTRF Security-Datasets
+    licence: MIT
+    url: https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/defense_evasion/host/psh_stop_event_logging_controlset_minint_key.zip
+    sha256: 88e1a3618f286d3ee41682dafaea28bd8932d8e053e648db0e016deef7457082
+    format: otrf
+    attack: [T1685.001, T1112]
+    expect: [DD-025]
+  - id: otrf-cmdline-logging-off
+    title: "Command lines removed from process creation events"
+    source: OTRF Security-Datasets
+    licence: MIT
+    url: https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/defense_evasion/host/reg_cmd_process_commandline_logging_disabled.zip
+    sha256: 59ba811e1d268916b8ef0b65d0cd8ae3ffde0bb59a680ae72d8740eb36cd9b67
+    format: otrf
+    attack: [T1685.001, T1112]
+    expect: [DD-025]
+    notes: "DD-009 also fires on the log clear OTRF runs before recording."
+  - id: otrf-security-log-redirected
+    title: "Security log redirected to another file with wevtutil"
+    source: OTRF Security-Datasets
+    licence: MIT
+    url: https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/defense_evasion/host/cmd_wevtutil_modify_security_eventlog_path.zip
+    sha256: 2ea34cf2d3526e30f9fe004fc4f53f8a04d8e6885e697d77c44102567279ac67
+    format: otrf
+    attack: [T1685.001]
+    expect: [DD-025]
+  - id: evtx-security-log-cleared
+    title: "Security log cleared (1102)"
+    source: EVTX-ATTACK-SAMPLES (sbousseaden)
+    licence: GPL-3.0
+    url: https://raw.githubusercontent.com/sbousseaden/EVTX-ATTACK-SAMPLES/4ceed2f4706daf601c212a8f91c113dd85349a2c/Defense%20Evasion/DE_1102_security_log_cleared.evtx
+    sha256: a0615707b547a2ac254688fd725c3c590f62440fc9b7947c2843dd40498a39e8
+    format: evtx
+    attack: [T1685.005]
+    expect: [DD-009]
+  - id: evtx-system-log-cleared
+    title: "System log cleared (104)"
+    source: EVTX-ATTACK-SAMPLES (sbousseaden)
+    licence: GPL-3.0
+    url: https://raw.githubusercontent.com/sbousseaden/EVTX-ATTACK-SAMPLES/4ceed2f4706daf601c212a8f91c113dd85349a2c/Defense%20Evasion/DE_104_system_log_cleared.evtx
+    sha256: 5579cdca073ee4864ea82d656aa2d25400b5c1e85b8e688db5d85f6dc558c2af
+    format: evtx
+    attack: [T1685.005]
+    expect: [DD-009]
+  - id: evtx-byovd-tdl-dummy-driver
+    title: "Driver signature enforcement bypassed with a vulnerable driver (TDL)"
+    source: EVTX-ATTACK-SAMPLES (sbousseaden)
+    licence: GPL-3.0
+    url: https://raw.githubusercontent.com/sbousseaden/EVTX-ATTACK-SAMPLES/4ceed2f4706daf601c212a8f91c113dd85349a2c/Defense%20Evasion/DSE_bypass_BYOV_TDL_dummydriver_sysmon_6_7_13.evtx
+    sha256: 1162521cb06986ddef24bff7c044b05d63f37ea8faeaa6acd8cc2529b05c7618
+    format: evtx
+    attack: [T1068, T1685]
+    expect: [DD-007]
+    notes: "The vulnerable driver's hash is on LOLDrivers; only the hash is read, the driver is never downloaded."

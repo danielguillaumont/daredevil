@@ -287,6 +287,16 @@ class KingpinConfig(BaseModel):
     )
 
 
+class RecordedConfig(BaseModel):
+    """Public attack recordings (BUILD_PLAN Phase 7): the RECORDED evidence tier."""
+
+    catalog: Path = Field(Path("recorded/catalog.yaml"), description="Pinned recordings.")
+    cache_dir: Path = Field(
+        Path("~/.cache/daredevil/recorded"), description="Downloads, checked by SHA-256."
+    )
+    timeout_s: int = Field(120, gt=0, description="Per download.")
+
+
 class LiveConfig(BaseModel):
     workspace_id: str | None = None
     timespan_hours: float = Field(24.0 * 8, gt=0)
@@ -335,6 +345,7 @@ class Settings(BaseSettings):
     hunt: HuntConfig = Field(default_factory=HuntConfig)
     kingpin: KingpinConfig = Field(default_factory=KingpinConfig)
     live: LiveConfig = Field(default_factory=LiveConfig)
+    recorded: RecordedConfig = Field(default_factory=RecordedConfig)
     verdict: VerdictConfig = Field(default_factory=VerdictConfig)
     paths: PathsConfig = Field(default_factory=PathsConfig)
     tamper: TamperConfig = Field(default_factory=TamperConfig)

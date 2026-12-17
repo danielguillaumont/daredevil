@@ -1,6 +1,6 @@
 [project]
 name = "daredevil"
-version = "3.0.0"
+version = "4.0.0"
 description = "Detect attacks that blind EDR by treating silence as a signal and cross-checking independent telemetry senses."
 readme = "README.md"
 license = "Apache-2.0"
@@ -32,6 +32,11 @@ dependencies = [
 
 [project.scripts]
 daredevil = "daredevil.cli:app"
+
+[project.optional-dependencies]
+evtx = [
+    "python-evtx>=0.8",
+]
 
 [build-system]
 requires = ["hatchling"]

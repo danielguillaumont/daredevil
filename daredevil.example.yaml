@@ -92,6 +92,11 @@ kingpin:
   hyperv_host: null
   require_registry_marker: true   # a device tag alone is not a lab marker (a local admin can set one)
 
+recorded:                       # v4: public attack recordings (RECORDED evidence tier)
+  catalog: recorded/catalog.yaml
+  cache_dir: ~/.cache/daredevil/recorded
+  timeout_s: 120
+
 live:
   workspace_id: null            # set via DAREDEVIL_WORKSPACE_ID, not in a committed file
   timespan_hours: 192.0

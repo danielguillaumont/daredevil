@@ -1,0 +1,239 @@
+{
+  "mode": "recorded",
+  "note": "RECORDED: public recordings made by someone else, replayed offline. Not our lab, not synthetic.",
+  "recordings": 11,
+  "detections_proven": [
+    "DD-007",
+    "DD-008",
+    "DD-009",
+    "DD-010",
+    "DD-025"
+  ],
+  "rows": [
+    {
+      "id": "otrf-auditpol-modified",
+      "title": "Audit policy weakened with auditpol",
+      "source": "OTRF Security-Datasets",
+      "licence": "MIT",
+      "url": "https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/defense_evasion/host/auditpol_system_user_auditpolicy_modification.zip",
+      "events": 13645,
+      "expect": [
+        "DD-010"
+      ],
+      "fired": [
+        "DD-010"
+      ],
+      "missed": [],
+      "extra": [
+        "DD-009"
+      ],
+      "hosts": [
+        "PEDRO-COMPUTER"
+      ],
+      "notes": "OTRF clears the System log (104) before each recording, so DD-009 also fires; that is a real log clear, not a false positive."
+    },
+    {
+      "id": "otrf-eventlog-disabled-set-service",
+      "title": "EventLog service disabled with Set-Service",
+      "source": "OTRF Security-Datasets",
+      "licence": "MIT",
+      "url": "https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/defense_evasion/host/psh_disable_eventlog_service_startuptype_modification.zip",
+      "events": 6563,
+      "expect": [
+        "DD-008"
+      ],
+      "fired": [
+        "DD-008"
+      ],
+      "missed": [],
+      "extra": [],
+      "hosts": [
+        "PEDRO01"
+      ],
+      "notes": "services.exe writes the change, so System 7040 reports it (DD-008), and DD-025 rightly leaves it to DD-008."
+    },
+    {
+      "id": "otrf-eventlog-disabled-reg-exe",
+      "title": "EventLog service disabled by writing its Start value with reg.exe",
+      "source": "OTRF Security-Datasets",
+      "licence": "MIT",
+      "url": "https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/defense_evasion/host/cmd_disable_eventlog_service_startuptype_modification_via_registry.zip",
+      "events": 7491,
+      "expect": [
+        "DD-025"
+      ],
+      "fired": [
+        "DD-025"
+      ],
+      "missed": [],
+      "extra": [],
+      "hosts": [
+        "PEDRO01"
+      ],
+      "notes": "No System 7040: v3 missed this. Found by this catalog; DD-025 added in v4."
+    },
+    {
+      "id": "otrf-eventlog-disabled-reg-payload",
+      "title": "EventLog service disabled by a payload writing its Start value",
+      "source": "OTRF Security-Datasets",
+      "licence": "MIT",
+      "url": "https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/defense_evasion/host/reg_disable_eventlog_service_startuptype_modification_via_registry.zip",
+      "events": 3872,
+      "expect": [
+        "DD-025"
+      ],
+      "fired": [
+        "DD-025"
+      ],
+      "missed": [],
+      "extra": [],
+      "hosts": [
+        "PEDRO01"
+      ],
+      "notes": "Same as above, written by a payload instead of reg.exe."
+    },
+    {
+      "id": "otrf-minint-reg-exe",
+      "title": "Event logging stopped by creating the MiniNt key with reg.exe",
+      "source": "OTRF Security-Datasets",
+      "licence": "MIT",
+      "url": "https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/defense_evasion/host/cmd_stop_event_logging_controlset_minint_key.zip",
+      "events": 5778,
+      "expect": [
+        "DD-025"
+      ],
+      "fired": [
+        "DD-025"
+      ],
+      "missed": [],
+      "extra": [],
+      "hosts": [
+        "PEDRO01"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "otrf-minint-payload",
+      "title": "Event logging stopped by a payload creating the MiniNt key",
+      "source": "OTRF Security-Datasets",
+      "licence": "MIT",
+      "url": "https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/defense_evasion/host/psh_stop_event_logging_controlset_minint_key.zip",
+      "events": 6367,
+      "expect": [
+        "DD-025"
+      ],
+      "fired": [
+        "DD-025"
+      ],
+      "missed": [],
+      "extra": [],
+      "hosts": [
+        "PEDRO01"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "otrf-cmdline-logging-off",
+      "title": "Command lines removed from process creation events",
+      "source": "OTRF Security-Datasets",
+      "licence": "MIT",
+      "url": "https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/defense_evasion/host/reg_cmd_process_commandline_logging_disabled.zip",
+      "events": 8705,
+      "expect": [
+        "DD-025"
+      ],
+      "fired": [
+        "DD-025"
+      ],
+      "missed": [],
+      "extra": [
+        "DD-009"
+      ],
+      "hosts": [
+        "PEDRO-COMPUTER"
+      ],
+      "notes": "DD-009 also fires on the log clear OTRF runs before recording."
+    },
+    {
+      "id": "otrf-security-log-redirected",
+      "title": "Security log redirected to another file with wevtutil",
+      "source": "OTRF Security-Datasets",
+      "licence": "MIT",
+      "url": "https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/defense_evasion/host/cmd_wevtutil_modify_security_eventlog_path.zip",
+      "events": 25208,
+      "expect": [
+        "DD-025"
+      ],
+      "fired": [
+        "DD-025"
+      ],
+      "missed": [],
+      "extra": [],
+      "hosts": [
+        "DESKTOP-CQF82L6"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "evtx-security-log-cleared",
+      "title": "Security log cleared (1102)",
+      "source": "EVTX-ATTACK-SAMPLES (sbousseaden)",
+      "licence": "GPL-3.0",
+      "url": "https://raw.githubusercontent.com/sbousseaden/EVTX-ATTACK-SAMPLES/4ceed2f4706daf601c212a8f91c113dd85349a2c/Defense%20Evasion/DE_1102_security_log_cleared.evtx",
+      "events": 112,
+      "expect": [
+        "DD-009"
+      ],
+      "fired": [
+        "DD-009"
+      ],
+      "missed": [],
+      "extra": [],
+      "hosts": [
+        "PC01"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "evtx-system-log-cleared",
+      "title": "System log cleared (104)",
+      "source": "EVTX-ATTACK-SAMPLES (sbousseaden)",
+      "licence": "GPL-3.0",
+      "url": "https://raw.githubusercontent.com/sbousseaden/EVTX-ATTACK-SAMPLES/4ceed2f4706daf601c212a8f91c113dd85349a2c/Defense%20Evasion/DE_104_system_log_cleared.evtx",
+      "events": 1,
+      "expect": [
+        "DD-009"
+      ],
+      "fired": [
+        "DD-009"
+      ],
+      "missed": [],
+      "extra": [],
+      "hosts": [
+        "PC01"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "evtx-byovd-tdl-dummy-driver",
+      "title": "Driver signature enforcement bypassed with a vulnerable driver (TDL)",
+      "source": "EVTX-ATTACK-SAMPLES (sbousseaden)",
+      "licence": "GPL-3.0",
+      "url": "https://raw.githubusercontent.com/sbousseaden/EVTX-ATTACK-SAMPLES/4ceed2f4706daf601c212a8f91c113dd85349a2c/Defense%20Evasion/DSE_bypass_BYOV_TDL_dummydriver_sysmon_6_7_13.evtx",
+      "events": 8,
+      "expect": [
+        "DD-007"
+      ],
+      "fired": [
+        "DD-007"
+      ],
+      "missed": [],
+      "extra": [],
+      "hosts": [
+        "MSEDGEWIN10"
+      ],
+      "notes": "The vulnerable driver's hash is on LOLDrivers; only the hash is read, the driver is never downloaded."
+    }
+  ],
+  "total_detections": 25
+}

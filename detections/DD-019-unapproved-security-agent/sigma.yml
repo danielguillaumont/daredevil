@@ -1,0 +1,32 @@
+title: Process of an Unapproved Security Product Started
+id: 5600ccf8-a590-457b-94ec-50c5c9dbaaa0
+status: experimental
+description: >
+  Detects a process of a security product your organisation does not run. A second, attacker
+  installed security agent can block or remove the approved one ("bring your own EDR"). Edit
+  the list to the products you do not run.
+references:
+  - https://www.akamai.com/blog/security-research/2026/aug/bring-your-own-edr-turn-commercial-edr-trojan-horse
+  - https://github.com/danielguillaumont/daredevil/tree/main/detections/DD-019-unapproved-security-agent
+author: Daniel Guillaumont
+date: 2026-12-17
+tags:
+  - attack.defense-impairment
+  - attack.persistence
+  - attack.t1685
+  - attack.t1543.003
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+      - '\elastic-agent.exe'
+      - '\elastic-endpoint.exe'
+      - '\xagt.exe'
+      - '\SentinelAgent.exe'
+      - '\SentinelServiceHost.exe'
+  condition: selection
+falsepositives:
+  - An approved product missing from your list, or a trial during a product evaluation
+level: high

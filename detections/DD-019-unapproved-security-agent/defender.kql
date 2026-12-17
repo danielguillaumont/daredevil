@@ -1,0 +1,11 @@
+// DD-019 Unapproved security agent appeared
+// Defender XDR advanced hunting. Process starts of security binaries you did not approve.
+// VERIFY-IN-LAB: keep the list in step with security_products.yaml minus approved_products.
+let UnapprovedBinaries = dynamic(["winlogbeat.exe", "elastic-agent.exe", "elastic-endpoint.exe",
+    "filebeat.exe", "xagt.exe", "sentinelagent.exe", "sentinelagentworker.exe",
+    "sentinelservicehost.exe", "sentinelstaticengine.exe"]);
+DeviceProcessEvents
+| where Timestamp > ago(1h)
+| where tolower(FileName) in (UnapprovedBinaries)
+| project Timestamp, DeviceId, DeviceName, ReportId, FileName, FolderPath, ProcessCommandLine,
+    InitiatingProcessFileName, AccountName

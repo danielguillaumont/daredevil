@@ -1,0 +1,10 @@
+id: KP-DECEIVE-ROGUEEDR
+name: Unapproved security agent installed (replay)
+emulates: A second, unapproved commercial security agent is installed as a service and starts (bring your own EDR).
+kind: replay
+attack: [T1685, T1543.003]
+detections: [DD-019]
+requires:
+  - Offline - nothing (rows are injected into the fixture source)
+  - Live - a Logs Ingestion API data collection rule for the replay table (VERIFY-IN-LAB)
+revert: Nothing to revert; no host is touched, and replayed rows are labelled DaredevilReplay = true.

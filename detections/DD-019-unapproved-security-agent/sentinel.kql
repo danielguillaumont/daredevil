@@ -1,0 +1,45 @@
+// DD-019 Unapproved security agent appeared
+// Sentinel scheduled rule: every hour over 1 hour. Mirrors reference.py.
+// A second security agent nobody approved is how "bring your own EDR" starts: signed,
+// allow-listed, and able to block or remove the real one.
+// UnapprovedBinaries: security_products.yaml binaries minus blinding.approved_products.
+let UnapprovedBinaries = dynamic(["winlogbeat.exe", "elastic-agent.exe", "elastic-endpoint.exe",
+    "filebeat.exe", "xagt.exe", "sentinelagent.exe", "sentinelagentworker.exe",
+    "sentinelservicehost.exe", "sentinelstaticengine.exe", "logprocessorservice.exe",
+    "sentinelstaticenginescanner.exe", "sentinelhelperservice.exe",
+    "sentinelbrowsernativehost.exe"]); // VERIFY-IN-LAB: keep in step with security_products.yaml
+let RuleWindow = 1h;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let FileOf = (path: string) { tolower(tostring(split(path, @"\")[-1])) };
+// Process starts from all three sources, one shape.
+let procs = (lookback: timespan) { union
+    (DeviceProcessEvents | where TimeGenerated > ago(lookback)
+        | project TimeGenerated, Host = ShortHost(DeviceName), Name = tolower(FileName),
+            CommandLine = ProcessCommandLine, Parent = tolower(InitiatingProcessFileName)),
+    (Event | where TimeGenerated > ago(lookback)
+        | where Source == "Microsoft-Windows-Sysmon" and EventID == 1
+        | extend Image = extract(@"<Data Name=""Image"">([^<]*)</Data>", 1, EventData),
+            CommandLine = extract(@"<Data Name=""CommandLine"">([^<]*)</Data>", 1, EventData),
+            ParentImage = extract(@"<Data Name=""ParentImage"">([^<]*)</Data>", 1, EventData)
+        | project TimeGenerated, Host = ShortHost(Computer), Name = FileOf(Image), CommandLine,
+            Parent = FileOf(ParentImage)),
+    (SecurityEvent | where TimeGenerated > ago(lookback) and EventID == 4688
+        | project TimeGenerated, Host = ShortHost(Computer), Name = FileOf(NewProcessName),
+            CommandLine, Parent = FileOf(ParentProcessName))
+};
+let started = procs(RuleWindow)
+    | where Name in (UnapprovedBinaries)
+    | project TimeGenerated, Host, How = strcat("process ", Name);
+let installed = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where EventLog == "System" and EventID == 7045
+    | extend Service = extract(@"<Data Name=""ServiceName"">([^<]*)</Data>", 1, EventData),
+        ImagePath = tolower(extract(@"<Data Name=""ImagePath"">([^<]*)</Data>", 1, EventData))
+    | where ImagePath has_any (UnapprovedBinaries)
+    | project TimeGenerated, Host = ShortHost(Computer), How = strcat("service ", Service, " installed");
+union started, installed
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), How = make_set(How),
+    Kinds = dcount(tostring(split(How, " ")[0])) by Host
+| extend Confidence = iff(Kinds > 1, 0.9, 0.8),
+    Summary = strcat("Unapproved security product appeared (", strcat_array(How, "; "), ")")
+| project FirstSeen, LastSeen, Host, Confidence, Summary

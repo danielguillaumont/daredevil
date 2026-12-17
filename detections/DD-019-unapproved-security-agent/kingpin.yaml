@@ -1,0 +1,8 @@
+technique: KP-DECEIVE-ROGUEEDR
+host: WIN11-LAB-02
+expect:
+  detection: DD-019
+  alert_name: "Daredevil DD-019 Unapproved security agent appeared"
+  timeout_s: 3600
+offline:
+  scenario: rogue_edr

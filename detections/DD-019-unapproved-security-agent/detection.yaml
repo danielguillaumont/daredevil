@@ -1,0 +1,40 @@
+id: DD-019
+name: Unapproved security agent appeared
+family: deceive
+module: tripwire
+severity: high
+attack:
+- T1685
+- T1543.003
+status: experimental
+description: 'A process or service of a security product that is not on the approved list (blinding.approved_products)
+  appeared on a host. ''Bring your own EDR'' (2026) installs a second, attacker-controlled agent: signed,
+  trusted by allow-lists, and able to block, quarantine or remove the approved one while the portal still
+  shows a healthy sensor.'
+data_sources:
+- 'DeviceProcessEvents / Event (Sysmon 1) / SecurityEvent (4688): security product binaries from security_products.yaml'
+- Event (System 7045, service installed)
+requires: []
+queries:
+  sentinel: sentinel.kql
+  defender: defender.kql
+  sigma: sigma.yml
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT1H
+  period: PT1H
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+- description: An approved product (Sysmon) is updated and restarts
+  scenario: approved_agent
+- description: A week of normal activity
+  scenario: baseline
+tests:
+  true_positive:
+  - rogue_edr
+references:
+- https://www.akamai.com/blog/security-research/2026/aug/bring-your-own-edr-turn-commercial-edr-trojan-horse
+- https://attack.mitre.org/techniques/T1685/
+- https://attack.mitre.org/techniques/T1543/003/

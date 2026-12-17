@@ -35,6 +35,7 @@ HOST_COLUMN: dict[str, str] = {
     "DeviceNetworkEvents": "DeviceName",
     "DeviceRegistryEvents": "DeviceName",
     "DeviceFileEvents": "DeviceName",
+    "DeviceImageLoadEvents": "DeviceName",
     "DnsEvents": "ClientIP",
     "CommonSecurityLog": "SourceIP",
     "SigninLogs": "tostring(DeviceDetail.displayName)",

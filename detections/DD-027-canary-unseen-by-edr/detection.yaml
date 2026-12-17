@@ -1,0 +1,42 @@
+id: DD-027
+name: Canary unseen by the EDR (selective blinding)
+family: [deceive, silence]
+module: echolocation
+severity: high
+attack: [T1685]
+status: experimental
+description: >
+  The Daredevil canary, a scheduled task that starts a marked cmd.exe every 15 minutes, was
+  seen by Sysmon or Windows auditing but not by Defender for Endpoint, for at least two beats
+  in a row. The EDR is reporting everything else, so a heartbeat check sees nothing wrong; it
+  has gone blind to this host's process starts. A beat that no sense saw (host off) is not
+  counted.
+data_sources:
+  - DeviceProcessEvents (MDE P2)
+  - Event where Source == Microsoft-Windows-Sysmon, EventID 1 (Sysmon via AMA)
+  - SecurityEvent 4688 with command line auditing (via AMA)
+requires: [mde-p2, ama, sysmon]
+queries:
+  sentinel: sentinel.kql
+  defender: null
+  sigma: null
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT15M
+  period: PT3H
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: Every sense sees every beat
+    scenario: canary_ok
+  - description: The host powers off mid-afternoon; beats stop everywhere
+    scenario: canary_off
+  - description: A normal week with no canary deployed
+    scenario: baseline
+tests:
+  true_positive: [canary_blind]
+references:
+  - https://attack.mitre.org/techniques/T1685/
+  - https://github.com/TwoSevenOneT/EDR-Redir
+  - https://learn.microsoft.com/en-us/defender-endpoint/advanced-hunting-deviceprocessevents-table

@@ -20,7 +20,7 @@ from defusedxml import ElementTree
 
 from daredevil.config import HostMapConfig
 from daredevil.models import SENSES, Host, Sense, SenseReading, TelemetryEvent
-from daredevil.sources import kql
+from daredevil.sources import kql, mdeapi
 from daredevil.sources.fixture import channel_sense
 from daredevil.sources.hostmap import HostMap, IdentityFact, is_ip, short_host
 
@@ -126,6 +126,7 @@ class LogAnalyticsSource:
         self._hostmap_cfg = hostmap
         self._host_map: HostMap | None = None
         self._audit_log: Path | None = None
+        self._machine_actions: mdeapi.MachineActions | None = None
 
     @property
     def runner(self) -> QueryRunner:
@@ -137,6 +138,10 @@ class LogAnalyticsSource:
             self._runner = AuditedRunner(self._runner, self._audit_log)
             self._audit_log = None
         return self._runner
+
+    def use_machine_actions(self, client: mdeapi.MachineActions) -> None:
+        """Serve ``MdeMachineActions`` from the read-only MDE API (DD-028)."""
+        self._machine_actions = client
 
     def audit_queries(self, log_path: Path) -> None:
         """Log every query this source sends to ``log_path`` (hash-chained)."""
@@ -313,6 +318,16 @@ class LogAnalyticsSource:
         ids = list(event_ids) if event_ids is not None else None
         out: list[TelemetryEvent] = []
         for table in tables if tables is not None else kql.NOTABLE_TABLES:
+            if table == mdeapi.TABLE and self._machine_actions is not None:
+                for event in self._machine_actions.events(start, end):
+                    res = host_map.attribute(str(event.fields.get("machineId") or ""), event.time)
+                    if not res.resolved:
+                        res = host_map.attribute(
+                            str(event.fields.get("computerDnsName")), event.time
+                        )
+                    if res.host_id is not None and host_id in (None, res.host_id):
+                        out.append(event.model_copy(update={"host_id": res.host_id}))
+                continue
             if table not in kql.HOST_COLUMN:
                 continue  # tables this source can't serve (e.g. fixture-only) return nothing
             control_plane = table in kql.CONTROL_PLANE_TABLES

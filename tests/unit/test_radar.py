@@ -203,3 +203,45 @@ def test_service_builds_lazily_once(monkeypatch: pytest.MonkeyPatch, snap: Radar
     assert calls == []
     assert service.snapshot() is service.snapshot()
     assert calls == [DEMO]
+
+
+TOKEN = "t" * 40
+
+
+def test_token_is_required_off_loopback() -> None:
+    from daredevil.radar.api import TokenError, require_token
+
+    assert require_token("127.0.0.1", None, 32) is None
+    assert require_token("0.0.0.0", TOKEN, 32) == TOKEN
+    with pytest.raises(TokenError, match="blind-spot map"):
+        require_token("0.0.0.0", None, 32)
+    with pytest.raises(TokenError, match="at least 32"):
+        require_token("127.0.0.1", "short", 32)
+
+
+def test_api_token_guards_every_api_route_but_health(tmp_path: Path) -> None:
+    app = create_app(Settings(), DEMO, token=TOKEN, static_dir=tmp_path)
+    client = TestClient(app, base_url="http://127.0.0.1")
+    assert client.get("/api/health").status_code == 200
+    refused = client.get("/api/hosts")
+    assert refused.status_code == 401
+    assert refused.headers["www-authenticate"] == "Bearer"
+    assert client.get("/api/hosts", headers={"Authorization": "Bearer nope"}).status_code == 401
+    ok = client.get("/api/hosts", headers={"Authorization": f"Bearer {TOKEN}"})
+    assert ok.status_code == 200
+    assert client.get("/auth?t=wrong").status_code == 401
+    signed_in = client.get(f"/auth?t={TOKEN}", follow_redirects=False)
+    assert signed_in.status_code == 303
+    assert "httponly" in signed_in.headers["set-cookie"].lower()
+    assert client.get("/api/hosts").status_code == 200  # the cookie now rides along
+
+
+def test_serve_refuses_to_expose_the_api_without_a_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    from typer.testing import CliRunner
+
+    from daredevil.cli import app as cli
+
+    monkeypatch.delenv("DAREDEVIL_API_TOKEN", raising=False)
+    result = CliRunner().invoke(cli, ["serve", "--host", "0.0.0.0"])
+    assert result.exit_code == 2
+    assert "refusing to serve" in result.output

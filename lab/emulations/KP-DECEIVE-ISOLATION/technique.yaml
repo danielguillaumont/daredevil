@@ -1,0 +1,10 @@
+id: KP-DECEIVE-ISOLATION
+name: Isolation reported but not holding (replay)
+emulates: Defender reports a device isolation as Succeeded while the device keeps resolving outside names through the corporate DNS server, as it would after its isolation filters were removed.
+kind: replay
+attack: [T1685]
+detections: [DD-028]
+requires:
+  - Offline - nothing (rows are injected into the fixture source)
+  - Live - a Logs Ingestion API data collection rule for the replay table (VERIFY-IN-LAB)
+revert: Nothing to revert; no host is isolated or released, and replayed rows are labelled DaredevilReplay = true.

@@ -1,0 +1,39 @@
+id: DD-029
+name: Healthy but unheard
+family: [deceive, silence]
+module: echolocation
+severity: high
+attack: [T1685]
+status: experimental
+description: >
+  The EDR's event stream from a host is in a heartbeat gap, yet during that gap the sensor kept
+  reporting itself healthy (DeviceInfo SensorHealthState Active). The portal and any health
+  dashboard show a working sensor; the tables the SOC hunts on are empty. A sensor that can
+  report itself but nothing else has been filtered, frozen or made to lie.
+data_sources:
+  - DeviceInfo (MDE P2)
+  - DeviceEvents, DeviceProcessEvents, DeviceNetworkEvents, DeviceRegistryEvents, DeviceFileEvents (MDE P2)
+requires: [mde-p2]
+queries:
+  sentinel: sentinel.kql
+  defender: null
+  sigma: null
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT15M
+  period: PT3H
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: The host powers off mid-afternoon; no health reports during the silence
+    scenario: canary_off
+  - description: The sensor is cut off and stops reporting its health too (DD-001's case)
+    scenario: blinded_wfp
+  - description: A normal week
+    scenario: baseline
+tests:
+  true_positive: [healthy_unheard]
+references:
+  - https://attack.mitre.org/techniques/T1685/
+  - https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-deviceinfo-table

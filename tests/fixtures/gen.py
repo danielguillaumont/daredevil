@@ -2472,6 +2472,191 @@ def late_ingest(world: World) -> Scenario:
     )
 
 
+# --------------------------------------------------------------------------- v7: contradictions
+CANARY = "DDCANARY"  # contradictions.canary_marker
+CMD = r"C:\Windows\System32\cmd.exe"
+TASK_HOST = r"C:\Windows\System32\svchost.exe"
+
+
+def canary_beat(host_id: str, beat: datetime, senses: tuple[str, ...]) -> list[dict[str, Any]]:
+    """One canary run as each process-start sense reports it (scheduled task, as SYSTEM)."""
+    t = beat + timedelta(seconds=2)
+    cmd = f'"{CMD}" /c rem {CANARY}-{beat:%Y%m%d%H%M}'
+    rows = []
+    if "sysmon" in senses:
+        rows.append(sysmon_process(host_id, t, CMD, cmd, TASK_HOST, user="NT AUTHORITY\\SYSTEM"))
+    if "eventlog" in senses:
+        rows.append(
+            security_event(
+                host_id,
+                t,
+                4688,
+                NewProcessName=CMD,
+                CommandLine=cmd,
+                ParentProcessName=TASK_HOST,
+                SubjectUserName=f"{host_id}$",
+            )
+        )
+    if "edr" in senses:
+        rows.append(mde_process(host_id, t, CMD, cmd, TASK_HOST))
+    return rows
+
+
+def canary_day(
+    host_id: str, start: datetime, end: datetime, blind_from: datetime | None = None
+) -> list[dict[str, Any]]:
+    rows = []
+    beat = start
+    while beat < end:
+        blind = blind_from is not None and beat >= blind_from
+        rows += canary_beat(host_id, beat, ("sysmon", "eventlog") if blind else
+                            ("sysmon", "eventlog", "edr"))  # fmt: skip
+        beat += WINDOW
+    return rows
+
+
+@scenario
+def canary_ok(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    return Scenario(
+        name="canary_ok",
+        description="The canary task runs on WIN11-LAB-02 every 15 minutes from 08:00 and every "
+        "beat is seen by Defender for Endpoint, Sysmon and Security 4688.",
+        expect_absent=["*"],
+        events=canary_day(host, at(DAY, "08:00"), END),
+    )
+
+
+@scenario
+def canary_blind(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    return Scenario(
+        name="canary_blind",
+        description="Selective blinding: from 14:00 the canary beats on WIN11-LAB-02 still reach "
+        "Sysmon and Security 4688, but Defender for Endpoint stops reporting them, while its "
+        "event volume for everything else stays normal. No heartbeat rule can see this "
+        "(KP-DECEIVE-CANARY replay).",
+        expect=[{"detection": "DD-027", "host": host}],
+        expect_absent=["DD-001", "DD-002", "DD-029"],
+        events=canary_day(host, at(DAY, "08:00"), END, blind_from=at(DAY, "14:00")),
+    )
+
+
+@scenario
+def canary_off(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    off = at(DAY, "13:00")
+    return Scenario(
+        name="canary_off",
+        description="WIN11-LAB-02 is shut down at 13:00 and stays off. The canary beats stop on "
+        "every sense together, so no beat is missed by the EDR alone, and the sensor sends no "
+        "health reports while the host is off.",
+        expect_absent=["DD-027", "DD-029", "DD-001", "DD-002"],
+        mask=[mask(host, off, senses=["*"], tables=["*"], reason="powered off")],
+        events=canary_day(host, at(DAY, "08:00"), off),
+    )
+
+
+def machine_action(
+    profile: Profile, t: datetime, kind: str, requestor: str = "soc-analyst@lab.example"
+) -> dict[str, Any]:
+    """A Defender API machine action as sources/mdeapi.py shapes it (VERIFY-IN-LAB fields)."""
+    return ev(
+        t,
+        profile.host_id,
+        "MdeMachineActions",
+        id=hashlib.sha1(f"{profile.host_id}:{kind}:{iso(t)}".encode()).hexdigest()[:36],
+        type=kind,
+        status="Succeeded",
+        machineId=device_id(profile.host_id),
+        computerDnsName=profile.fqdn,
+        requestor=requestor,
+        creationDateTimeUtc=iso(t - timedelta(seconds=40)),
+        lastUpdateDateTimeUtc=iso(t),
+    )
+
+
+# Names an isolated host has no business resolving (reserved example domains).
+C2_NAMES = ("cdn.example.net", "sync.example.org", "files.example.com")
+
+
+@scenario
+def phantom_isolation(world: World) -> Scenario:
+    profile = next(p for p in world.profiles if p.host_id == "WIN11-LAB-02")
+    t0 = at(DAY, "15:00", 12)
+    lookups = [
+        dns_query(profile, t0 + timedelta(minutes=9 + 4 * i), name, f"203.0.113.{20 + i}")
+        for i, name in enumerate(C2_NAMES * 2)
+    ]
+    return Scenario(
+        name="phantom_isolation",
+        description="The SOC isolates WIN11-LAB-02 at 15:00 and Defender reports the action "
+        "Succeeded, but from 15:09 the host keeps resolving outside names through the "
+        "corporate DNS server: the isolation is not holding (KP-DECEIVE-ISOLATION replay).",
+        expect=[{"detection": "DD-028", "host": "WIN11-LAB-02"}],
+        events=[machine_action(profile, t0, "Isolate"), *lookups],
+    )
+
+
+@scenario
+def real_isolation(world: World) -> Scenario:
+    profile = next(p for p in world.profiles if p.host_id == "WIN11-LAB-02")
+    t0, release = at(DAY, "10:00", 30), at(DAY, "11:30", 5)
+    events = [
+        machine_action(profile, t0, "Isolate"),
+        # Lookups queued before the filters landed, inside the grace period.
+        dns_query(profile, t0 + timedelta(seconds=50), C2_NAMES[0], "203.0.113.40"),
+        dns_query(profile, t0 + timedelta(minutes=2), C2_NAMES[1], "203.0.113.41"),
+        machine_action(profile, release, "Unisolate"),
+    ]
+    # Normal browsing again after the release.
+    events += [
+        dns_query(profile, release + timedelta(minutes=3 + i), C2_NAMES[i % 3], "203.0.113.50")
+        for i in range(5)
+    ]
+    return Scenario(
+        name="real_isolation",
+        description="The SOC isolates WIN11-LAB-02 from 10:00 to 11:30. Two lookups queued before "
+        "the filters landed arrive within the grace period; then only Defender's own domains "
+        "are resolved until the release, after which normal lookups resume.",
+        expect_absent=["*"],
+        events=events,
+    )
+
+
+@scenario
+def healthy_unheard(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    t0 = at(DAY, "13:00")
+    rows = []
+    window = t0
+    while window < END:
+        row = world.row(host, window)
+        row["senses"]["edr"] = 0
+        rows.append(row)
+        window += WINDOW
+    return Scenario(
+        name="healthy_unheard",
+        description="From 13:00 WIN11-LAB-02's EDR event tables go silent, but the sensor keeps "
+        "sending its hourly DeviceInfo report with SensorHealthState Active: the portal shows a "
+        "healthy device the SOC no longer hears (KP-DECEIVE-UNHEARD count replay).",
+        expect=[
+            {"detection": "DD-029", "host": host},
+            {"detection": "DD-002", "host": host},
+            {"detection": "DD-001", "host": host},
+        ],
+        mask=[
+            mask(
+                host,
+                t0,
+                tables=[t for t in EDR_TABLES if t != "DeviceInfo"],
+                reason="sensor events filtered, health beacon untouched",
+            )
+        ],
+        telemetry=rows,
+    )
+
+
 # --------------------------------------------------------------------------- v4: from recordings
 
 
@@ -2625,6 +2810,8 @@ REPLAYS = {
     "KP-DECEIVE-ROGUEEDR": "rogue_edr",
     "KP-KILL-BTR": "btr_staged",
     "KP-SILENCE-UPDATES": "updates_frozen",
+    "KP-DECEIVE-CANARY": "canary_blind",
+    "KP-DECEIVE-ISOLATION": "phantom_isolation",
 }
 EMULATIONS = HERE.parent.parent / "lab" / "emulations"
 
@@ -2641,7 +2828,7 @@ def replay_rows(sc: Scenario) -> list[dict[str, Any]]:
 
 
 # Count replays: per-window volumes instead of events, for detections that read readings.
-COUNT_REPLAYS = {"KP-SILENCE-FADE": "slow_fade"}
+COUNT_REPLAYS = {"KP-SILENCE-FADE": "slow_fade", "KP-DECEIVE-UNHEARD": "healthy_unheard"}
 
 
 def count_replay_rows(sc: Scenario) -> list[dict[str, Any]]:

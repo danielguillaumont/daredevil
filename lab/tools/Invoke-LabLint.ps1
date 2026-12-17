@@ -3,8 +3,9 @@
     Static analysis for every PowerShell script under lab/.
 
 .DESCRIPTION
-    Runs PSScriptAnalyzer with lab/PSScriptAnalyzerSettings.psd1 and also checks that every
-    emulation folder has both emulate.ps1 and revert.ps1. Read-only: it never executes the
+    Runs PSScriptAnalyzer with lab/PSScriptAnalyzerSettings.psd1 over lab/ and the deployable
+    scripts in deploy/canary, and also checks that every emulation folder has both emulate.ps1
+    and revert.ps1. Read-only: it never executes the
     scripts it inspects, so it is safe to run on a developer machine.
 
 .EXAMPLE
@@ -12,7 +13,8 @@
 #>
 [CmdletBinding()]
 param(
-    [string] $LabRoot = (Split-Path -Parent $PSScriptRoot)
+    [string] $LabRoot = (Split-Path -Parent $PSScriptRoot),
+    [string[]] $ExtraPaths = @(Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'deploy\canary')
 )
 
 Set-StrictMode -Version Latest
@@ -20,6 +22,9 @@ $ErrorActionPreference = 'Stop'
 
 $settings = Join-Path $LabRoot 'PSScriptAnalyzerSettings.psd1'
 $findings = @(Invoke-ScriptAnalyzer -Path $LabRoot -Recurse -Settings $settings)
+foreach ($extra in $ExtraPaths) {
+    if (Test-Path $extra) { $findings += @(Invoke-ScriptAnalyzer -Path $extra -Recurse -Settings $settings) }
+}
 
 $problems = 0
 foreach ($finding in $findings) {

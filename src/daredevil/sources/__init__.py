@@ -24,6 +24,10 @@ def open_source(settings: Settings, offline: Path | None = None) -> TelemetrySou
             timeout_s=settings.live.query_timeout_s,
             hostmap=settings.hostmap,
         )
+        if settings.mde_api.enabled:
+            from daredevil.sources.mdeapi import MachineActions
+
+            source.use_machine_actions(MachineActions(settings.mde_api))
         if settings.audit.log_queries:
             source.audit_queries(resolve_path(settings.audit.query_log, "audit/queries.jsonl"))
         return source

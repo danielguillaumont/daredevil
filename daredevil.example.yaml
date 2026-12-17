@@ -151,6 +151,21 @@ watch:                          # v5: `daredevil watch`, one alert per incident
     webhooks: []                  # - {name: soc, format: slack, url_env: DAREDEVIL_SLACK_URL}
     syslog: []                    # - {name: siem, host: 10.0.0.5, port: 514, protocol: udp, format: cef}
 
+contradictions:                 # v7: senses that disagree with the EDR
+  canary_marker: DDCANARY       # token the canary task puts in every command line
+  canary_interval_minutes: 15
+  canary_tolerance_minutes: 30  # the EDR's copy of a beat may be this late
+  canary_min_missed: 2          # DD-027: beats in a row seen by Sysmon/4688 but not the EDR
+  isolation_grace_minutes: 5    # DD-028: in-flight traffic right after isolation
+  isolation_min_queries: 3      # DD-028: non-Defender lookups after isolation
+  unheard_min_health_reports: 1 # DD-029: "healthy" reports inside the EDR gap
+
+mde_api:                        # read-only Defender for Endpoint API (Machine.Read.All)
+  enabled: false                # machine actions (isolation) are in no Log Analytics table
+  base_url: https://api.security.microsoft.com
+  scope: https://api.securitycenter.microsoft.com/.default   # VERIFY-IN-LAB
+  timeout_s: 30
+
 host_groups: []                 # first match wins; overrides heartbeat/tripwire/blinding/echolocation/scent
 #  - name: servers
 #    match: {kinds: [server], hosts: ["SRV-*"]}

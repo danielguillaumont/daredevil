@@ -1,0 +1,52 @@
+// DD-029 Healthy but unheard
+// Sentinel scheduled rule: every 15 minutes over 8 days (the gap baseline needs 7). Mirrors
+// reference.py: DD-002's EDR gap test, kept only when DeviceInfo said "Active" during the gap.
+// DeviceInfo is left out of the EDR event counts on purpose: it is the health stream, and the
+// question is whether the *other* tables went quiet while it kept talking.
+let BinSize = 15m;
+let BaselineDays = 7d;
+let BaselineGuard = 24h;
+let P10Factor = 0.25;                              // heartbeat.p10_factor
+let MinFloor = 1.0;
+let MinBaselineP10 = 4.0;                          // heartbeat.min_baseline_p10
+let MinWindows = 2;                                // heartbeat.min_windows
+let LagWindows = 1;                                // heartbeat.ingestion_lag_minutes / 15
+let MinHealthReports = 1;                          // contradictions.unheard_min_health_reports
+let Healthy = dynamic(["Active"]);                 // echolocation.healthy_sensor_states
+let Now = bin(now(), BinSize) - LagWindows * BinSize;
+let EvalStart = Now - MinWindows * BinSize;
+let HistoryStart = EvalStart - BaselineDays;
+let BaselineEnd = EvalStart - BaselineGuard;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let edr = union DeviceEvents, DeviceProcessEvents, DeviceNetworkEvents, DeviceRegistryEvents, DeviceFileEvents
+    | where TimeGenerated between (HistoryStart .. Now)
+    | summarize Count = count() by Host = ShortHost(DeviceName), Window = bin(TimeGenerated, BinSize)
+    | make-series Count = sum(Count) default = 0 on Window from HistoryStart to Now step BinSize by Host
+    | mv-expand Window to typeof(datetime), Count to typeof(long)
+    | extend Slot = strcat(iff(dayofweek(Window) in (0d, 6d), "weekend", "weekday"), "-", hourofday(Window));
+let baseline = edr
+    | where Window < BaselineEnd
+    | summarize P10 = percentile(Count, 10), P50 = percentile(Count, 50) by Host, Slot;
+let gaps = edr
+    | where Window >= EvalStart and Window < Now
+    | join kind=inner baseline on Host, Slot
+    | where P10 >= MinBaselineP10 and Count < max_of(P10 * P10Factor, MinFloor)
+    | summarize Low = count(), Observed = sum(Count), Expected = sum(P50),
+        GapStart = min(Window), GapEnd = max(Window) + BinSize by Host
+    | where Low >= MinWindows;
+// VERIFY-IN-LAB: DeviceInfo cadence (about hourly while healthy) and SensorHealthState values.
+let health = DeviceInfo
+    | where TimeGenerated between (EvalStart .. Now)
+    | where SensorHealthState in (Healthy)
+    | project Host = ShortHost(DeviceName), ReportTime = TimeGenerated, SensorHealthState;
+gaps
+| join kind=inner health on Host
+| where ReportTime between (GapStart .. GapEnd)
+| summarize Reports = count(), State = take_any(SensorHealthState)
+    by Host, GapStart, GapEnd, Observed, Expected
+| where Reports >= MinHealthReports
+| extend Confidence = min_of(0.75 + 0.05 * (Reports - MinHealthReports), 0.9),
+    Summary = strcat("EDR telemetry silent for ", toint((GapEnd - GapStart) / 1m), " min (",
+        Observed, " events vs ~", round(Expected), " expected) while the sensor reported itself ",
+        State, " ", Reports, " time(s): the portal says healthy, the SOC hears nothing")
+| project FirstSeen = GapStart, LastSeen = GapEnd, Host, Confidence, Summary

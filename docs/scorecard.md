@@ -2,7 +2,7 @@
 
 Built only from evidence that real Kingpin runs on the lab VMs wrote to [`docs/evidence/`](evidence/). A detection nobody has run in the lab is "not run", never assumed. The fixture replay is [scorecard-simulated.md](scorecard-simulated.md).
 
-**0 of 26 detected · 0 of 26 run in lab**  
+**0 of 29 detected · 0 of 29 run in lab**  
 Median time to detect: —  
 Last run: never
 
@@ -34,5 +34,8 @@ Last run: never
 | DD-024 Defender security intelligence updates frozen | KP-SILENCE-UPDATES | ⏳ not run | — | — |
 | DD-025 Event logging switched off through the registry | KP-ERASE-CMDLINE | ⏳ not run | — | — |
 | DD-026 Telemetry fading (slow poisoning) | KP-SILENCE-FADE | ⏳ not run | — | — |
+| DD-027 Canary unseen by the EDR (selective blinding) | KP-DECEIVE-CANARY | ⏳ not run | — | — |
+| DD-028 Phantom isolation | KP-DECEIVE-ISOLATION | ⏳ not run | — | — |
+| DD-029 Healthy but unheard | KP-DECEIVE-UNHEARD | ⏳ not run | — | — |
 
 Regenerate with `uv run daredevil kingpin scorecard`.

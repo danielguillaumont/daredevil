@@ -1,0 +1,54 @@
+// DD-028 Phantom isolation
+// Sentinel scheduled rule: every 15 minutes over 1 hour. Mirrors reference.py.
+// Device isolation is a Defender machine action: no Log Analytics or advanced hunting table
+// carries it (VERIFY-IN-LAB). Daredevil reads it from the read-only Defender API
+// (sources/mdeapi.py). In Sentinel, keep a watchlist "DaredevilIsolated" with one row per
+// isolated device (Host, IsolatedAt, ReleasedAt) from the isolation playbook, and this rule
+// checks the DNS server's log against it.
+let Grace = 5m;            // contradictions.isolation_grace_minutes
+let MinQueries = 3;        // contradictions.isolation_min_queries
+let RuleWindow = 1h;
+// Defender cloud domains, as cloud_domains in security_products.yaml (same as DD-013).
+let EdrSuffixes = dynamic(["endpoint.security.microsoft.com", "wdcp.microsoft.com",
+    "wdcpalt.microsoft.com", "wd.microsoft.com"]);
+let EdrExact = dynamic(["winatp-gw-cus.microsoft.com", "winatp-gw-eus.microsoft.com",
+    "winatp-gw-cus3.microsoft.com", "winatp-gw-eus3.microsoft.com", "winatp-gw-neu.microsoft.com",
+    "winatp-gw-weu.microsoft.com", "winatp-gw-neu3.microsoft.com", "winatp-gw-weu3.microsoft.com",
+    "winatp-gw-uks.microsoft.com", "winatp-gw-ukw.microsoft.com", "winatp-gw-aue.microsoft.com",
+    "winatp-gw-aus.microsoft.com", "winatp-gw-aec0a.microsoft.com", "winatp-gw-aen0a.microsoft.com",
+    "us-v20.events.data.microsoft.com", "eu-v20.events.data.microsoft.com",
+    "uk-v20.events.data.microsoft.com", "au-v20.events.data.microsoft.com"]);
+let IsEdr = (name: string) {
+    let n = tolower(trim_end(@"\.", name));
+    n in (EdrExact) or n in (EdrSuffixes)
+        or array_length(set_intersect(pack_array(
+            strcat_array(array_slice(split(n, "."), -4, -1), "."),
+            strcat_array(array_slice(split(n, "."), -3, -1), ".")), EdrSuffixes)) > 0
+};
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let Isolated = _GetWatchlist("DaredevilIsolated") // VERIFY-IN-LAB: watchlist columns
+    | project Host = toupper(tostring(Host)), IsolatedAt = todatetime(IsolatedAt),
+        ReleasedAt = coalesce(todatetime(ReleasedAt), now());
+// The DNS log names the client by IP; map it to a device through the EDR's own IP reports.
+let IpToHost = DeviceNetworkInfo
+    | where TimeGenerated > ago(1d)
+    | mv-expand IPAddresses
+    | extend IP = tostring(IPAddresses.IPAddress)
+    | summarize arg_max(TimeGenerated, DeviceName) by IP
+    | project IP, Host = ShortHost(DeviceName);
+DnsEvents
+| where TimeGenerated > ago(RuleWindow)
+| where SubType == "LookupQuery"
+| where not(IsEdr(Name))   // the Defender service stays reachable while isolated
+| extend QName = tolower(trim_end(@"\.", Name))
+| join kind=inner IpToHost on $left.ClientIP == $right.IP
+| join kind=inner Isolated on Host
+| where TimeGenerated >= IsolatedAt + Grace and TimeGenerated < ReleasedAt
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Queries = count(),
+    Names = make_set(QName, 10) by Host, IsolatedAt
+| where Queries >= MinQueries
+| extend Confidence = min_of(0.85 + 0.01 * (Queries - MinQueries), 0.95),
+    Summary = strcat("Defender reports the host isolated since ", format_datetime(IsolatedAt,
+        "yyyy-MM-dd HH:mm"), " UTC, yet it made ", Queries, " DNS lookups for ",
+        array_length(Names), " other name(s) through the corporate DNS server: the isolation is not holding")
+| project FirstSeen, LastSeen, Host, Queries, Confidence, Summary, Names

@@ -1,0 +1,11 @@
+# Kingpin proof for DD-029. A sensor that reports health but no events cannot be produced
+# safely on a real host without tampering with the sensor (CLAUDE.md safety rule 4), so the
+# replay injects the labelled rows: an EDR silence with healthy DeviceInfo reports inside it.
+technique: KP-DECEIVE-UNHEARD
+host: WIN11-LAB-02
+expect:
+  detection: DD-029
+  alert_name: "Daredevil DD-029 Healthy but unheard"
+  timeout_s: 3600
+offline:
+  scenario: healthy_unheard

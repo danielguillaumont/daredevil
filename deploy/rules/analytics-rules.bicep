@@ -2753,4 +2753,314 @@ Ratios
   }
 }
 
-output ruleCount int = 26
+resource rule_DD_027 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: '4c61ae6c-b610-5685-9fb1-ab5ca2da0569'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-027 Canary unseen by the EDR (selective blinding)'
+    description: 'The Daredevil canary, a scheduled task that starts a marked cmd.exe every 15 minutes, was seen by Sysmon or Windows auditing but not by Defender for Endpoint, for at least two beats in a row. The EDR is reporting everything else, so a heartbeat check sees nothing wrong; it has gone blind to this host\'s process starts. A beat that no sense saw (host off) is not counted.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-027 Canary unseen by the EDR (selective blinding)
+// Sentinel scheduled rule: every 15 minutes over 3 hours. Mirrors reference.py.
+// The Daredevil canary (deploy/canary) starts cmd.exe every 15 minutes with
+// DDCANARY-<yyyyMMddHHmm> in its command line. Every process-start sense should see every beat.
+// A beat Sysmon or Security 4688 saw, that DeviceProcessEvents did not, is a missed beat.
+let Marker = "DDCANARY";                 // contradictions.canary_marker
+let Tolerance = 30m;                     // contradictions.canary_tolerance_minutes
+let MinMissed = 2;                       // contradictions.canary_min_missed
+let RuleWindow = 3h;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let BeatOf = (cmd: string) { extract(strcat(@"\b", Marker, @"-(\d{12})\b"), 1, cmd) };
+// (a) Defender for Endpoint.
+let mde = DeviceProcessEvents
+    | where TimeGenerated > ago(RuleWindow)
+    | where ProcessCommandLine has Marker
+    | project TimeGenerated, Host = ShortHost(DeviceName), Beat = BeatOf(ProcessCommandLine),
+        Sense = "DeviceProcessEvents";
+// (b) Sysmon 1 through AMA.
+let sysmon = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where Source == "Microsoft-Windows-Sysmon" and EventID == 1
+    | where EventData has Marker
+    | extend CommandLine = extract(@"<Data Name=""CommandLine"">([^<]*)</Data>", 1, EventData)
+    | project TimeGenerated, Host = ShortHost(Computer), Beat = BeatOf(CommandLine),
+        Sense = "Event";
+// (c) Security 4688 (needs "Include command line in process creation events").
+let security = SecurityEvent
+    | where TimeGenerated > ago(RuleWindow)
+    | where EventID == 4688 and CommandLine has Marker
+    | project TimeGenerated, Host = ShortHost(Computer), Beat = BeatOf(CommandLine),
+        Sense = "SecurityEvent";
+union mde, sysmon, security
+| where isnotempty(Beat)
+| summarize BeatTime = min(TimeGenerated), Senses = make_set(Sense) by Host, Beat
+// A beat still inside the tolerance may only be late at the EDR: skip it.
+| where BeatTime < now() - Tolerance
+| extend Missed = toint(not(set_has_element(Senses, "DeviceProcessEvents")))
+// Runs of consecutive missed beats per host: a seen beat starts a new run.
+| order by Host asc, Beat asc
+| extend Run = row_cumsum(1 - Missed, Host != prev(Host))
+| where Missed == 1
+| summarize FirstSeen = min(BeatTime), LastSeen = max(BeatTime), MissedBeats = count(),
+    Witnesses = make_set(Senses) by Host, Run
+| where MissedBeats >= MinMissed
+| mv-apply Witnesses on (summarize Witnesses = make_set(Witnesses))
+| extend Confidence = min_of(0.7 + 0.05 * (MissedBeats - MinMissed) + 0.05 * array_length(Witnesses), 0.95),
+    Summary = strcat(MissedBeats, " canary beats in a row seen by ", strcat_array(Witnesses, ", "),
+        " but not by the EDR (DeviceProcessEvents): the sensor is up but blind to this host's process starts")
+// VERIFY-IN-LAB: that MDE records the canary's cmd.exe start in DeviceProcessEvents on every beat
+// (MDE samples some high-volume process events; a scheduled cmd.exe every 15 minutes should not be).
+| project FirstSeen, LastSeen, Host, MissedBeats, Confidence, Summary
+'''
+    queryFrequency: 'PT15M'
+    queryPeriod: 'PT3H'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+    ]
+    techniques: [
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+resource rule_DD_028 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: 'fe3475b4-5ec8-542a-8b41-58bb608b4d7a'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-028 Phantom isolation'
+    description: 'Defender for Endpoint reports a device isolation as Succeeded, but after a short grace period the device keeps resolving names other than Defender\'s own through the corporate DNS server. An isolated device can only talk to the Defender service, so the isolation is not holding: its network filters were removed, the sensor was deceived, or the action never reached the host. The SOC thinks the host is contained while the attacker keeps working.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-028 Phantom isolation
+// Sentinel scheduled rule: every 15 minutes over 1 hour. Mirrors reference.py.
+// Device isolation is a Defender machine action: no Log Analytics or advanced hunting table
+// carries it (VERIFY-IN-LAB). Daredevil reads it from the read-only Defender API
+// (sources/mdeapi.py). In Sentinel, keep a watchlist "DaredevilIsolated" with one row per
+// isolated device (Host, IsolatedAt, ReleasedAt) from the isolation playbook, and this rule
+// checks the DNS server's log against it.
+let Grace = 5m;            // contradictions.isolation_grace_minutes
+let MinQueries = 3;        // contradictions.isolation_min_queries
+let RuleWindow = 1h;
+// Defender cloud domains, as cloud_domains in security_products.yaml (same as DD-013).
+let EdrSuffixes = dynamic(["endpoint.security.microsoft.com", "wdcp.microsoft.com",
+    "wdcpalt.microsoft.com", "wd.microsoft.com"]);
+let EdrExact = dynamic(["winatp-gw-cus.microsoft.com", "winatp-gw-eus.microsoft.com",
+    "winatp-gw-cus3.microsoft.com", "winatp-gw-eus3.microsoft.com", "winatp-gw-neu.microsoft.com",
+    "winatp-gw-weu.microsoft.com", "winatp-gw-neu3.microsoft.com", "winatp-gw-weu3.microsoft.com",
+    "winatp-gw-uks.microsoft.com", "winatp-gw-ukw.microsoft.com", "winatp-gw-aue.microsoft.com",
+    "winatp-gw-aus.microsoft.com", "winatp-gw-aec0a.microsoft.com", "winatp-gw-aen0a.microsoft.com",
+    "us-v20.events.data.microsoft.com", "eu-v20.events.data.microsoft.com",
+    "uk-v20.events.data.microsoft.com", "au-v20.events.data.microsoft.com"]);
+let IsEdr = (name: string) {
+    let n = tolower(trim_end(@"\.", name));
+    n in (EdrExact) or n in (EdrSuffixes)
+        or array_length(set_intersect(pack_array(
+            strcat_array(array_slice(split(n, "."), -4, -1), "."),
+            strcat_array(array_slice(split(n, "."), -3, -1), ".")), EdrSuffixes)) > 0
+};
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let Isolated = _GetWatchlist("DaredevilIsolated") // VERIFY-IN-LAB: watchlist columns
+    | project Host = toupper(tostring(Host)), IsolatedAt = todatetime(IsolatedAt),
+        ReleasedAt = coalesce(todatetime(ReleasedAt), now());
+// The DNS log names the client by IP; map it to a device through the EDR's own IP reports.
+let IpToHost = DeviceNetworkInfo
+    | where TimeGenerated > ago(1d)
+    | mv-expand IPAddresses
+    | extend IP = tostring(IPAddresses.IPAddress)
+    | summarize arg_max(TimeGenerated, DeviceName) by IP
+    | project IP, Host = ShortHost(DeviceName);
+DnsEvents
+| where TimeGenerated > ago(RuleWindow)
+| where SubType == "LookupQuery"
+| where not(IsEdr(Name))   // the Defender service stays reachable while isolated
+| extend QName = tolower(trim_end(@"\.", Name))
+| join kind=inner IpToHost on $left.ClientIP == $right.IP
+| join kind=inner Isolated on Host
+| where TimeGenerated >= IsolatedAt + Grace and TimeGenerated < ReleasedAt
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Queries = count(),
+    Names = make_set(QName, 10) by Host, IsolatedAt
+| where Queries >= MinQueries
+| extend Confidence = min_of(0.85 + 0.01 * (Queries - MinQueries), 0.95),
+    Summary = strcat("Defender reports the host isolated since ", format_datetime(IsolatedAt,
+        "yyyy-MM-dd HH:mm"), " UTC, yet it made ", Queries, " DNS lookups for ",
+        array_length(Names), " other name(s) through the corporate DNS server: the isolation is not holding")
+| project FirstSeen, LastSeen, Host, Queries, Confidence, Summary, Names
+'''
+    queryFrequency: 'PT15M'
+    queryPeriod: 'PT1H'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+    ]
+    techniques: [
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+resource rule_DD_029 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: '5e50fb12-6fd9-5c6b-9b92-65bf05b44407'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-029 Healthy but unheard'
+    description: 'The EDR\'s event stream from a host is in a heartbeat gap, yet during that gap the sensor kept reporting itself healthy (DeviceInfo SensorHealthState Active). The portal and any health dashboard show a working sensor; the tables the SOC hunts on are empty. A sensor that can report itself but nothing else has been filtered, frozen or made to lie.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-029 Healthy but unheard
+// Sentinel scheduled rule: every 15 minutes over 8 days (the gap baseline needs 7). Mirrors
+// reference.py: DD-002's EDR gap test, kept only when DeviceInfo said "Active" during the gap.
+// DeviceInfo is left out of the EDR event counts on purpose: it is the health stream, and the
+// question is whether the *other* tables went quiet while it kept talking.
+let BinSize = 15m;
+let BaselineDays = 7d;
+let BaselineGuard = 24h;
+let P10Factor = 0.25;                              // heartbeat.p10_factor
+let MinFloor = 1.0;
+let MinBaselineP10 = 4.0;                          // heartbeat.min_baseline_p10
+let MinWindows = 2;                                // heartbeat.min_windows
+let LagWindows = 1;                                // heartbeat.ingestion_lag_minutes / 15
+let MinHealthReports = 1;                          // contradictions.unheard_min_health_reports
+let Healthy = dynamic(["Active"]);                 // echolocation.healthy_sensor_states
+let Now = bin(now(), BinSize) - LagWindows * BinSize;
+let EvalStart = Now - MinWindows * BinSize;
+let HistoryStart = EvalStart - BaselineDays;
+let BaselineEnd = EvalStart - BaselineGuard;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let edr = union DeviceEvents, DeviceProcessEvents, DeviceNetworkEvents, DeviceRegistryEvents, DeviceFileEvents
+    | where TimeGenerated between (HistoryStart .. Now)
+    | summarize Count = count() by Host = ShortHost(DeviceName), Window = bin(TimeGenerated, BinSize)
+    | make-series Count = sum(Count) default = 0 on Window from HistoryStart to Now step BinSize by Host
+    | mv-expand Window to typeof(datetime), Count to typeof(long)
+    | extend Slot = strcat(iff(dayofweek(Window) in (0d, 6d), "weekend", "weekday"), "-", hourofday(Window));
+let baseline = edr
+    | where Window < BaselineEnd
+    | summarize P10 = percentile(Count, 10), P50 = percentile(Count, 50) by Host, Slot;
+let gaps = edr
+    | where Window >= EvalStart and Window < Now
+    | join kind=inner baseline on Host, Slot
+    | where P10 >= MinBaselineP10 and Count < max_of(P10 * P10Factor, MinFloor)
+    | summarize Low = count(), Observed = sum(Count), Expected = sum(P50),
+        GapStart = min(Window), GapEnd = max(Window) + BinSize by Host
+    | where Low >= MinWindows;
+// VERIFY-IN-LAB: DeviceInfo cadence (about hourly while healthy) and SensorHealthState values.
+let health = DeviceInfo
+    | where TimeGenerated between (EvalStart .. Now)
+    | where SensorHealthState in (Healthy)
+    | project Host = ShortHost(DeviceName), ReportTime = TimeGenerated, SensorHealthState;
+gaps
+| join kind=inner health on Host
+| where ReportTime between (GapStart .. GapEnd)
+| summarize Reports = count(), State = take_any(SensorHealthState)
+    by Host, GapStart, GapEnd, Observed, Expected
+| where Reports >= MinHealthReports
+| extend Confidence = min_of(0.75 + 0.05 * (Reports - MinHealthReports), 0.9),
+    Summary = strcat("EDR telemetry silent for ", toint((GapEnd - GapStart) / 1m), " min (",
+        Observed, " events vs ~", round(Expected), " expected) while the sensor reported itself ",
+        State, " ", Reports, " time(s): the portal says healthy, the SOC hears nothing")
+| project FirstSeen = GapStart, LastSeen = GapEnd, Host, Confidence, Summary
+'''
+    queryFrequency: 'PT15M'
+    queryPeriod: 'PT3H'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+    ]
+    techniques: [
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+output ruleCount int = 29

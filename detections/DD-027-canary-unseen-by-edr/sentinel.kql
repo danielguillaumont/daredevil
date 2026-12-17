@@ -1,0 +1,51 @@
+// DD-027 Canary unseen by the EDR (selective blinding)
+// Sentinel scheduled rule: every 15 minutes over 3 hours. Mirrors reference.py.
+// The Daredevil canary (deploy/canary) starts cmd.exe every 15 minutes with
+// DDCANARY-<yyyyMMddHHmm> in its command line. Every process-start sense should see every beat.
+// A beat Sysmon or Security 4688 saw, that DeviceProcessEvents did not, is a missed beat.
+let Marker = "DDCANARY";                 // contradictions.canary_marker
+let Tolerance = 30m;                     // contradictions.canary_tolerance_minutes
+let MinMissed = 2;                       // contradictions.canary_min_missed
+let RuleWindow = 3h;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let BeatOf = (cmd: string) { extract(strcat(@"\b", Marker, @"-(\d{12})\b"), 1, cmd) };
+// (a) Defender for Endpoint.
+let mde = DeviceProcessEvents
+    | where TimeGenerated > ago(RuleWindow)
+    | where ProcessCommandLine has Marker
+    | project TimeGenerated, Host = ShortHost(DeviceName), Beat = BeatOf(ProcessCommandLine),
+        Sense = "DeviceProcessEvents";
+// (b) Sysmon 1 through AMA.
+let sysmon = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where Source == "Microsoft-Windows-Sysmon" and EventID == 1
+    | where EventData has Marker
+    | extend CommandLine = extract(@"<Data Name=""CommandLine"">([^<]*)</Data>", 1, EventData)
+    | project TimeGenerated, Host = ShortHost(Computer), Beat = BeatOf(CommandLine),
+        Sense = "Event";
+// (c) Security 4688 (needs "Include command line in process creation events").
+let security = SecurityEvent
+    | where TimeGenerated > ago(RuleWindow)
+    | where EventID == 4688 and CommandLine has Marker
+    | project TimeGenerated, Host = ShortHost(Computer), Beat = BeatOf(CommandLine),
+        Sense = "SecurityEvent";
+union mde, sysmon, security
+| where isnotempty(Beat)
+| summarize BeatTime = min(TimeGenerated), Senses = make_set(Sense) by Host, Beat
+// A beat still inside the tolerance may only be late at the EDR: skip it.
+| where BeatTime < now() - Tolerance
+| extend Missed = toint(not(set_has_element(Senses, "DeviceProcessEvents")))
+// Runs of consecutive missed beats per host: a seen beat starts a new run.
+| order by Host asc, Beat asc
+| extend Run = row_cumsum(1 - Missed, Host != prev(Host))
+| where Missed == 1
+| summarize FirstSeen = min(BeatTime), LastSeen = max(BeatTime), MissedBeats = count(),
+    Witnesses = make_set(Senses) by Host, Run
+| where MissedBeats >= MinMissed
+| mv-apply Witnesses on (summarize Witnesses = make_set(Witnesses))
+| extend Confidence = min_of(0.7 + 0.05 * (MissedBeats - MinMissed) + 0.05 * array_length(Witnesses), 0.95),
+    Summary = strcat(MissedBeats, " canary beats in a row seen by ", strcat_array(Witnesses, ", "),
+        " but not by the EDR (DeviceProcessEvents): the sensor is up but blind to this host's process starts")
+// VERIFY-IN-LAB: that MDE records the canary's cmd.exe start in DeviceProcessEvents on every beat
+// (MDE samples some high-volume process events; a scheduled cmd.exe every 15 minutes should not be).
+| project FirstSeen, LastSeen, Host, MissedBeats, Confidence, Summary

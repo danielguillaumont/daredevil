@@ -415,6 +415,39 @@ class WatchConfig(BaseModel):
         return value
 
 
+class ContradictionConfig(BaseModel):
+    """v7: senses that disagree with what the EDR says (canaries, isolation, health)."""
+
+    canary_marker: str = Field(
+        "DDCANARY", pattern=r"^[A-Z0-9]{4,32}$", description="Token in every canary command line."
+    )
+    canary_interval_minutes: int = Field(15, gt=0)
+    canary_tolerance_minutes: int = Field(
+        30,
+        ge=0,
+        description="How late the EDR's copy of a beat may arrive before it counts as missed.",
+    )
+    canary_min_missed: int = Field(2, ge=1, description="Missed beats in a row before DD-027.")
+    isolation_grace_minutes: int = Field(
+        5, ge=0, description="DD-028: traffic in flight right after isolation is not counted."
+    )
+    isolation_min_queries: int = Field(
+        3, ge=1, description="DD-028: non-Defender lookups after isolation before it fires."
+    )
+    unheard_min_health_reports: int = Field(
+        1, ge=1, description="DD-029: healthy sensor reports inside the EDR gap."
+    )
+
+
+class MdeApiConfig(BaseModel):
+    """Read-only Defender for Endpoint API: machine actions (isolation) are in no table."""
+
+    enabled: bool = False
+    base_url: str = "https://api.security.microsoft.com"
+    scope: str = "https://api.securitycenter.microsoft.com/.default"  # VERIFY-IN-LAB
+    timeout_s: int = Field(30, gt=0)
+
+
 class LiveConfig(BaseModel):
     workspace_id: str | None = None
     timespan_hours: float = Field(24.0 * 30, gt=0, description="Covers the 28-day reference.")
@@ -470,6 +503,8 @@ class Settings(BaseSettings):
     audit: AuditConfig = Field(default_factory=AuditConfig)
     api: ApiConfig = Field(default_factory=ApiConfig)
     watch: WatchConfig = Field(default_factory=WatchConfig)
+    contradictions: ContradictionConfig = Field(default_factory=ContradictionConfig)
+    mde_api: MdeApiConfig = Field(default_factory=MdeApiConfig)
     host_groups: list[HostGroup] = Field(default_factory=list)
     maintenance_windows: list[MaintenanceWindow] = Field(default_factory=list)
     suppressions: list[Suppression] = Field(default_factory=list)

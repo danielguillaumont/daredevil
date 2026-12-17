@@ -1,0 +1,10 @@
+# Kingpin proof for DD-027. Selective blinding (an exclusion, a bind-link redirect or a tampered
+# sensor) is replayed from labelled rows: Sysmon and Security see the canary, MDE does not.
+technique: KP-DECEIVE-CANARY
+host: WIN11-LAB-02
+expect:
+  detection: DD-027
+  alert_name: "Daredevil DD-027 Canary unseen by the EDR (selective blinding)"
+  timeout_s: 3600
+offline:
+  scenario: canary_blind

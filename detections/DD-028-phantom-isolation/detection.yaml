@@ -1,0 +1,39 @@
+id: DD-028
+name: Phantom isolation
+family: [deceive]
+module: echolocation
+severity: high
+attack: [T1685]
+status: experimental
+description: >
+  Defender for Endpoint reports a device isolation as Succeeded, but after a short grace period
+  the device keeps resolving names other than Defender's own through the corporate DNS server.
+  An isolated device can only talk to the Defender service, so the isolation is not holding:
+  its network filters were removed, the sensor was deceived, or the action never reached the
+  host. The SOC thinks the host is contained while the attacker keeps working.
+data_sources:
+  - Defender for Endpoint API machineactions (Isolate, Unisolate), read-only (Machine.Read.All)
+  - DnsEvents (Windows DNS server via AMA)
+requires: [mde-p2, ama, mde-api]
+queries:
+  sentinel: sentinel.kql
+  defender: null
+  sigma: null
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT15M
+  period: PT1H
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: A real isolation; only Defender domains are resolved until release
+    scenario: real_isolation
+  - description: A normal week with no isolation
+    scenario: baseline
+tests:
+  true_positive: [phantom_isolation]
+references:
+  - https://attack.mitre.org/techniques/T1685/
+  - https://learn.microsoft.com/en-us/defender-endpoint/respond-machine-alerts#isolate-devices-from-the-network
+  - https://learn.microsoft.com/en-us/defender-endpoint/api/get-machineactions-collection

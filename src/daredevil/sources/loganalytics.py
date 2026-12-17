@@ -303,6 +303,18 @@ class LogAnalyticsSource:
         start = end - timedelta(hours=hours)
         return self.runner.run(kql.ingestion_lag_query(hours), start, end)
 
+    def table_freshness(
+        self, tables: Iterable[str], start: datetime, end: datetime
+    ) -> dict[str, datetime | None]:
+        """When each table last had a row in ``[start, end)`` (None: no rows, or no table)."""
+        wanted = list(tables)
+        last: dict[str, datetime | None] = dict.fromkeys(wanted)
+        for row in self.runner.run(kql.table_freshness_query(wanted), start, end):
+            table = str(row.get("Table") or "")
+            if table in last and row.get("LastSeen"):
+                last[table] = _as_datetime(row["LastSeen"])
+        return last
+
     # ------------------------------------------------------------------ events
 
     def events(

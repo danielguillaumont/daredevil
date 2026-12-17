@@ -255,3 +255,17 @@ def ingestion_lag_query(hours: int = 24, tables: Iterable[str] = LAG_TABLES) -> 
     return (
         f"union isfuzzy=true {legs} | project Table, Rows, P50, P95, P99, MaxS | order by P95 desc"
     )
+
+
+def table_freshness_query(tables: Iterable[str]) -> str:
+    """Per table: the newest row's time (rule health, v8). Missing tables are tolerated.
+
+    The caller's time range bounds the scan; an empty table yields no row.
+    """
+    names = [t for t in tables if _SAFE_NAME.match(t)]
+    legs = ", ".join(
+        f"({t} | summarize LastSeen = max(TimeGenerated) | where isnotnull(LastSeen) "
+        f"| extend Table = '{t}')"
+        for t in names
+    )
+    return f"union isfuzzy=true {legs} | project Table, LastSeen"

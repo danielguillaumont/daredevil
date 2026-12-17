@@ -27,6 +27,7 @@ from daredevil.models import SEVERITY_ORDER, Case
 from daredevil.sources import open_source
 
 if TYPE_CHECKING:
+    from daredevil.coverage.report import CoverageReport
     from daredevil.kingpin.guard import MarkerProbe
     from daredevil.kingpin.runner import Runner
     from daredevil.models import EvidenceRecord
@@ -830,6 +831,34 @@ def export_site_data(
     )
 
 
+@export_app.command("layer")
+def export_layer(
+    out: Annotated[
+        Path | None, typer.Argument(help="Output file (default: <repo>/docs/attack-layer.json).")
+    ] = None,
+    check: Annotated[
+        bool, typer.Option("--check", help="Fail if the committed layer is out of date.")
+    ] = False,
+) -> None:
+    """ATT&CK Navigator layer: each technique scored by its detections' best evidence tier."""
+    from daredevil.attack import version
+    from daredevil.coverage.navigator import evidence_tiers, layer, render
+
+    settings = load_settings()
+    detections = load_detections(detections_dir(settings))
+    docs = project_root() / "docs"
+    text = render(layer(detections, evidence_tiers(detections, docs), version()))
+    target = out or docs / "attack-layer.json"
+    if check:
+        if not target.is_file() or target.read_text(encoding="utf-8") != text:
+            err_console.print(f"[red]x[/] {target} is stale; run daredevil export layer")
+            raise typer.Exit(1)
+        console.print(f"ok {target.name} is current")
+        return
+    target.write_text(text, encoding="utf-8")
+    console.print(f"wrote {target}")
+
+
 @export_app.command("sigma")
 def export_sigma(
     out: Annotated[
@@ -1166,6 +1195,83 @@ def serve(
         console.print(f"API token required. Browser sign-in: http://{host}:{port}/auth?t=<token>")
     radar = create_app(settings, offline, allowed_hosts=allowed_hosts_for(host), token=token)
     uvicorn.run(radar, host=host, port=port, log_level="warning")
+
+
+@app.command()
+def coverage(
+    offline: OfflineOpt = None,
+    inventory: Annotated[
+        Path | None,
+        typer.Option(help="Expected hosts: CSV or Entra export (default: coverage.inventory)."),
+    ] = None,
+    days: Annotated[
+        int | None, typer.Option(help="Look back N days (default: coverage.lookback_days).")
+    ] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Print the report as JSON.")] = False,
+    markdown: Annotated[
+        Path | None, typer.Option(help="Also write the report as Markdown to this file.")
+    ] = None,
+    strict: Annotated[
+        bool, typer.Option("--strict", help="Exit 1 when any blind spot is found.")
+    ] = False,
+) -> None:
+    """What should be seen, and is it: hosts per sense, rule health, blind spots (read-only)."""
+    from daredevil.coverage.inventory import InventoryError, inventory_path, load_inventory
+    from daredevil.coverage.report import build_report
+
+    settings = load_settings()
+    try:
+        source = open_source(settings, offline)
+    except ValueError as exc:
+        err_console.print(f"[red]{exc}[/]")
+        raise typer.Exit(2) from exc
+    path = inventory or inventory_path(settings, source)
+    try:
+        expected = load_inventory(path) if path is not None else []
+    except InventoryError as exc:
+        err_console.print(f"[red]{exc}[/]")
+        raise typer.Exit(2) from exc
+    start, end = hunt_window(source, timedelta(days=days or settings.coverage.lookback_days))
+    start = max(start, source.time_range()[0])
+    detections = load_detections(detections_dir(settings))
+    report = build_report(
+        source, settings, detections, start, end, expected, path.name if path else None
+    )
+    if markdown is not None:
+        markdown.write_text(report.to_markdown(), encoding="utf-8")
+    if as_json:
+        console.print_json(json.dumps(report.to_json()))
+    else:
+        _render_coverage(report)
+    if strict and report.blind_spots():
+        raise typer.Exit(1)
+
+
+def _render_coverage(report: CoverageReport) -> None:
+    from daredevil.models import SENSES
+
+    if report.simulated:
+        console.print("[yellow]SIMULATED: fixture data[/]")
+    hosts = Table(title=f"Coverage {report.start:%Y-%m-%d} to {report.end:%Y-%m-%d}")
+    hosts.add_column("Host", no_wrap=True)
+    hosts.add_column("Status", no_wrap=True)
+    for sense in SENSES:
+        hosts.add_column(sense, justify="right")
+    colour = {"never_seen": "red", "no_edr": "red", "partial": "yellow", "covered": "green"}
+    for h in report.hosts:
+        cells = [str(h.senses[s].events) if h.senses[s].events else "-" for s in SENSES]
+        hosts.add_row(h.host_id, f"[{colour[h.status]}]{h.status}[/]", *cells)
+    console.print(hosts)
+    bad = [r for r in report.rules if r.status != "ok"]
+    ok = len(report.rules) - len(bad)
+    console.print(f"Rule health: {ok} of {len(report.rules)} rules have all their tables fresh.")
+    spots = report.blind_spots()
+    if not spots:
+        console.print("[green]No blind spots found.[/]")
+        return
+    console.print(f"[red]{len(spots)} blind spot(s):[/]")
+    for line in spots:
+        console.print(f"  - {escape(line)}")
 
 
 @app.command()

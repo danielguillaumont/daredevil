@@ -1,9 +1,9 @@
 {
   "mode": "simulated",
   "label": "SIMULATED — fixture replay, not lab evidence",
-  "total": 29,
-  "run": 29,
-  "detected": 29,
+  "total": 30,
+  "run": 30,
+  "detected": 30,
   "median_time_to_detect_s": null,
   "last_run": null,
   "rows": [
@@ -322,6 +322,17 @@
       "status": "detected",
       "time_to_detect_s": null,
       "run_id": "sim-healthy_unheard",
+      "host": "WIN11-LAB-02",
+      "last_run": null,
+      "reverted": true
+    },
+    {
+      "detection_id": "DD-030",
+      "title": "Never-heard host",
+      "technique_id": "KP-SILENCE-NEVERHEARD",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-never_heard",
       "host": "WIN11-LAB-02",
       "last_run": null,
       "reverted": true

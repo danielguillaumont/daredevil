@@ -466,10 +466,11 @@ Daredevil against us?" ([ROADMAP](ROADMAP.md), [ADR 0014](docs/decisions/0014-wa
 - LIVE-PENDING: the canary's beats in `DeviceProcessEvents`, the Defender API machine action fields, and the `DaredevilIsolated` watchlist are untested on a real tenant.
 
 ### Phase 11 (v8.0) — Coverage map
-- [ ] `daredevil coverage` with an expected-host inventory and DD-030 never-heard host
-- [ ] Rule health (tables present and fresh)
-- [ ] ATT&CK Navigator layer export
-- **Gate:** the coverage report names every blind spot in a scenario with a missing host and a missing table. Tag `v8.0.0`.
+- [x] `daredevil coverage` with an expected-host inventory and DD-030 never-heard host
+- [x] Rule health (tables present and fresh)
+- [x] ATT&CK Navigator layer export
+- **Gate:** the coverage report names every blind spot in a scenario with a missing host and a missing table. Tag `v8.0.0`. **Passed offline 2026-12-17**: `coverage_gaps` reports the unmanaged host (and DD-030 fires), the retired inventory row, the host without Sysmon and the missing SecurityEvent table with the rules it kills (`tests/unit/test_coverage_v8.py`).
+- LIVE-PENDING: table freshness and the `DaredevilInventory` watchlist are tested against a fake runner only.
 
 ### Phase 12 (v9.0) — Agentic SOC
 - [ ] `daredevil mcp` read-only MCP server

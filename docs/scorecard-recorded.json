@@ -235,5 +235,5 @@
       "notes": "The vulnerable driver's hash is on LOLDrivers; only the hash is read, the driver is never downloaded."
     }
   ],
-  "total_detections": 29
+  "total_detections": 30
 }

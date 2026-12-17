@@ -1,0 +1,40 @@
+id: DD-030
+name: Never-heard host
+family: [silence]
+module: echolocation
+severity: medium
+attack: [T1685]
+status: experimental
+description: >
+  A host in the expected-host inventory has never sent EDR telemetry in the history Daredevil
+  reads, while DNS, identity, network or event log sources see it alive. A host that was never
+  onboarded, or whose sensor was removed before the history began, has no baseline, so every
+  other detection is blind to it. An inventory host that no source sees is a stale inventory
+  row and is listed by `daredevil coverage` instead.
+data_sources:
+  - Expected-host inventory (CSV or Entra ID device export; DaredevilInventory watchlist in Sentinel)
+  - DeviceInfo (MDE P2)
+  - SigninLogs (Entra ID), IdentityLogonEvents (MDI), SecurityEvent (via AMA)
+requires: [mde-p2, entra]
+queries:
+  sentinel: sentinel.kql
+  defender: null
+  sigma: null
+sentinel_rule:
+  kind: Scheduled
+  frequency: P1D
+  period: P14D
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: The inventory lists a retired server no source has seen
+    scenario: inventory_stale
+  - description: No inventory configured
+    scenario: baseline
+tests:
+  true_positive: [never_heard, coverage_gaps]
+references:
+  - https://attack.mitre.org/techniques/T1685/
+  - https://learn.microsoft.com/en-us/defender-endpoint/device-discovery
+  - https://learn.microsoft.com/en-us/graph/api/device-list

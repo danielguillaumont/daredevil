@@ -126,6 +126,8 @@ links, BYOI, BYOEDR, BTR), because the project never ships EDR-killing tools.
 - Rule health: for each detection, are its tables present and fresh (inspired by deadair)?
 - Exports: JSON, Markdown, and an ATT&CK Navigator layer of what is detected and proven at
   which evidence tier.
+- Shipped 2026-12-17 ([ADR 0020](docs/decisions/0020-coverage-map.md),
+  [docs/coverage.md](docs/coverage.md)).
 
 ## v9.0 Agentic SOC
 

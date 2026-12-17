@@ -1,0 +1,10 @@
+id: KP-SILENCE-NEVERHEARD
+name: Inventory host never onboarded to the EDR (count replay)
+emulates: A domain-joined workstation in the inventory that the DNS server and domain controller see every weekday but that never sends EDR telemetry, because it was never onboarded or its sensor was removed before the history began.
+kind: replay
+attack: [T1685]
+detections: [DD-030]
+requires:
+  - Offline - nothing (per-window counts are overlaid on the fixture source, with an inventory.csv)
+  - Live - the DaredevilInventory watchlist listing the replayed host, and a Logs Ingestion API data collection rule for the replay table (VERIFY-IN-LAB)
+revert: Nothing to revert; no sensor is touched, and replayed rows are labelled DaredevilReplay = true.

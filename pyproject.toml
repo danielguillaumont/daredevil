@@ -13,21 +13,21 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 dependencies = [
-    "anthropic>=2.15.0",
-    "azure-identity>=1.27.0",
+    "anthropic>=2.21.0",
+    "azure-identity>=1.27.1",
     "azure-monitor-query>=2.0.0",
     "defusedxml>=0.7.1",
-    "fastapi>=0.120",
+    "fastapi>=0.168.1",
     "httpx>=0.29.0",
     "jsonschema>=4.26.0",
     "pydantic>=2.14.4",
-    "pydantic-settings>=2.16.3",
-    "pysigma>=2.2.0",
+    "pydantic-settings>=2.16.4",
+    "pysigma>=2.4.0",
     "pyyaml>=6.0.4",
     "rich>=15.0.0",
     "structlog>=26.1.0",
     "typer>=0.29.3",
-    "uvicorn>=0.38",
+    "uvicorn>=0.57.0",
 ]
 
 [project.scripts]
@@ -51,7 +51,7 @@ dev = [
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
-    "ruff>=0.17.6",
+    "ruff>=0.17.7",
     "types-defusedxml>=0.7.0.20260504",
     "types-jsonschema>=4.26.0.20261006",
     "types-pyyaml>=6.0.12.20261122",

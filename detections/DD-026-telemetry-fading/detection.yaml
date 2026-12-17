@@ -1,0 +1,42 @@
+id: DD-026
+name: Telemetry fading (slow poisoning)
+family: [silence, deceive]
+module: heartbeat
+severity: medium
+attack: [T1685]
+status: experimental
+description: >
+  A host-local telemetry source (EDR, Windows event log or Sysmon) has been walked down over
+  weeks: its median day over the last week is under half of its median day over the three weeks
+  before, while another sense on the same host held its volume. Gap detection compares each
+  window with the previous week, so a sensor faded a little every day never looks like a gap;
+  this compares the week with the month.
+data_sources:
+  - DeviceEvents, DeviceProcessEvents, DeviceNetworkEvents, DeviceRegistryEvents, DeviceFileEvents (MDE P2)
+  - SecurityEvent (Security channel via AMA)
+  - Event (other channels, and Sysmon Operational, via AMA)
+requires: [mde-p2, ama, sysmon]
+queries:
+  sentinel: sentinel.kql
+  defender: null
+  sigma: null
+sentinel_rule:
+  kind: Scheduled
+  frequency: P1D
+  period: P14D
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: Five normal weeks on a desktop and a domain controller
+    scenario: long_quiet
+  - description: The user is away and every sense winds down together
+    scenario: quiet_fortnight
+  - description: A normal week (too little history to judge, so it stays quiet)
+    scenario: baseline
+tests:
+  true_positive: [slow_fade]
+references:
+  - https://attack.mitre.org/techniques/T1685/
+  - https://www.trendmicro.com/en_ca/research/24/j/edrsilencer-disrupting-endpoint-security-solutions.html
+  - https://learn.microsoft.com/en-us/azure/sentinel/monitor-data-connector-health

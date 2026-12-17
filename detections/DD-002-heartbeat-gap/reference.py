@@ -19,7 +19,9 @@ from daredevil.senses import heartbeat as hb
 def detect(ctx: DetectionContext) -> list[Finding]:
     cfg = ctx.settings.heartbeat
     readings = ctx.source.readings(ctx.history_start, ctx.end, senses=cfg.senses)
-    gaps = hb.stream_gaps(readings, ctx.start, ctx.end, cfg, ctx.source.window_minutes)
+    gaps = hb.stream_gaps(
+        readings, ctx.start, ctx.end, cfg, ctx.source.window_minutes, ctx.host_groups()
+    )
     by_window = hb.index_by_window(readings)
 
     findings: list[Finding] = []

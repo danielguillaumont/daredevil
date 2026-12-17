@@ -20,10 +20,16 @@ def test_committed_fixtures_match_generator() -> None:
     )
 
 
-@pytest.mark.parametrize("name", ["baseline", *gen.SCENARIOS])
+@pytest.mark.parametrize("name", ["baseline", gen.LONG_BASE, *gen.SCENARIOS])
 def test_every_fixture_loads(name: str) -> None:
     source = FixtureSource(FIXTURES / name)
-    assert [h.host_id for h in source.hosts()] == ["SRV22-LAB-DC", "WIN11-LAB-01", "WIN11-LAB-02"]
+    manifest = load_manifest(FIXTURES / name)
+    hosts = (
+        sorted(gen.LONG_HOSTS)
+        if name == gen.LONG_BASE or manifest.base == f"../{gen.LONG_BASE}"
+        else ["SRV22-LAB-DC", "WIN11-LAB-01", "WIN11-LAB-02"]
+    )
+    assert [h.host_id for h in source.hosts()] == hosts
     manifest = load_manifest(FIXTURES / name)
     assert manifest.simulated is True
     assert manifest.expect or manifest.expect_absent

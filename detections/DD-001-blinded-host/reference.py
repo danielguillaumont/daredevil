@@ -30,7 +30,7 @@ def detect(ctx: DetectionContext) -> list[Finding]:
 
     edr = ctx.source.readings(ctx.history_start, ctx.end, senses=["edr"])
     gap_windows: dict[str, set[datetime]] = defaultdict(set)
-    for gap in hb.stream_gaps(edr, ctx.start, ctx.end, hcfg, minutes):
+    for gap in hb.stream_gaps(edr, ctx.start, ctx.end, hcfg, minutes, ctx.host_groups()):
         gap_windows[gap.host_id].update(r.window_start for r in gap.windows)
 
     others = ctx.source.readings(ctx.history_start, ctx.end, senses=cfg.other_senses)

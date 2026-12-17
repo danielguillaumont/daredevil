@@ -1169,6 +1169,52 @@ def serve(
 
 
 @app.command()
+def lag(
+    hours: Annotated[int, typer.Option(help="Measure over the last N hours.")] = 24,
+    as_json: Annotated[bool, typer.Option("--json", help="Print rows as JSON.")] = False,
+) -> None:
+    """How late each table's rows arrive in the workspace (live only, read-only KQL).
+
+    Compares the worst p95 with heartbeat.ingestion_lag_minutes: windows newer than that are
+    not judged, so it should sit above the p95 or half-ingested windows look like gaps.
+    """
+    from daredevil.sources.loganalytics import LogAnalyticsSource
+
+    settings = load_settings()
+    try:
+        source = open_source(settings, None)
+    except ValueError as exc:
+        err_console.print(f"[red]{exc}[/] (lag is measured on a live workspace)")
+        raise typer.Exit(2) from exc
+    if not isinstance(source, LogAnalyticsSource):  # pragma: no cover - open_source contract
+        raise typer.Exit(2)
+    rows = source.ingestion_lag(hours)
+    if as_json:
+        console.print_json(json.dumps(rows, default=str))
+        return
+    table = Table(title=f"Ingestion lag, last {hours} h (seconds)")
+    for column in ("Table", "Rows", "p50", "p95", "p99", "max"):
+        table.add_column(column, justify="right" if column != "Table" else "left")
+    worst = 0.0
+    for row in rows:
+        p95 = float(row.get("P95") or 0)
+        worst = max(worst, p95)
+        table.add_row(
+            str(row.get("Table")), str(row.get("Rows")), f"{float(row.get('P50') or 0):.0f}",
+            f"{p95:.0f}", f"{float(row.get('P99') or 0):.0f}", f"{float(row.get('MaxS') or 0):.0f}",
+        )  # fmt: skip
+    console.print(table)
+    setting = settings.heartbeat.ingestion_lag_minutes
+    if worst > setting * 60:
+        err_console.print(
+            f"[yellow]p95 lag {worst / 60:.1f} min is above heartbeat.ingestion_lag_minutes "
+            f"({setting}); raise it or recent windows will look like gaps[/]"
+        )
+    else:
+        console.print(f"heartbeat.ingestion_lag_minutes ({setting}) covers the worst p95.")
+
+
+@app.command()
 def hunt(
     offline: OfflineOpt = None,
     since: Annotated[str | None, typer.Option(help="Look-back window, e.g. 24h, 90m, 7d.")] = None,

@@ -1,7 +1,7 @@
 {
   "mode": "lab",
   "label": "Lab evidence (Kingpin runs)",
-  "total": 25,
+  "total": 26,
   "run": 0,
   "detected": 0,
   "median_time_to_detect_s": null,
@@ -275,6 +275,17 @@
       "detection_id": "DD-025",
       "title": "Event logging switched off through the registry",
       "technique_id": "KP-ERASE-CMDLINE",
+      "status": "not run",
+      "time_to_detect_s": null,
+      "run_id": null,
+      "host": null,
+      "last_run": null,
+      "reverted": null
+    },
+    {
+      "detection_id": "DD-026",
+      "title": "Telemetry fading (slow poisoning)",
+      "technique_id": "KP-SILENCE-FADE",
       "status": "not run",
       "time_to_detect_s": null,
       "run_id": null,

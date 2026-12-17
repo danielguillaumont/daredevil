@@ -245,7 +245,10 @@ class LogAnalyticsSource:
             query = kql.sense_counts(sense, start, end, self._window_minutes)
             for row in self.runner.run(query, start, end):
                 window = self._floor(_as_datetime(row["Window"]))
-                res = host_map.attribute(str(row.get("HostKey") or ""), window)
+                # Device ID first (survives renames and duplicate names), name as fallback.
+                device = str(row.get("DeviceKey") or "")
+                key_used = device if host_map.knows(device) else str(row.get("HostKey") or "")
+                res = host_map.attribute(key_used, window)
                 hid = res.host_id
                 if hid is None or hid not in host_ids:
                     continue
@@ -286,6 +289,14 @@ class LogAnalyticsSource:
                     )
                 window += step
         return out
+
+    # ------------------------------------------------------------------ lag
+
+    def ingestion_lag(self, hours: int = 24) -> list[Row]:
+        """Per-table ingestion delay (``ingestion_time() - TimeGenerated``) over ``hours``."""
+        end = self._floor(self._now or datetime.now(UTC))
+        start = end - timedelta(hours=hours)
+        return self.runner.run(kql.ingestion_lag_query(hours), start, end)
 
     # ------------------------------------------------------------------ events
 

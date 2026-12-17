@@ -78,13 +78,19 @@ def _bin(window_minutes: int) -> str:
 
 
 def sense_counts(sense: Sense, start: datetime, end: datetime, window_minutes: int) -> str:
-    """Query returning ``HostKey, Channel, Window, Count`` rows for one sense."""
+    """Query returning ``HostKey, DeviceKey, Channel, Window, Count`` rows for one sense.
+
+    ``DeviceKey`` is the device ID where the table has one (MDE ``DeviceId``, Entra
+    ``DeviceDetail.deviceId``): it survives renames and duplicate names, so it is tried first
+    and the name is the fallback (v6).
+    """
     tf = time_filter(start, end)
     b = _bin(window_minutes)
-    by = f"by HostKey, Channel, Window = {b}"
+    by = f"by HostKey, DeviceKey, Channel, Window = {b}"
     if sense == "edr":
         body = (
-            f"union {', '.join(EDR_TABLES)} {tf} | extend HostKey = DeviceName, Channel = '' "
+            f"union {', '.join(EDR_TABLES)} {tf} "
+            "| extend HostKey = DeviceName, DeviceKey = DeviceId, Channel = '' "
             f"| summarize Count = count() {by}"
         )
     elif sense == "eventlog":
@@ -92,37 +98,39 @@ def sense_counts(sense: Sense, start: datetime, end: datetime, window_minutes: i
             f"union (SecurityEvent {tf} | extend HostKey = Computer, Channel = 'Security'), "
             f"(Event {tf} | where Source != '{SYSMON_SOURCE}' "
             f"| extend HostKey = Computer, Channel = EventLog) "
+            "| extend DeviceKey = '' "
             f"| summarize Count = count() {by}"
         )
     elif sense == "sysmon":
         # VERIFY-IN-LAB: Source value for Sysmon rows collected by an AMA DCR.
         body = (
             f"Event {tf} | where Source == '{SYSMON_SOURCE}' "
-            f"| extend HostKey = Computer, Channel = '{SYSMON_CHANNEL}' "
+            f"| extend HostKey = Computer, DeviceKey = '', Channel = '{SYSMON_CHANNEL}' "
             f"| summarize Count = count() {by}"
         )
     elif sense == "network":
         # ASIM keeps this vendor-neutral. VERIFY-IN-LAB: parser deployed in the workspace.
         body = (
             f"_Im_NetworkSession(starttime={kql_datetime(start)}, endtime={kql_datetime(end)}) "
-            f"| extend HostKey = coalesce(SrcHostname, SrcIpAddr), Channel = '' "
+            f"| extend HostKey = coalesce(SrcHostname, SrcIpAddr), DeviceKey = '', Channel = '' "
             f"| summarize Count = count() {by}"
         )
     elif sense == "dns":
         body = (
             f"_Im_Dns(starttime={kql_datetime(start)}, endtime={kql_datetime(end)}) "
-            f"| extend HostKey = coalesce(SrcHostname, SrcIpAddr), Channel = '' "
+            f"| extend HostKey = coalesce(SrcHostname, SrcIpAddr), DeviceKey = '', Channel = '' "
             f"| summarize Count = count() {by}"
         )
     else:  # identity
         body = (
             f"union isfuzzy=true "
-            f"(SigninLogs {tf} | extend HostKey = tostring(DeviceDetail.displayName)), "
-            f"(IdentityLogonEvents {tf} | extend HostKey = DeviceName) "
+            f"(SigninLogs {tf} | extend HostKey = tostring(DeviceDetail.displayName), "
+            "DeviceKey = tostring(DeviceDetail.deviceId)), "
+            f"(IdentityLogonEvents {tf} | extend HostKey = DeviceName, DeviceKey = '') "
             f"| where isnotempty(HostKey) | extend Channel = '' "
             f"| summarize Count = count() {by}"
         )
-    return body + " | project HostKey, Channel, Window, Count"
+    return body + " | project HostKey, DeviceKey, Channel, Window, Count"
 
 
 def events_query(
@@ -224,4 +232,26 @@ def channel_presence_query() -> str:
     return (
         "Event | where TimeGenerated > ago(1d) | summarize Rows = count() by EventLog, Source "
         "| project EventLog, Source, Rows"
+    )
+
+
+LAG_TABLES: tuple[str, ...] = (*EDR_TABLES, "DeviceInfo", "SecurityEvent", "Event", "Heartbeat")
+
+
+def ingestion_lag_query(hours: int = 24, tables: Iterable[str] = LAG_TABLES) -> str:
+    """Per table: how long rows take to land (``ingestion_time() - TimeGenerated``), in seconds.
+
+    Heartbeat windows newer than the p95 here are half-ingested; ``heartbeat.ingestion_lag_minutes``
+    should sit above it.
+    """
+    names = [t for t in tables if _SAFE_NAME.match(t)]
+    legs = ", ".join(
+        f"({t} | where TimeGenerated > ago({int(hours)}h) "
+        f"| extend LagS = datetime_diff('second', ingestion_time(), TimeGenerated) "
+        f"| summarize Rows = count(), P50 = percentile(LagS, 50), P95 = percentile(LagS, 95), "
+        f"P99 = percentile(LagS, 99), MaxS = max(LagS) | extend Table = '{t}')"
+        for t in names
+    )
+    return (
+        f"union isfuzzy=true {legs} | project Table, Rows, P50, P95, P99, MaxS | order by P95 desc"
     )

@@ -21,3 +21,4 @@ Short records of decisions that shape Daredevil. Format: context, decision, cons
 | [0015](0015-new-blindings.md) | New blindings: DD-016 to DD-024, one process-start shape across MDE/Sysmon/4688, replay anything that would break the lab agent |
 | [0016](0016-recorded-evidence.md) | Recorded evidence: OTRF/EVTX importers, recordings pinned by URL and SHA-256 (never stored), a RECORDED scorecard tier, DD-025 from the gap it found |
 | [0017](0017-always-on.md) | Always on: `watch` alerts on incident transitions, escalates with duration, SQLite outbox with in-order retries, its own heartbeat, host groups as separate passes |
+| [0018](0018-stronger-baselines.md) | Stronger baselines: 28-day reference floor, DD-026 telemetry fading, peer baselines inside host groups, ingestion-lag patience and `daredevil lag`, device ID before name |

@@ -38,6 +38,7 @@ Families: **kill** (stop the sensor), **silence** (cut it off), **deceive** (fee
 | [DD-023](#dd-023) | [Safe mode boot configured](../detections/DD-023-safe-mode-boot/README.md) | kill | tripwire | high | T1688, T1112 | Sentinel, Defender, Sigma | KP-KILL-SAFEBOOT | 0 |
 | [DD-024](#dd-024) | [Defender security intelligence updates frozen](../detections/DD-024-security-updates-frozen/README.md) | silence | tripwire | high | T1685 | Sentinel, Defender, Sigma | KP-SILENCE-UPDATES | 1 |
 | [DD-025](#dd-025) | [Event logging switched off through the registry](../detections/DD-025-event-logging-registry-off/README.md) | erase | tripwire | high | T1685.001, T1112 | Sentinel, Defender, Sigma | KP-ERASE-CMDLINE | 0 |
+| [DD-026](#dd-026) | [Telemetry fading (slow poisoning)](../detections/DD-026-telemetry-fading/README.md) | silence/deceive | heartbeat | medium | T1685 | Sentinel | KP-SILENCE-FADE | 2 |
 
 ## DD-001
 
@@ -458,3 +459,21 @@ Windows event logging was switched off or emptied with registry writes: the Cont
 - **False positives tested:**
   - Windows writes the default log file path and services.exe sets a normal start type (`eventlog_registry_routine`)
   - A week of normal activity (`baseline`)
+
+## DD-026
+
+**Telemetry fading (slow poisoning)** · silence/deceive · heartbeat · medium · status experimental · [folder](../detections/DD-026-telemetry-fading/)
+
+A host-local telemetry source (EDR, Windows event log or Sysmon) has been walked down over weeks: its median day over the last week is under half of its median day over the three weeks before, while another sense on the same host held its volume. Gap detection compares each window with the previous week, so a sensor faded a little every day never looks like a gap; this compares the week with the month.
+
+- **ATT&CK:** T1685 Disable or Modify Tools
+- **Requires:** mde-p2, ama, sysmon
+- **Data sources:**
+  - DeviceEvents, DeviceProcessEvents, DeviceNetworkEvents, DeviceRegistryEvents, DeviceFileEvents (MDE P2)
+  - SecurityEvent (Security channel via AMA)
+  - Event (other channels, and Sysmon Operational, via AMA)
+- **Proved by:** Kingpin `KP-SILENCE-FADE`; offline true positives `slow_fade`
+- **False positives tested:**
+  - Five normal weeks on a desktop and a domain controller (`long_quiet`)
+  - The user is away and every sense winds down together (`quiet_fortnight`)
+  - A normal week (too little history to judge, so it stays quiet) (`baseline`)

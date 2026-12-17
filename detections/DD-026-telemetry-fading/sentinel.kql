@@ -1,0 +1,48 @@
+// DD-026 Telemetry fading (slow poisoning)
+// Last week's median day under half of the three weeks before, on EDR, event log or Sysmon,
+// while another sense on the same host held 80% of its volume. Runs daily over 28 days.
+// Python reference: reference.py. Thresholds mirror daredevil.example.yaml (heartbeat.fade_*).
+let Lookback = 28d;
+let Recent = 7d;
+let FadeRatio = 0.5;
+let HeldRatio = 0.8;
+let MinDaily = 200;
+let MinReferenceDays = 14;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let Daily = union isfuzzy=true
+    (union DeviceEvents, DeviceProcessEvents, DeviceNetworkEvents, DeviceRegistryEvents, DeviceFileEvents
+        | where TimeGenerated > ago(Lookback)
+        | summarize Count = count() by Host = ShortHost(DeviceName), Day = bin(TimeGenerated, 1d)
+        | extend Sense = "edr"),
+    (SecurityEvent | where TimeGenerated > ago(Lookback)
+        | summarize Count = count() by Host = ShortHost(Computer), Day = bin(TimeGenerated, 1d)
+        | extend Sense = "eventlog"),
+    (Event | where TimeGenerated > ago(Lookback)
+        // VERIFY-IN-LAB: Source value for Sysmon rows collected by an AMA DCR.
+        | extend Sense = iff(Source == "Microsoft-Windows-Sysmon", "sysmon", "eventlog")
+        | summarize Count = count() by Host = ShortHost(Computer), Day = bin(TimeGenerated, 1d), Sense),
+    (DeviceNetworkEvents | where TimeGenerated > ago(Lookback)
+        | summarize Count = count() by Host = ShortHost(DeviceName), Day = bin(TimeGenerated, 1d)
+        | extend Sense = "network"),
+    (DnsEvents | where TimeGenerated > ago(Lookback)   // VERIFY-IN-LAB: or _Im_Dns
+        | summarize Count = count() by Host = ShortHost(Computer), Day = bin(TimeGenerated, 1d)
+        | extend Sense = "dns")
+    | summarize Count = sum(Count) by Host, Sense, Day;
+// Days with no rows at all are missing here (the Python reference counts them as zero);
+// a sense that stops completely is DD-002's job.
+let Reference = Daily | where Day < startofday(ago(Recent))
+    | summarize RefMedian = percentile(Count, 50), RefDays = count() by Host, Sense;
+let Latest = Daily | where Day >= startofday(ago(Recent))
+    | summarize RecentMedian = percentile(Count, 50) by Host, Sense;
+let Ratios = Reference
+    | join kind=inner Latest on Host, Sense
+    | where RefDays >= MinReferenceDays and RefMedian >= MinDaily
+    | extend Ratio = todouble(RecentMedian) / RefMedian
+    | project Host, Sense, Ratio, RecentMedian, RefMedian;
+Ratios
+| where Sense in ("edr", "eventlog", "sysmon") and Ratio < FadeRatio
+| join kind=inner (Ratios | where Ratio >= HeldRatio | project Host, HeldSense = Sense) on Host
+| where HeldSense != Sense
+| summarize SensesHeld = make_set(HeldSense) by Host, Sense, Ratio, RecentMedian, RefMedian
+| extend TimeGenerated = now(), DetectionId = "DD-026"
+| project TimeGenerated, DetectionId, Host, Sense, Ratio, RecentMedian, RefMedian, SensesHeld

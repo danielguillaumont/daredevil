@@ -2,7 +2,7 @@
 
 > **SIMULATED — fixture replay, not lab evidence.** Each detection's offline proof scenario was replayed through its reference implementation. Nothing ran on a lab host; the lab scorecard is [scorecard.md](scorecard.md).
 
-**25 of 25 detected in fixture replay**  
+**26 of 26 detected in fixture replay**  
 Time to detect: n/a (a fixture has no real clock)
 
 | Detection | Technique | Result | Time to detect | Run |
@@ -32,5 +32,6 @@ Time to detect: n/a (a fixture has no real clock)
 | DD-023 Safe mode boot configured | KP-KILL-SAFEBOOT | ✅ detected | — | sim-safe_mode_boot |
 | DD-024 Defender security intelligence updates frozen | KP-SILENCE-UPDATES | ✅ detected | — | sim-updates_frozen |
 | DD-025 Event logging switched off through the registry | KP-ERASE-CMDLINE | ✅ detected | — | sim-eventlog_registry_off |
+| DD-026 Telemetry fading (slow poisoning) | KP-SILENCE-FADE | ✅ detected | — | sim-slow_fade |
 
 Regenerate with `uv run daredevil kingpin scorecard --simulated`.

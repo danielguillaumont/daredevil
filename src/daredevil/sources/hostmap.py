@@ -129,6 +129,10 @@ class HostMap:
             self._claim_times[ip] = [t for t, _ in rows]
             self._claim_hosts[ip] = [h for _, h in rows]
 
+    def knows(self, key: str) -> bool:
+        """True when ``key`` is an exact identifier (device ID, Entra ID, FQDN) of a known host."""
+        return bool(key) and key.strip().lower() in self._exact
+
     def resolve(self, key: str, at: datetime | None = None) -> Resolution:
         """Best host for ``key`` at time ``at`` (``None``: ignore time, use inventory only)."""
         key = key.strip()

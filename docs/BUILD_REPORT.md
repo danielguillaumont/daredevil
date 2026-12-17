@@ -20,8 +20,8 @@ detection result is still a fixture or recording replay, labelled as such.
 | v6.0 Stronger baselines | 2.8 | [#21](https://github.com/danielguillaumont/daredevil/pull/21) | 26 | 24 | 289 | DD-026 slow poisoning, 28-day floor, peer baselines, ingestion lag and `daredevil lag`, device ID before name |
 | v7.0 Canaries and contradictions | 2.5 | [#22](https://github.com/danielguillaumont/daredevil/pull/22) | 29 | 27 | 302 | A canary every sense must see (DD-027), phantom isolation from the Defender API (DD-028), healthy but unheard (DD-029) |
 | v8.0 Coverage map | 2.7 | [#23](https://github.com/danielguillaumont/daredevil/pull/23) | 30 | 28 | 319 | Expected-host inventory and DD-030, rule health from each rule's KQL, ATT&CK Navigator layer |
-| v9.0 Agentic SOC | 2.10 | v9 PR | 31 | 29 | 332 | Read-only MCP server, Verdict golden and injection evals in CI, an injection tripwire, DD-031 machine-speed blinding |
-| v10.0 Platform | 2.9 | v10 PR | 31 | 29 | 350 | EDR vendor profiles, a generic NDJSON source (ECS, Splunk), container image, SBOM and provenance attestations |
+| v9.0 Agentic SOC | 2.10 | [#24](https://github.com/danielguillaumont/daredevil/pull/24) | 31 | 29 | 332 | Read-only MCP server, Verdict golden and injection evals in CI, an injection tripwire, DD-031 machine-speed blinding |
+| v10.0 Platform | 2.9 | [#25](https://github.com/danielguillaumont/daredevil/pull/25) | 31 | 29 | 350 | EDR vendor profiles, a generic NDJSON source (ECS, Splunk), container image, SBOM and provenance attestations |
 
 Detections and techniques are folders under `detections/` and `lab/emulations/` at each merge;
 test functions are `def test_` lines (parametrized cases count once). At v10 the offline suite

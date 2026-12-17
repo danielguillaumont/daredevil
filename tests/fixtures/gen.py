@@ -2303,6 +2303,35 @@ def update_failure_offline(world: World) -> Scenario:
     )
 
 
+# --------------------------------------------------------------------------- v5: watch
+
+
+@scenario
+def watch_week(world: World) -> Scenario:
+    """Two incidents in one week for `watch replay`: one short, one that keeps going."""
+    yesterday = [
+        {
+            **e,
+            "host_id": "WIN11-LAB-01",
+            "time": iso(datetime.fromisoformat(e["time"]) - timedelta(days=1)),
+        }
+        for e in log_clear(world).events
+    ]
+    return Scenario(
+        name="watch_week",
+        description="A week for `daredevil watch replay`: WIN11-LAB-01's logs are cleared on "
+        "11-08 (one short incident that resolves) and WIN11-LAB-02's PowerShell channel is "
+        "disabled on 11-09 at 09:30 and stays off (one incident that escalates with time).",
+        expect=[
+            {"detection": "DD-009", "host": "WIN11-LAB-01"},
+            {"detection": "DD-012", "host": "WIN11-LAB-02"},
+        ],
+        mask=etw_quiet(world).mask,
+        events=yesterday,
+        hunt_hours=48,
+    )
+
+
 # --------------------------------------------------------------------------- v4: from recordings
 
 

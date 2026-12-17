@@ -1,0 +1,10 @@
+id: KP-DECEIVE-EXCLUSION
+name: Defender exclusion added for a lab folder
+emulates: A local administrator adds a Microsoft Defender exclusion with Add-MpPreference, the way intruders make a folder the agent never scans.
+kind: script
+attack: [T1685, T1112]
+detections: [DD-020]
+requires:
+  - Local administrator on the lab VM
+  - Tamper protection allowing local exclusions (or the exclusion is ignored; DD-020 still fires on the 5007 event)
+revert: Removes the exclusion with Remove-MpPreference, verifies it is gone, and deletes the empty lab folder.

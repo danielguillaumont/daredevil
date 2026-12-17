@@ -1,0 +1,49 @@
+// DD-018 Security agent left stopped by an interrupted installer
+// Sentinel scheduled rule: every hour over 2 hours. Mirrors reference.py.
+// Bring-your-own-installer: the vendor's own installer stops the agent for an upgrade, the
+// attacker kills the installer, and the agent never comes back.
+let SecurityServices = dynamic(["Sense", "WinDefend", "WdNisSvc", "MDCoreSvc", "Sysmon64", "Sysmon"]); // security_products.yaml services (VERIFY-IN-LAB)
+let Installers = dynamic(["msiexec.exe"]);  // blinding.installer_names
+let Lookback = 15m;                          // blinding.install_lookback_minutes
+let ReturnWithin = 20m;                      // blinding.install_return_minutes
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let FileOf = (path: string) { tolower(tostring(split(path, @"\")[-1])) };
+// 7036 for security services. VERIFY-IN-LAB: param1 is the display name, the service name is
+// only in EventData's binary blob; match the display names from security_products.yaml too.
+let states = Event
+    | where TimeGenerated > ago(2h)
+    | where EventLog == "System" and EventID == 7036
+    | extend Service = extract(@"<Data Name=""param1"">([^<]*)</Data>", 1, EventData),
+        State = tolower(extract(@"<Data Name=""param2"">([^<]*)</Data>", 1, EventData))
+    | where Service in~ (SecurityServices)
+        or Service has_any ("Defender", "Advanced Threat Protection", "Sysmon")
+    | project TimeGenerated, Host = ShortHost(Computer), Service, State;
+let stops = states | where State == "stopped" and TimeGenerated between (ago(2h) .. ago(ReturnWithin));
+let running = states | where State == "running";
+let procs = union
+    (DeviceProcessEvents | where TimeGenerated > ago(2h)
+        | project TimeGenerated, Host = ShortHost(DeviceName), Name = tolower(FileName),
+            CommandLine = ProcessCommandLine),
+    (SecurityEvent | where TimeGenerated > ago(2h) and EventID == 4688
+        | project TimeGenerated, Host = ShortHost(Computer), Name = FileOf(NewProcessName),
+            CommandLine);
+let installs = procs | where Name in (Installers) | project InstallTime = TimeGenerated, Host, Installer = Name;
+let kills = procs
+    | where Name == "taskkill.exe" or (Name in ("powershell.exe", "pwsh.exe") and CommandLine has "Stop-Process")
+    | where CommandLine has "msiexec"
+    | project KillTime = TimeGenerated, Host;
+stops
+| join kind=inner installs on Host
+| where InstallTime between ((TimeGenerated - Lookback) .. TimeGenerated)
+| project StopTime = TimeGenerated, Host, Service, InstallTime, Installer
+| join kind=leftouter (running | project RunTime = TimeGenerated, Host, Service) on Host, Service
+| summarize Returned = countif(RunTime between (StopTime .. (StopTime + ReturnWithin)))
+    by Host, Service, StopTime, InstallTime
+| where Returned == 0
+| join kind=leftouter kills on Host
+| extend Killed = isnotempty(KillTime) and KillTime between (InstallTime .. (StopTime + ReturnWithin))
+| summarize FirstSeen = min(InstallTime), LastSeen = max(StopTime),
+    Services = make_set(Service), Killed = max(toint(Killed)) by Host
+| extend Confidence = iff(Killed == 1, 0.9, 0.8),
+    Summary = strcat(strcat_array(Services, ", "), " stopped during an install and did not come back")
+| project FirstSeen, LastSeen, Host, Confidence, Summary

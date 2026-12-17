@@ -1,0 +1,9 @@
+// DD-022 Defender boot-time removal list staged outside Defender
+// Defender XDR advanced hunting. Service Args pointing at a :changelist stream.
+DeviceRegistryEvents
+| where Timestamp > ago(1h)
+| where RegistryKey has @"\Services\" and RegistryValueName =~ "Args"
+| where RegistryValueData endswith ":changelist"
+| where InitiatingProcessFileName !in~ ("MRT.exe", "MsMpEng.exe")
+| project Timestamp, DeviceId, DeviceName, ReportId, RegistryKey, RegistryValueData,
+    InitiatingProcessFileName, InitiatingProcessFolderPath, InitiatingProcessAccountName

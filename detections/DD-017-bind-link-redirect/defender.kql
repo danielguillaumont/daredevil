@@ -1,0 +1,16 @@
+// DD-017 Bind link API loaded by a non-system process
+// Defender XDR advanced hunting / custom detection. Mirrors sentinel.kql branch (a), and adds
+// the signer of the loading process, which Defender knows and Sysmon 7 does not.
+DeviceImageLoadEvents
+| where Timestamp > ago(1h)
+| where FileName in~ ("bindfltapi.dll", "bindlink.dll")
+| where not(InitiatingProcessFolderPath startswith @"C:\Windows\System32\"
+    or InitiatingProcessFolderPath startswith @"C:\Windows\SysWOW64\")
+| join kind=leftouter (
+    DeviceFileCertificateInfo
+    | summarize arg_max(Timestamp, Signer, IsTrusted) by SHA1
+  ) on $left.InitiatingProcessSHA1 == $right.SHA1
+// VERIFY-IN-LAB: Signer spelling for Windows components ("Microsoft Windows").
+| where isempty(Signer) or Signer !startswith "Microsoft"
+| project Timestamp, DeviceId, DeviceName, ReportId, FileName, InitiatingProcessFileName,
+    InitiatingProcessFolderPath, InitiatingProcessAccountName, Signer

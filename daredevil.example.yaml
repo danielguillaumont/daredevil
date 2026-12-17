@@ -35,6 +35,17 @@ tripwire:                       # BUILD_PLAN §6.3
   dns_vanish_minutes: 120       # DD-013: EDR domains absent from DNS this long after a hosts edit
   dns_min_prior_queries: 3      # DD-013: prior-24h EDR-domain queries needed to expect more
 
+blinding:                       # v3: 2025-26 blinding techniques (DD-016..DD-024)
+  werfault_parents: [svchost.exe, wermgr.exe, werfault.exe, werfaultsecure.exe]  # DD-016
+  bindlink_dlls: [bindfltapi.dll, bindlink.dll]              # DD-017
+  bindlink_allowed_dirs: ['c:\windows\system32\', 'c:\windows\syswow64\']
+  installer_names: [msiexec.exe]  # DD-018
+  install_lookback_minutes: 15
+  install_return_minutes: 20
+  approved_products: [mde, mdav, sysmon]  # DD-019: ids from security_products.yaml you run
+  exclusion_allowed: []           # DD-020: approved Defender exclusions (prefixes, .ext, process)
+  update_failures_min: 3          # DD-024
+
 echolocation:                   # BUILD_PLAN §6.2
   min_active_senses: 2          # other senses that must stay active while EDR is silent
   other_senses: [network, dns, identity, eventlog]

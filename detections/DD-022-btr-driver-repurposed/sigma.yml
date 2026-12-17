@@ -1,0 +1,31 @@
+title: Boot-Time Removal Changelist Stream Created Outside Defender
+id: 3ac81773-336b-4725-ab0b-b29ca5bb2cbc
+status: experimental
+description: >
+  Detects a :changelist alternate data stream created by a process other than Defender or the
+  Malicious Software Removal Tool. Defender's boot-time removal driver deletes the files such a
+  list names at the next boot (Check Point, 2026).
+references:
+  - https://research.checkpoint.com/2026/btr-reforged-weaponizing-defenders-remediation-driver-as-a-kernel-operation-primitive/
+  - https://github.com/danielguillaumont/daredevil/tree/main/detections/DD-022-btr-driver-repurposed
+author: Daniel Guillaumont
+date: 2026-12-17
+tags:
+  - attack.defense-impairment
+  - attack.persistence
+  - attack.t1685
+  - attack.t1112
+logsource:
+  product: windows
+  category: create_stream_hash
+detection:
+  selection:
+    TargetFilename|endswith: ':changelist'
+  filter_defender:
+    Image|endswith:
+      - '\MRT.exe'
+      - '\MsMpEng.exe'
+  condition: selection and not filter_defender
+falsepositives:
+  - Defender components other than MsMpEng.exe staging a real remediation (VERIFY-IN-LAB)
+level: high

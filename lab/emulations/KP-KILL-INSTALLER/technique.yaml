@@ -1,0 +1,10 @@
+id: KP-KILL-INSTALLER
+name: Security agent upgrade interrupted (replay)
+emulates: The Defender for Endpoint installer stops the Sense service for an upgrade and taskkill ends msiexec before the new agent starts (bring your own installer).
+kind: replay
+attack: [T1685, T1489]
+detections: [DD-018]
+requires:
+  - Offline - nothing (rows are injected into the fixture source)
+  - Live - a Logs Ingestion API data collection rule for the replay table (VERIFY-IN-LAB)
+revert: Nothing to revert; no installer runs and no service stops, and replayed rows are labelled DaredevilReplay = true.

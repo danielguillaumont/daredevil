@@ -28,6 +28,15 @@ Families: **kill** (stop the sensor), **silence** (cut it off), **deceive** (fee
 | [DD-013](#dd-013) | [EDR cloud domains sinkholed](../detections/DD-013-edr-dns-tampering/README.md) | silence | tripwire | high | T1685 | Sentinel, Defender, Sigma | KP-SILENCE-DNS | 3 |
 | [DD-014](#dd-014) | [Daredevil control tag set on a host](../detections/DD-014-control-tag-self-applied/README.md) | deceive | tripwire | high | T1685, T1112 | Sentinel, Defender, Sigma | KP-DECEIVE-TAG | 2 |
 | [DD-015](#dd-015) | [Daredevil content or collection tampered](../detections/DD-015-daredevil-content-tampered/README.md) | erase | tripwire | high | T1685.002, T1685 | Sentinel | KP-ERASE-CONTENT | 1 |
+| [DD-016](#dd-016) | [Security process frozen through WerFaultSecure (EDR-Freeze)](../detections/DD-016-edr-freeze/README.md) | kill | tripwire | high | T1685 | Sentinel, Defender, Sigma | KP-KILL-FREEZE | 2 |
+| [DD-017](#dd-017) | [Bind link API loaded by a non-system process](../detections/DD-017-bind-link-redirect/README.md) | deceive | tripwire | high | T1685, T1574 | Sentinel, Defender, Sigma | KP-DECEIVE-BINDLINK | 2 |
+| [DD-018](#dd-018) | [Security agent left stopped by an interrupted installer](../detections/DD-018-installer-interrupted/README.md) | kill | tripwire | high | T1685, T1489 | Sentinel | KP-KILL-INSTALLER | 2 |
+| [DD-019](#dd-019) | [Unapproved security agent appeared](../detections/DD-019-unapproved-security-agent/README.md) | deceive | tripwire | high | T1685, T1543.003 | Sentinel, Defender, Sigma | KP-DECEIVE-ROGUEEDR | 2 |
+| [DD-020](#dd-020) | [Defender exclusion added](../detections/DD-020-defender-exclusion-added/README.md) | deceive | tripwire | high | T1685, T1112 | Sentinel, Defender, Sigma | KP-DECEIVE-EXCLUSION | 1 |
+| [DD-021](#dd-021) | [Defender exclusions enumerated](../detections/DD-021-exclusion-recon/README.md) | deceive | tripwire | medium | T1518.001 | Sentinel, Defender, Sigma | KP-DECEIVE-RECON | 0 |
+| [DD-022](#dd-022) | [Defender boot-time removal list staged outside Defender](../detections/DD-022-btr-driver-repurposed/README.md) | kill | tripwire | high | T1685, T1112 | Sentinel, Defender, Sigma | KP-KILL-BTR | 1 |
+| [DD-023](#dd-023) | [Safe mode boot configured](../detections/DD-023-safe-mode-boot/README.md) | kill | tripwire | high | T1688, T1112 | Sentinel, Defender, Sigma | KP-KILL-SAFEBOOT | 0 |
+| [DD-024](#dd-024) | [Defender security intelligence updates frozen](../detections/DD-024-security-updates-frozen/README.md) | silence | tripwire | high | T1685 | Sentinel, Defender, Sigma | KP-SILENCE-UPDATES | 1 |
 
 ## DD-001
 
@@ -287,3 +296,147 @@ Someone disabled or deleted a Daredevil analytics rule, deleted or rewrote a dat
 - **Proved by:** Kingpin `KP-ERASE-CONTENT`; offline true positives `content_tamper`
 - **False positives tested:**
   - Analytics rules re-deployed or edited while staying enabled, and changes to other rules (`content_redeploy`)
+
+## DD-016
+
+**Security process frozen through WerFaultSecure (EDR-Freeze)** · kill · tripwire · high · status experimental · [folder](../detections/DD-016-edr-freeze/)
+
+WerFaultSecure.exe, the Windows Error Reporting helper for protected processes, was started with a target process ID and an encryption handle by a parent that is not part of Windows Error Reporting. EDR-Freeze (2025) abuses this to dump a protected security process, then suspends the dumper so the security process stays frozen: the agent looks installed and healthy but does nothing, and no driver or kill is needed.
+
+- **ATT&CK:** T1685 Disable or Modify Tools
+- **Requires:** mde-p2
+- **Data sources:**
+  - DeviceProcessEvents (FileName, ProcessCommandLine, InitiatingProcessFileName; MDE P2)
+  - Event (Microsoft-Windows-Sysmon/Operational 1)
+  - SecurityEvent (4688, with command line auditing)
+- **Proved by:** Kingpin `KP-KILL-FREEZE`; offline true positives `edr_freeze`
+- **False positives tested:**
+  - A real crash report for a protected process (started by wermgr.exe or svchost.exe) (`wer_protected_crash`)
+  - A week of normal activity (`baseline`)
+
+## DD-017
+
+**Bind link API loaded by a non-system process** · deceive · tripwire · high · status experimental · [folder](../detections/DD-017-bind-link-redirect/)
+
+A process outside the Windows system folders loaded the bind link API (bindfltapi.dll or bindlink.dll). Bind links let an administrator make one folder appear at another path. In 2025 public tools (EDR-Redir) used them to redirect a security product's install or data folder, so the product starts against attacker-controlled files or cannot start at all, without touching its files, service or driver.
+
+- **ATT&CK:** T1685 Disable or Modify Tools, T1574 Hijack Execution Flow
+- **Requires:** mde-p2
+- **Data sources:**
+  - DeviceImageLoadEvents (FileName, InitiatingProcessFolderPath; MDE P2)
+  - Event (Microsoft-Windows-Sysmon/Operational 7)
+- **Proved by:** Kingpin `KP-DECEIVE-BINDLINK`; offline true positives `bindlink_redirect`
+- **False positives tested:**
+  - A Windows component in System32 uses bind links (containers, sandbox) (`bindlink_system`)
+  - A week of normal activity (`baseline`)
+
+## DD-018
+
+**Security agent left stopped by an interrupted installer** · kill · tripwire · high · status experimental · [folder](../detections/DD-018-installer-interrupted/)
+
+A security product's service stopped while an installer was running on the host, and did not come back. "Bring your own installer" (2025) runs a signed installer of the security agent, lets it stop the running agent for the upgrade, then kills the installer: the old agent is gone and the new one never starts. No tamper protection is bypassed because the vendor's own installer did the stopping.
+
+- **ATT&CK:** T1685 Disable or Modify Tools, T1489 Service Stop
+- **Requires:** nothing beyond the listed tables
+- **Data sources:**
+  - Event (System 7036 for services in security_products.yaml)
+  - DeviceProcessEvents / Sysmon 1 / SecurityEvent 4688 (installer and taskkill starts)
+- **Proved by:** Kingpin `KP-KILL-INSTALLER`; offline true positives `byoi`
+- **False positives tested:**
+  - A normal agent upgrade (the service is running again within minutes) (`agent_upgrade`)
+  - A week of normal activity (`baseline`)
+
+## DD-019
+
+**Unapproved security agent appeared** · deceive · tripwire · high · status experimental · [folder](../detections/DD-019-unapproved-security-agent/)
+
+A process or service of a security product that is not on the approved list (blinding.approved_products) appeared on a host. 'Bring your own EDR' (2026) installs a second, attacker-controlled agent: signed, trusted by allow-lists, and able to block, quarantine or remove the approved one while the portal still shows a healthy sensor.
+
+- **ATT&CK:** T1685 Disable or Modify Tools, T1543.003 Windows Service
+- **Requires:** nothing beyond the listed tables
+- **Data sources:**
+  - DeviceProcessEvents / Event (Sysmon 1) / SecurityEvent (4688): security product binaries from security_products.yaml
+  - Event (System 7045, service installed)
+- **Proved by:** Kingpin `KP-DECEIVE-ROGUEEDR`; offline true positives `rogue_edr`
+- **False positives tested:**
+  - An approved product (Sysmon) is updated and restarts (`approved_agent`)
+  - A week of normal activity (`baseline`)
+
+## DD-020
+
+**Defender exclusion added** · deceive · tripwire · high · status experimental · [folder](../detections/DD-020-defender-exclusion-added/)
+
+A path, extension, process or address was added to Microsoft Defender Antivirus exclusions outside the approved list (blinding.exclusion_allowed). An exclusion is a blind spot the agent reports as healthy; intruders add one, then drop their tools into it. Broad exclusions (drive roots, user and temp folders, executable extensions) are high severity.
+
+- **ATT&CK:** T1685 Disable or Modify Tools, T1112 Modify Registry
+- **Requires:** mde-av
+- **Data sources:**
+  - Event (Microsoft-Windows-Windows Defender/Operational 5007)
+  - DeviceProcessEvents / Sysmon 1 / SecurityEvent 4688 (Add-MpPreference / Set-MpPreference -Exclusion*)
+- **Proved by:** Kingpin `KP-DECEIVE-EXCLUSION`; offline true positives `exclusion_added`
+- **False positives tested:**
+  - An exclusion is removed (the old value is cleared) (`exclusion_removed`)
+  - A week of normal activity (`baseline`)
+
+## DD-021
+
+**Defender exclusions enumerated** · deceive · tripwire · medium · status experimental · [folder](../detections/DD-021-exclusion-recon/)
+
+A process read Microsoft Defender's exclusion list: MpCmdRun -CheckExclusion (works without admin rights), reg query of the Exclusions key, or Get-MpPreference selecting Exclusion properties. Intruders list exclusions to find a folder the agent never scans. Medium severity: discovery, not blinding, but it usually comes right before a payload lands in an excluded folder.
+
+- **ATT&CK:** T1518.001 Security Software Discovery
+- **Requires:** nothing beyond the listed tables
+- **Data sources:**
+  - DeviceProcessEvents / Event (Sysmon 1) / SecurityEvent (4688)
+- **Proved by:** Kingpin `KP-DECEIVE-RECON`; offline true positives `exclusion_recon`
+- **False positives tested:**
+  - An admin script reads Defender status without the exclusion list (`defender_status_check`)
+  - A week of normal activity (`baseline`)
+
+## DD-022
+
+**Defender boot-time removal list staged outside Defender** · kill · tripwire · high · status experimental · [folder](../detections/DD-022-btr-driver-repurposed/)
+
+A :changelist alternate data stream, or a service Args value pointing at one, was written by something other than Defender or the Malicious Software Removal Tool. Defender's signed boot-time removal driver (BTR.sys) deletes whatever that list names at the next boot. Check Point (2026) showed an administrator can stage the list and have Microsoft's own driver delete another security product before it starts.
+
+- **ATT&CK:** T1685 Disable or Modify Tools, T1112 Modify Registry
+- **Requires:** nothing beyond the listed tables
+- **Data sources:**
+  - Event (Sysmon 15 FileCreateStreamHash, Sysmon 13 registry value set)
+  - DeviceFileEvents / DeviceRegistryEvents (MDE P2)
+- **Proved by:** Kingpin `KP-KILL-BTR`; offline true positives `btr_staged`
+- **False positives tested:**
+  - Defender writes its own removal list during a real remediation (`btr_defender_remediation`)
+  - A week of normal activity (`baseline`)
+
+## DD-023
+
+**Safe mode boot configured** · kill · tripwire · high · status experimental · [folder](../detections/DD-023-safe-mode-boot/)
+
+The next boot was set to safe mode with bcdedit, or a service was registered to start in safe mode. Most security agents do not run in safe mode, so ransomware sets safe boot, registers itself under SafeBoot, and reboots into a host with no EDR.
+
+- **ATT&CK:** T1688 Safe Mode Boot, T1112 Modify Registry
+- **Requires:** nothing beyond the listed tables
+- **Data sources:**
+  - DeviceProcessEvents / Event (Sysmon 1) / SecurityEvent (4688): bcdedit
+  - DeviceRegistryEvents / Event (Sysmon 12, 13): HKLM\SYSTEM\CurrentControlSet\Control\SafeBoot
+- **Proved by:** Kingpin `KP-KILL-SAFEBOOT`; offline true positives `safe_mode_boot`
+- **False positives tested:**
+  - An admin clears a safe boot setting (bcdedit /deletevalue) (`bcdedit_revert`)
+  - A week of normal activity (`baseline`)
+
+## DD-024
+
+**Defender security intelligence updates frozen** · silence · tripwire · high · status experimental · [folder](../detections/DD-024-security-updates-frozen/)
+
+Defender's security intelligence was removed with MpCmdRun -RemoveDefinitions, its update settings were changed, or updates kept failing. An agent that cannot update still reports healthy while it falls behind on new malware; Anthropic's September 2026 threat report describes an operator freezing security updates before acting.
+
+- **ATT&CK:** T1685 Disable or Modify Tools
+- **Requires:** mde-av
+- **Data sources:**
+  - DeviceProcessEvents / Event (Sysmon 1) / SecurityEvent (4688): MpCmdRun
+  - Event (Microsoft-Windows-Windows Defender/Operational 5007, 2001)
+- **Proved by:** Kingpin `KP-SILENCE-UPDATES`; offline true positives `updates_frozen`
+- **False positives tested:**
+  - A laptop off the network fails one update (`update_failure_offline`)
+  - A week of normal activity (`baseline`)

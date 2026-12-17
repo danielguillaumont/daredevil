@@ -422,16 +422,18 @@ Daredevil against us?" ([ROADMAP](ROADMAP.md), [ADR 0014](docs/decisions/0014-wa
 - [ ] ⏳ LIVE-PENDING: DD-015 against real `SentinelAudit` and `AzureActivity` rows; the custom role's table-level actions for connector-fed `Device*` tables
 
 ### Phase 6 (v3.0) — New blindings
-- [ ] DD-016 EDR-Freeze (WerFaultSecure aimed at a security process)
-- [ ] DD-017 Bind-link redirection of security product folders (EDR-Redir, EDRStartupHinder)
-- [ ] DD-018 Bring Your Own Installer (agent upgrade interrupted)
-- [ ] DD-019 Second, unapproved security agent installed (Bring Your Own EDR)
-- [ ] DD-020 Defender exclusion added for a broad or user-writable path
-- [ ] DD-021 Reconnaissance of the EDR's configuration and exclusions
-- [ ] DD-022 Defender remediation driver repurposed (`:changelist` streams)
-- [ ] DD-023 Safe-mode boot forced, or a service added to the safe-boot list
-- [ ] DD-024 Protection frozen: signature or platform updates stopped while the host is active
-- **Gate:** each has a true positive and every listed false positive passing offline; Kingpin technique or replay for each. Tag `v3.0.0`.
+- [x] DD-016 EDR-Freeze (WerFaultSecure aimed at a security process)
+- [x] DD-017 Bind-link redirection of security product folders (EDR-Redir, EDRStartupHinder)
+- [x] DD-018 Bring Your Own Installer (agent upgrade interrupted)
+- [x] DD-019 Second, unapproved security agent installed (Bring Your Own EDR)
+- [x] DD-020 Defender exclusion added, graded by how broad it is
+- [x] DD-021 Reconnaissance of the EDR's configuration and exclusions
+- [x] DD-022 Defender remediation driver repurposed (`:changelist` streams)
+- [x] DD-023 Safe-mode boot forced, or a service added to the safe-boot list
+- [x] DD-024 Protection frozen: intelligence removed, update setting disabled, or updates failing
+- [x] Shared process-start and image-load normalisation (`senses/process.py`) across MDE, Sysmon and 4688
+- **Gate:** each has a true positive and every listed false positive passing offline; Kingpin technique or replay for each. **Passed offline 2026-12-17** (24 of 24 in the simulated scorecard). Tag `v3.0.0`.
+- LAB-PENDING: the three script emulations (KP-DECEIVE-EXCLUSION, KP-DECEIVE-RECON, KP-KILL-SAFEBOOT) have not run on a lab VM; every fixture for the six replays models the published technique, not a capture (each README's "To verify").
 
 ### Phase 7 (v4.0) — Real-world proof
 - [ ] `daredevil import evtx|otrf` into Daredevil events

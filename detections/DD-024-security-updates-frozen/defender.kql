@@ -1,0 +1,8 @@
+// DD-024 Defender security intelligence updates frozen
+// Defender XDR advanced hunting: intelligence removed with MpCmdRun.
+DeviceProcessEvents
+| where Timestamp > ago(1h)
+| where FileName =~ "MpCmdRun.exe" or ProcessCommandLine has "MpCmdRun"
+| where ProcessCommandLine has "-RemoveDefinitions"
+| project Timestamp, DeviceId, DeviceName, ReportId, ProcessCommandLine,
+    InitiatingProcessFileName, AccountName

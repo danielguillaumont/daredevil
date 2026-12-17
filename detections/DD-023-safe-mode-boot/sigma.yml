@@ -1,0 +1,31 @@
+title: Next Boot Set to Safe Mode With Bcdedit
+id: 490f6fed-0aed-456e-9123-719bb3e706d1
+status: experimental
+description: >
+  Detects bcdedit setting safeboot. Most security agents do not run in safe mode; ransomware
+  sets safe boot, registers its service under SafeBoot and reboots.
+references:
+  - https://attack.mitre.org/techniques/T1688/
+  - https://github.com/danielguillaumont/daredevil/tree/main/detections/DD-023-safe-mode-boot
+author: Daniel Guillaumont
+date: 2026-12-17
+tags:
+  - attack.defense-impairment
+  - attack.persistence
+  - attack.t1688
+  - attack.t1112
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains|all:
+      - 'bcdedit'
+      - '/set'
+      - 'safeboot'
+  filter_revert:
+    CommandLine|contains: '/deletevalue'
+  condition: selection and not filter_revert
+falsepositives:
+  - Support staff booting a machine into safe mode for repair
+level: high

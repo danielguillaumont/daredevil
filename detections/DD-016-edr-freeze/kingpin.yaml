@@ -1,0 +1,8 @@
+technique: KP-KILL-FREEZE
+host: WIN11-LAB-02
+expect:
+  detection: DD-016
+  alert_name: "Daredevil DD-016 Security process frozen through WerFaultSecure (EDR-Freeze)"
+  timeout_s: 3600
+offline:
+  scenario: edr_freeze

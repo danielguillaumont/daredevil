@@ -1,0 +1,37 @@
+id: DD-021
+name: Defender exclusions enumerated
+family: deceive
+module: tripwire
+severity: medium
+attack:
+- T1518.001
+status: experimental
+description: 'A process read Microsoft Defender''s exclusion list: MpCmdRun -CheckExclusion (works without
+  admin rights), reg query of the Exclusions key, or Get-MpPreference selecting Exclusion properties.
+  Intruders list exclusions to find a folder the agent never scans. Medium severity: discovery, not blinding,
+  but it usually comes right before a payload lands in an excluded folder.'
+data_sources:
+- DeviceProcessEvents / Event (Sysmon 1) / SecurityEvent (4688)
+requires: []
+queries:
+  sentinel: sentinel.kql
+  defender: defender.kql
+  sigma: sigma.yml
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT1H
+  period: PT1H
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+- description: An admin script reads Defender status without the exclusion list
+  scenario: defender_status_check
+- description: A week of normal activity
+  scenario: baseline
+tests:
+  true_positive:
+  - exclusion_recon
+references:
+- https://learn.microsoft.com/en-us/defender-endpoint/command-line-arguments-microsoft-defender-antivirus
+- https://attack.mitre.org/techniques/T1518/001/

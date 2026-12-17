@@ -1,0 +1,35 @@
+title: Microsoft Defender Exclusions Enumerated
+id: 4e9beb88-0052-444c-a109-b1d589c3a39c
+status: experimental
+description: >
+  Detects a process listing Microsoft Defender exclusions: MpCmdRun -CheckExclusion (no admin
+  needed), reg query of the Exclusions key, or Get-MpPreference selecting exclusion properties.
+references:
+  - https://learn.microsoft.com/en-us/defender-endpoint/command-line-arguments-microsoft-defender-antivirus
+  - https://github.com/danielguillaumont/daredevil/tree/main/detections/DD-021-exclusion-recon
+author: Daniel Guillaumont
+date: 2026-12-17
+tags:
+  - attack.discovery
+  - attack.t1518.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection_mpcmdrun:
+    CommandLine|contains|all:
+      - 'MpCmdRun'
+      - '-CheckExclusion'
+  selection_reg:
+    Image|endswith: '\reg.exe'
+    CommandLine|contains|all:
+      - ' query'
+      - '\Windows Defender\Exclusions'
+  selection_ps:
+    CommandLine|contains|all:
+      - 'Get-MpPreference'
+      - 'Exclusion'
+  condition: 1 of selection_*
+falsepositives:
+  - Inventory or compliance scripts that collect Defender exclusions
+level: medium

@@ -199,6 +199,44 @@ class Suppression(BaseModel):
         return value.strip().upper()
 
 
+class BlindingConfig(BaseModel):
+    """v3 detections for 2025-26 blinding techniques (DD-016..DD-024)."""
+
+    werfault_parents: list[str] = Field(
+        default_factory=lambda: ["svchost.exe", "wermgr.exe", "werfault.exe", "werfaultsecure.exe"],
+        description="DD-016: parents that start WerFaultSecure.exe for real crash reports.",
+    )
+    bindlink_dlls: list[str] = Field(
+        default_factory=lambda: ["bindfltapi.dll", "bindlink.dll"],
+        description="DD-017: the user-mode bind link API libraries.",
+    )
+    bindlink_allowed_dirs: list[str] = Field(
+        default_factory=lambda: ["c:\\windows\\system32\\", "c:\\windows\\syswow64\\"],
+        description="DD-017: processes loading the bind link API from these folders are expected.",
+    )
+    installer_names: list[str] = Field(
+        default_factory=lambda: ["msiexec.exe"],
+        description="DD-018: installer processes that may stop a security service on purpose.",
+    )
+    install_lookback_minutes: int = Field(
+        15, gt=0, description="DD-018: an installer this close before the stop is the cause."
+    )
+    install_return_minutes: int = Field(
+        20, gt=0, description="DD-018: a security service not running again after this is lost."
+    )
+    approved_products: list[str] = Field(
+        default_factory=lambda: ["mde", "mdav", "sysmon"],
+        description="DD-019: security products (ids in security_products.yaml) you run.",
+    )
+    exclusion_allowed: list[str] = Field(
+        default_factory=list,
+        description="DD-020: approved Defender exclusions (path prefixes, extensions, processes).",
+    )
+    update_failures_min: int = Field(
+        3, ge=1, description="DD-024: failed intelligence updates in the window before a finding."
+    )
+
+
 class TamperConfig(BaseModel):
     """DD-015: changes to Daredevil's own content and collection in Azure."""
 
@@ -289,6 +327,7 @@ class Settings(BaseSettings):
 
     heartbeat: HeartbeatConfig = Field(default_factory=HeartbeatConfig)
     tripwire: TripwireConfig = Field(default_factory=TripwireConfig)
+    blinding: BlindingConfig = Field(default_factory=BlindingConfig)
     echolocation: EcholocationConfig = Field(default_factory=EcholocationConfig)
     hostmap: HostMapConfig = Field(default_factory=HostMapConfig)
     scent: ScentConfig = Field(default_factory=ScentConfig)

@@ -1,0 +1,10 @@
+id: KP-KILL-FREEZE
+name: Security process frozen through WerFaultSecure (replay)
+emulates: A tool starts WerFaultSecure.exe against the Defender for Endpoint sensor process with /pid and /encfile, the EDR-Freeze pattern, leaving the sensor suspended.
+kind: replay
+attack: [T1685]
+detections: [DD-016]
+requires:
+  - Offline - nothing (rows are injected into the fixture source)
+  - Live - a Logs Ingestion API data collection rule for the replay table (VERIFY-IN-LAB)
+revert: Nothing to revert; no process is started or suspended, and replayed rows are labelled DaredevilReplay = true.

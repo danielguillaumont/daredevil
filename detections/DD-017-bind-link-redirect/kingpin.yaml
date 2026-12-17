@@ -1,0 +1,8 @@
+technique: KP-DECEIVE-BINDLINK
+host: WIN11-LAB-02
+expect:
+  detection: DD-017
+  alert_name: "Daredevil DD-017 Bind link API loaded by a non-system process"
+  timeout_s: 3600
+offline:
+  scenario: bindlink_redirect

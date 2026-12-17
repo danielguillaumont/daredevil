@@ -2,7 +2,7 @@
 
 > **SIMULATED — fixture replay, not lab evidence.** Each detection's offline proof scenario was replayed through its reference implementation. Nothing ran on a lab host; the lab scorecard is [scorecard.md](scorecard.md).
 
-**15 of 15 detected in fixture replay**  
+**24 of 24 detected in fixture replay**  
 Time to detect: n/a (a fixture has no real clock)
 
 | Detection | Technique | Result | Time to detect | Run |
@@ -22,5 +22,14 @@ Time to detect: n/a (a fixture has no real clock)
 | DD-013 EDR cloud domains sinkholed | KP-SILENCE-DNS | ✅ detected | — | sim-dns_sinkhole |
 | DD-014 Daredevil control tag set on a host | KP-DECEIVE-TAG | ✅ detected | — | sim-ignore_tag_self |
 | DD-015 Daredevil content or collection tampered | KP-ERASE-CONTENT | ✅ detected | — | sim-content_tamper |
+| DD-016 Security process frozen through WerFaultSecure (EDR-Freeze) | KP-KILL-FREEZE | ✅ detected | — | sim-edr_freeze |
+| DD-017 Bind link API loaded by a non-system process | KP-DECEIVE-BINDLINK | ✅ detected | — | sim-bindlink_redirect |
+| DD-018 Security agent left stopped by an interrupted installer | KP-KILL-INSTALLER | ✅ detected | — | sim-byoi |
+| DD-019 Unapproved security agent appeared | KP-DECEIVE-ROGUEEDR | ✅ detected | — | sim-rogue_edr |
+| DD-020 Defender exclusion added | KP-DECEIVE-EXCLUSION | ✅ detected | — | sim-exclusion_added |
+| DD-021 Defender exclusions enumerated | KP-DECEIVE-RECON | ✅ detected | — | sim-exclusion_recon |
+| DD-022 Defender boot-time removal list staged outside Defender | KP-KILL-BTR | ✅ detected | — | sim-btr_staged |
+| DD-023 Safe mode boot configured | KP-KILL-SAFEBOOT | ✅ detected | — | sim-safe_mode_boot |
+| DD-024 Defender security intelligence updates frozen | KP-SILENCE-UPDATES | ✅ detected | — | sim-updates_frozen |
 
 Regenerate with `uv run daredevil kingpin scorecard --simulated`.

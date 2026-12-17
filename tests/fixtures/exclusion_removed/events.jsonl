@@ -1,0 +1,1 @@
+{"time":"2026-11-09T12:05:01+00:00","host_id":"WIN11-LAB-01","table":"Event","event_id":5007,"channel":"Microsoft-Windows-Windows Defender/Operational","provider":"Microsoft-Windows-Windows Defender","fields":{"Old Value":"HKLM\\SOFTWARE\\Microsoft\\Windows Defender\\Exclusions\\Paths\\D:\\Legacy = 0x0","New Value":""}}

@@ -1,0 +1,8 @@
+technique: KP-KILL-INSTALLER
+host: WIN11-LAB-02
+expect:
+  detection: DD-018
+  alert_name: "Daredevil DD-018 Security agent left stopped by an interrupted installer"
+  timeout_s: 7200
+offline:
+  scenario: byoi

@@ -1,0 +1,31 @@
+title: Microsoft Defender Exclusion Added With PowerShell
+id: ee8cb1e2-eee3-4978-81fc-0f7067846ef4
+status: experimental
+description: >
+  Detects Add-MpPreference or Set-MpPreference adding a Defender exclusion. Daredevil's
+  reference also reads Defender event 5007 and grades broad exclusions higher; those need
+  parsing that Sigma cannot express.
+references:
+  - https://learn.microsoft.com/en-us/defender-endpoint/defender-endpoint-antivirus-exclusions
+  - https://github.com/danielguillaumont/daredevil/tree/main/detections/DD-020-defender-exclusion-added
+author: Daniel Guillaumont
+date: 2026-12-17
+tags:
+  - attack.defense-impairment
+  - attack.persistence
+  - attack.t1685
+  - attack.t1112
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection_cmdlet:
+    CommandLine|contains:
+      - 'Add-MpPreference'
+      - 'Set-MpPreference'
+  selection_param:
+    CommandLine|contains: '-Exclusion'
+  condition: all of selection_*
+falsepositives:
+  - Software deployment adding vendor-documented exclusions (add them to exclusion_allowed)
+level: high

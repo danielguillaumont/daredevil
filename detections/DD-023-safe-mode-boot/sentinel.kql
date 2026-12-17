@@ -1,0 +1,48 @@
+// DD-023 Safe mode boot configured
+// Sentinel scheduled rule: every hour over 1 hour. Mirrors reference.py.
+// Most security agents do not run in safe mode.
+let Installers = dynamic(["trustedinstaller.exe", "tiworker.exe", "msiexec.exe", "services.exe"]);
+let RuleWindow = 1h;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let FileOf = (path: string) { tolower(tostring(split(path, @"\")[-1])) };
+// Process starts from all three sources, one shape.
+let procs = (lookback: timespan) { union
+    (DeviceProcessEvents | where TimeGenerated > ago(lookback)
+        | project TimeGenerated, Host = ShortHost(DeviceName), Name = tolower(FileName),
+            CommandLine = ProcessCommandLine, Parent = tolower(InitiatingProcessFileName)),
+    (Event | where TimeGenerated > ago(lookback)
+        | where Source == "Microsoft-Windows-Sysmon" and EventID == 1
+        | extend Image = extract(@"<Data Name=""Image"">([^<]*)</Data>", 1, EventData),
+            CommandLine = extract(@"<Data Name=""CommandLine"">([^<]*)</Data>", 1, EventData),
+            ParentImage = extract(@"<Data Name=""ParentImage"">([^<]*)</Data>", 1, EventData)
+        | project TimeGenerated, Host = ShortHost(Computer), Name = FileOf(Image), CommandLine,
+            Parent = FileOf(ParentImage)),
+    (SecurityEvent | where TimeGenerated > ago(lookback) and EventID == 4688
+        | project TimeGenerated, Host = ShortHost(Computer), Name = FileOf(NewProcessName),
+            CommandLine, Parent = FileOf(ParentProcessName))
+};
+let bcd = procs(RuleWindow)
+    | where (Name == "bcdedit.exe" or CommandLine has "bcdedit") and CommandLine has "safeboot"
+        and CommandLine has "/set" and CommandLine !has "/deletevalue"
+    | project TimeGenerated, Host, Signal = "bcdedit";
+let sysmon_reg = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where Source == "Microsoft-Windows-Sysmon" and EventID in (12, 13)
+    | extend Target = tolower(extract(@"<Data Name=""TargetObject"">([^<]*)</Data>", 1, EventData)),
+        Image = extract(@"<Data Name=""Image"">([^<]*)</Data>", 1, EventData),
+        EventType = extract(@"<Data Name=""EventType"">([^<]*)</Data>", 1, EventData)
+    | where EventID == 13 or EventType =~ "CreateKey"
+    | where Target has_any (@"\control\safeboot\minimal\", @"\control\safeboot\network\")
+    | where FileOf(Image) !in (Installers)
+    | project TimeGenerated, Host = ShortHost(Computer), Signal = "registry";
+let mde_reg = DeviceRegistryEvents
+    | where TimeGenerated > ago(RuleWindow)
+    | where ActionType in ("RegistryKeyCreated", "RegistryValueSet")
+    | where RegistryKey has_any (@"\Control\SafeBoot\Minimal\", @"\Control\SafeBoot\Network\")
+    | where tolower(InitiatingProcessFileName) !in (Installers)
+    | project TimeGenerated, Host = ShortHost(DeviceName), Signal = "registry";
+union bcd, sysmon_reg, mde_reg
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Signals = make_set(Signal) by Host
+| extend Confidence = iff(array_length(Signals) > 1, 0.95, iff(Signals has "bcdedit", 0.9, 0.75)),
+    Summary = strcat("Safe mode boot prepared (", strcat_array(Signals, ", "), ")")
+| project FirstSeen, LastSeen, Host, Confidence, Summary

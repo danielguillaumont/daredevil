@@ -1,0 +1,10 @@
+id: KP-KILL-BTR
+name: Boot-time removal list staged (replay)
+emulates: A tool writes a :changelist stream and points the boot-time removal service's Args value at it, so Defender's own driver would delete files at the next boot.
+kind: replay
+attack: [T1685, T1112]
+detections: [DD-022]
+requires:
+  - Offline - nothing (rows are injected into the fixture source)
+  - Live - a Logs Ingestion API data collection rule for the replay table (VERIFY-IN-LAB)
+revert: Nothing to revert; no host is touched, and replayed rows are labelled DaredevilReplay = true.

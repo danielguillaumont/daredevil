@@ -1,0 +1,41 @@
+id: DD-020
+name: Defender exclusion added
+family: deceive
+module: tripwire
+severity: high
+attack:
+- T1685
+- T1112
+status: experimental
+description: A path, extension, process or address was added to Microsoft Defender Antivirus exclusions
+  outside the approved list (blinding.exclusion_allowed). An exclusion is a blind spot the agent reports
+  as healthy; intruders add one, then drop their tools into it. Broad exclusions (drive roots, user and
+  temp folders, executable extensions) are high severity.
+data_sources:
+- Event (Microsoft-Windows-Windows Defender/Operational 5007)
+- DeviceProcessEvents / Sysmon 1 / SecurityEvent 4688 (Add-MpPreference / Set-MpPreference -Exclusion*)
+requires:
+- mde-av
+queries:
+  sentinel: sentinel.kql
+  defender: defender.kql
+  sigma: sigma.yml
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT1H
+  period: PT1H
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+- description: An exclusion is removed (the old value is cleared)
+  scenario: exclusion_removed
+- description: A week of normal activity
+  scenario: baseline
+tests:
+  true_positive:
+  - exclusion_added
+references:
+- https://learn.microsoft.com/en-us/defender-endpoint/defender-endpoint-antivirus-exclusions
+- https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+- https://attack.mitre.org/techniques/T1685/

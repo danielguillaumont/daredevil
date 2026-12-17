@@ -103,8 +103,8 @@ in the real lab is still pending.
 **"What's real here and what's simulated?"**
 Real: the code, the KQL, the Sigma rules (validated with pySigma), the tests, the Kingpin
 guard, and the emulation scripts (checked with PSScriptAnalyzer and mocked Pester tests).
-Simulated: all the telemetry in this demo (generated fixtures) and the 15 of 15. Not done
-yet: no detection has run in the lab (0 of 15), no KQL has run in Sentinel, and Verdict has
+Simulated: all the telemetry in this demo (generated fixtures) and the 24 of 24. Not done
+yet: no detection has run in the lab (0 of 24), no KQL has run in Sentinel, and Verdict has
 never called a real model.
 
 **Also:**

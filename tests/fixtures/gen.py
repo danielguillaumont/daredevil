@@ -1814,6 +1814,495 @@ def content_redeploy(world: World) -> Scenario:
     )
 
 
+# --------------------------------------------------------------------------- v3: new blindings
+
+
+def sysmon_process(
+    host_id: str,
+    t: datetime,
+    image: str,
+    command_line: str,
+    parent: str,
+    user: str = "LAB\\labadmin",
+) -> dict[str, Any]:
+    return sysmon_event(
+        host_id, t, 1, Image=image, CommandLine=command_line, ParentImage=parent, User=user
+    )
+
+
+def mde_process(
+    host_id: str, t: datetime, folder: str, command_line: str, parent_folder: str
+) -> dict[str, Any]:
+    return ev(
+        t,
+        host_id,
+        "DeviceProcessEvents",
+        ActionType="ProcessCreated",
+        FileName=folder.rsplit("\\", 1)[-1],
+        FolderPath=folder,
+        ProcessCommandLine=command_line,
+        InitiatingProcessFileName=parent_folder.rsplit("\\", 1)[-1],
+        InitiatingProcessFolderPath=parent_folder,
+        AccountName="labadmin",
+    )
+
+
+WERFAULTSECURE = r"C:\Windows\System32\WerFaultSecure.exe"
+# VERIFY-IN-LAB: argument spelling taken from the published EDR-Freeze tool, not a capture.
+FREEZE_ARGS = "/h /pid 3120 /tid 3124 /encfile 1204 /cancel 1208 /type 268310"
+
+
+@scenario
+def edr_freeze(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    t0 = at(DAY, "14:05", 17)
+    return Scenario(
+        name="edr_freeze",
+        description="A tool in C:\\Users\\Public starts WerFaultSecure.exe against the "
+        "MsSense.exe process (PID 3120) with /pid and /encfile, the EDR-Freeze pattern "
+        "(KP-KILL-FREEZE replay).",
+        expect=[{"detection": "DD-016", "host": host}],
+        events=[
+            sysmon_process(
+                host,
+                t0,
+                WERFAULTSECURE,
+                f"{WERFAULTSECURE} {FREEZE_ARGS}",
+                r"C:\Users\Public\ef.exe",
+            )
+        ],
+    )
+
+
+@scenario
+def wer_protected_crash(world: World) -> Scenario:
+    host = "WIN11-LAB-01"
+    t0 = at(DAY, "10:31", 3)
+    return Scenario(
+        name="wer_protected_crash",
+        description="A protected process crashes on WIN11-LAB-01 and Windows Error Reporting "
+        "(wermgr.exe) starts WerFaultSecure.exe to write the report.",
+        expect_absent=["*"],
+        events=[
+            sysmon_process(
+                host,
+                t0,
+                WERFAULTSECURE,
+                f"{WERFAULTSECURE} {FREEZE_ARGS}",
+                r"C:\Windows\System32\wermgr.exe",
+                user="NT AUTHORITY\\SYSTEM",
+            )
+        ],
+    )
+
+
+def image_load(host_id: str, t: datetime, process: str, module: str) -> dict[str, Any]:
+    return sysmon_event(
+        host_id,
+        t,
+        7,
+        Image=process,
+        ImageLoaded=module,
+        Signed="true",
+        Signature="Microsoft Windows",
+        SignatureStatus="Valid",
+    )
+
+
+BINDFLTAPI = r"C:\Windows\System32\bindfltapi.dll"
+
+
+@scenario
+def bindlink_redirect(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    t0 = at(DAY, "14:40", 9)
+    return Scenario(
+        name="bindlink_redirect",
+        description="A tool in C:\\ProgramData loads the bind link API, the first step of an "
+        "EDR-Redir style folder redirection (KP-DECEIVE-BINDLINK replay).",
+        expect=[{"detection": "DD-017", "host": host}],
+        events=[image_load(host, t0, r"C:\ProgramData\redir\redir.exe", BINDFLTAPI)],
+    )
+
+
+@scenario
+def bindlink_system(world: World) -> Scenario:
+    host = "WIN11-LAB-01"
+    t0 = at(DAY, "09:02", 44)
+    return Scenario(
+        name="bindlink_system",
+        description="A Windows component in System32 loads the bind link API (stand-in for "
+        "container or sandbox services; VERIFY-IN-LAB which components do).",
+        expect_absent=["*"],
+        events=[image_load(host, t0, r"C:\Windows\System32\vmcompute.exe", BINDFLTAPI)],
+    )
+
+
+MSIEXEC = r"C:\Windows\System32\msiexec.exe"
+SENSE_DISPLAY = "Windows Defender Advanced Threat Protection Service"  # VERIFY-IN-LAB
+
+
+@scenario
+def byoi(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    t0 = at(DAY, "15:00", 6)
+    return Scenario(
+        name="byoi",
+        description="Bring your own installer on WIN11-LAB-02: the Defender for Endpoint "
+        "installer stops the Sense service for an upgrade, taskkill ends msiexec, and Sense "
+        "never runs again (KP-KILL-INSTALLER replay). DD-008 sees the stop; DD-018 explains it.",
+        expect=[{"detection": "DD-018", "host": host}, {"detection": "DD-008", "host": host}],
+        events=[
+            sysmon_process(
+                host,
+                t0,
+                MSIEXEC,
+                rf"{MSIEXEC} /i C:\Users\Public\md4ws.msi /qn",
+                r"C:\Windows\System32\cmd.exe",
+            ),
+            service_state(host, t0 + timedelta(seconds=84), SENSE_DISPLAY, "stopped", "Sense"),
+            sysmon_process(
+                host,
+                t0 + timedelta(seconds=86),
+                r"C:\Windows\System32\taskkill.exe",
+                "taskkill /F /IM msiexec.exe",
+                r"C:\Windows\System32\cmd.exe",
+            ),
+        ],
+    )
+
+
+@scenario
+def agent_upgrade(world: World) -> Scenario:
+    host = "WIN11-LAB-01"
+    t0 = at(DAY, "08:15", 30)
+    return Scenario(
+        name="agent_upgrade",
+        description="A normal Defender for Endpoint upgrade on WIN11-LAB-01: msiexec stops "
+        "Sense, and Sense is running again three minutes later.",
+        expect_absent=["*"],
+        events=[
+            sysmon_process(
+                host,
+                t0,
+                MSIEXEC,
+                rf"{MSIEXEC} /i C:\Windows\ccmcache\md4ws.msi /qn",
+                r"C:\Windows\CCM\CcmExec.exe",
+                user="NT AUTHORITY\\SYSTEM",
+            ),
+            service_state(host, t0 + timedelta(seconds=40), SENSE_DISPLAY, "stopped", "Sense"),
+            service_state(host, t0 + timedelta(minutes=3), SENSE_DISPLAY, "running", "Sense"),
+        ],
+    )
+
+
+ROGUE_AGENT = r"C:\Program Files\SentinelOne\Sentinel Agent 24.1\SentinelAgent.exe"
+SERVICES_EXE = r"C:\Windows\System32\services.exe"
+POWERSHELL = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
+DEFENDER_KEY = r"HKLM\SOFTWARE\Microsoft\Windows Defender"
+
+
+@scenario
+def rogue_edr(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    t0 = at(DAY, "16:10", 2)
+    return Scenario(
+        name="rogue_edr",
+        description="Bring your own EDR on WIN11-LAB-02: a second, unapproved commercial agent "
+        "is installed as a service and starts (KP-DECEIVE-ROGUEEDR replay). The approved "
+        "Defender agent keeps reporting healthy.",
+        expect=[{"detection": "DD-019", "host": host}],
+        events=[
+            system_event(
+                host,
+                t0,
+                7045,
+                ServiceName="SentinelAgent",
+                ImagePath=f'"{ROGUE_AGENT}"',
+                ServiceType="user mode service",
+                StartType="auto start",
+                AccountName="LocalSystem",
+            ),
+            sysmon_process(host, t0 + timedelta(seconds=3), ROGUE_AGENT, ROGUE_AGENT, SERVICES_EXE),
+        ],
+    )
+
+
+@scenario
+def approved_agent(world: World) -> Scenario:
+    host = "WIN11-LAB-01"
+    t0 = at(DAY, "11:20", 8)
+    sysmon = r"C:\Windows\Sysmon64.exe"
+    return Scenario(
+        name="approved_agent",
+        description="Sysmon, an approved security product, restarts on WIN11-LAB-01 after an "
+        "update and its process starts again.",
+        expect_absent=["*"],
+        events=[
+            sysmon_process(host, t0, sysmon, sysmon, SERVICES_EXE, user="NT AUTHORITY\\SYSTEM")
+        ],
+    )
+
+
+@scenario
+def exclusion_added(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    t0 = at(DAY, "16:30", 40)
+    return Scenario(
+        name="exclusion_added",
+        description="A local admin on WIN11-LAB-02 excludes C:\\Users\\Public from Defender "
+        "scanning with Add-MpPreference (KP-DECEIVE-EXCLUSION). Defender logs 5007.",
+        expect=[{"detection": "DD-020", "host": host}],
+        events=[
+            sysmon_process(
+                host,
+                t0,
+                POWERSHELL,
+                "powershell.exe -NoProfile -Command Add-MpPreference -ExclusionPath "
+                "'C:\\Users\\Public'",
+                r"C:\Windows\System32\cmd.exe",
+            ),
+            defender_event(
+                host,
+                t0 + timedelta(seconds=2),
+                5007,
+                **{
+                    "Old Value": "",
+                    "New Value": rf"{DEFENDER_KEY}\Exclusions\Paths\C:\Users\Public = 0x0",
+                },
+            ),
+        ],
+    )
+
+
+@scenario
+def exclusion_removed(world: World) -> Scenario:
+    host = "WIN11-LAB-01"
+    t0 = at(DAY, "12:05", 1)
+    return Scenario(
+        name="exclusion_removed",
+        description="An old exclusion is removed on WIN11-LAB-01: Defender 5007 shows the old "
+        "value and an empty new value.",
+        expect_absent=["*"],
+        events=[
+            defender_event(
+                host,
+                t0,
+                5007,
+                **{
+                    "Old Value": rf"{DEFENDER_KEY}\Exclusions\Paths\D:\Legacy = 0x0",
+                    "New Value": "",
+                },
+            )
+        ],
+    )
+
+
+@scenario
+def exclusion_recon(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    t0 = at(DAY, "16:25", 12)
+    mpcmdrun = r"C:\Program Files\Windows Defender\MpCmdRun.exe"
+    return Scenario(
+        name="exclusion_recon",
+        description="A user session on WIN11-LAB-02 probes Defender exclusions with MpCmdRun "
+        "-CheckExclusion and reg query (KP-DECEIVE-RECON).",
+        expect=[{"detection": "DD-021", "host": host}],
+        events=[
+            sysmon_process(
+                host,
+                t0,
+                mpcmdrun,
+                f'"{mpcmdrun}" -CheckExclusion -path C:\\Users\\Public',
+                r"C:\Windows\System32\cmd.exe",
+                user="LAB\\labuser",
+            ),
+            sysmon_process(
+                host,
+                t0 + timedelta(seconds=20),
+                r"C:\Windows\System32\reg.exe",
+                r'reg query "HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions" /s',
+                r"C:\Windows\System32\cmd.exe",
+            ),
+        ],
+    )
+
+
+@scenario
+def defender_status_check(world: World) -> Scenario:
+    host = "WIN11-LAB-01"
+    t0 = at(DAY, "07:45", 0)
+    return Scenario(
+        name="defender_status_check",
+        description="A health script on WIN11-LAB-01 reads Defender status with "
+        "Get-MpComputerStatus; it does not read the exclusion list.",
+        expect_absent=["*"],
+        events=[
+            sysmon_process(
+                host,
+                t0,
+                POWERSHELL,
+                "powershell.exe -NoProfile -Command Get-MpComputerStatus | Select "
+                "AMRunningMode,AntivirusSignatureAge",
+                r"C:\Program Files (x86)\Microsoft Intune Management Extension"
+                r"\AgentExecutor.exe",
+                user="NT AUTHORITY\\SYSTEM",
+            )
+        ],
+    )
+
+
+def stream_created(host_id: str, t: datetime, image: str, target: str, pid: int) -> dict[str, Any]:
+    return sysmon_event(
+        host_id, t, 15, Image=image, TargetFilename=target, ProcessId=pid, Hash="SHA256=" + "0" * 64
+    )
+
+
+# VERIFY-IN-LAB: target file and service name are illustrative (Check Point write-up),
+# not a lab capture.
+BTR_TARGET = r"C:\Windows\System32\drivers\BTR.sys:changelist"
+
+
+@scenario
+def btr_staged(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    t0 = at(DAY, "17:02", 30)
+    return Scenario(
+        name="btr_staged",
+        description="A tool on WIN11-LAB-02 writes a :changelist removal list and points the "
+        "boot-time removal service's Args at it, so Defender's own driver would delete files "
+        "at the next boot (KP-KILL-BTR replay).",
+        expect=[{"detection": "DD-022", "host": host}],
+        events=[
+            stream_created(host, t0, r"C:\ProgramData\btr\stage.exe", BTR_TARGET, 6620),
+            sysmon_event(
+                host,
+                t0 + timedelta(seconds=1),
+                13,
+                EventType="SetValue",
+                Image=r"C:\ProgramData\btr\stage.exe",
+                ProcessId=6620,
+                TargetObject=r"HKLM\System\CurrentControlSet\Services\BTR\Args",
+                Details=BTR_TARGET,
+            ),
+        ],
+    )
+
+
+@scenario
+def btr_defender_remediation(world: World) -> Scenario:
+    host = "WIN11-LAB-01"
+    t0 = at(DAY, "13:47", 55)
+    msmpeng = r"C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.25110.5-0\MsMpEng.exe"
+    return Scenario(
+        name="btr_defender_remediation",
+        description="Defender itself stages a boot-time removal on WIN11-LAB-01 during a real "
+        "remediation: MsMpEng.exe, from its platform folder, writes the :changelist stream.",
+        expect_absent=["*"],
+        events=[stream_created(host, t0, msmpeng, BTR_TARGET, 2944)],
+    )
+
+
+BCDEDIT = r"C:\Windows\System32\bcdedit.exe"
+
+
+@scenario
+def safe_mode_boot(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    t0 = at(DAY, "17:20", 4)
+    return Scenario(
+        name="safe_mode_boot",
+        description="WIN11-LAB-02's next boot is set to safe mode with network, and a service "
+        "is registered to start there (KP-KILL-SAFEBOOT sets and reverts the bcdedit value "
+        "without rebooting).",
+        expect=[{"detection": "DD-023", "host": host}],
+        events=[
+            sysmon_process(
+                host,
+                t0,
+                BCDEDIT,
+                "bcdedit /set {current} safeboot network",
+                r"C:\Windows\System32\cmd.exe",
+            ),
+            sysmon_event(
+                host,
+                t0 + timedelta(seconds=5),
+                12,
+                EventType="CreateKey",
+                Image=r"C:\Windows\System32\reg.exe",
+                TargetObject=r"HKLM\System\CurrentControlSet\Control\SafeBoot\Network\updsvc",
+            ),
+        ],
+    )
+
+
+@scenario
+def bcdedit_revert(world: World) -> Scenario:
+    host = "WIN11-LAB-01"
+    t0 = at(DAY, "10:10", 10)
+    return Scenario(
+        name="bcdedit_revert",
+        description="An admin on WIN11-LAB-01 clears a leftover safe boot setting with "
+        "bcdedit /deletevalue.",
+        expect_absent=["*"],
+        events=[
+            sysmon_process(
+                host,
+                t0,
+                BCDEDIT,
+                "bcdedit /deletevalue {current} safeboot",
+                r"C:\Windows\System32\cmd.exe",
+            )
+        ],
+    )
+
+
+@scenario
+def updates_frozen(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    t0 = at(DAY, "17:40", 15)
+    mpcmdrun = r"C:\Program Files\Windows Defender\MpCmdRun.exe"
+    return Scenario(
+        name="updates_frozen",
+        description="Defender's security intelligence is removed on WIN11-LAB-02 and an update "
+        "setting is disabled, freezing protection at an old version (KP-SILENCE-UPDATES replay).",
+        expect=[{"detection": "DD-024", "host": host}],
+        events=[
+            sysmon_process(
+                host,
+                t0,
+                mpcmdrun,
+                f'"{mpcmdrun}" -RemoveDefinitions -All',
+                r"C:\Windows\System32\cmd.exe",
+            ),
+            defender_event(
+                host,
+                t0 + timedelta(seconds=30),
+                5007,
+                **{
+                    "Old Value": rf"{DEFENDER_KEY}\Signature Updates"
+                    r"\SignatureDisableUpdateOnStartupWithoutEngine = 0x0",
+                    "New Value": rf"{DEFENDER_KEY}\Signature Updates"
+                    r"\SignatureDisableUpdateOnStartupWithoutEngine = 0x1",
+                },
+            ),
+        ],
+    )
+
+
+@scenario
+def update_failure_offline(world: World) -> Scenario:
+    host = "WIN11-LAB-01"
+    t0 = at(DAY, "06:30", 0)
+    return Scenario(
+        name="update_failure_offline",
+        description="A laptop off the network fails one security intelligence update "
+        "(Defender 2001).",
+        expect_absent=["*"],
+        events=[defender_event(host, t0, 2001, **{"Error code": "0x8024402c"})],
+    )
+
+
 # --------------------------------------------------------------------------- writer
 
 
@@ -1886,7 +2375,16 @@ def write_scenario(out: Path, sc: Scenario) -> None:
 # Replay techniques (ADR 0003): Kingpin injects these rows instead of touching a host. They are
 # the scenario's own events, re-based to offsets from the first one and with the host left out,
 # so the replay and the offline proof can never drift apart.
-REPLAYS = {"KP-DECEIVE-WSC": "wsc_fake", "KP-ERASE-CONTENT": "content_tamper"}
+REPLAYS = {
+    "KP-DECEIVE-WSC": "wsc_fake",
+    "KP-ERASE-CONTENT": "content_tamper",
+    "KP-KILL-FREEZE": "edr_freeze",
+    "KP-DECEIVE-BINDLINK": "bindlink_redirect",
+    "KP-KILL-INSTALLER": "byoi",
+    "KP-DECEIVE-ROGUEEDR": "rogue_edr",
+    "KP-KILL-BTR": "btr_staged",
+    "KP-SILENCE-UPDATES": "updates_frozen",
+}
 EMULATIONS = HERE.parent.parent / "lab" / "emulations"
 
 

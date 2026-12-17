@@ -1,0 +1,8 @@
+technique: KP-DECEIVE-RECON
+host: WIN11-LAB-02
+expect:
+  detection: DD-021
+  alert_name: "Daredevil DD-021 Defender exclusions enumerated"
+  timeout_s: 3600
+offline:
+  scenario: exclusion_recon

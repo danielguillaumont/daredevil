@@ -1,0 +1,43 @@
+// DD-022 Defender boot-time removal list staged outside Defender
+// Sentinel scheduled rule: every hour over 1 hour. Mirrors reference.py; follows Elastic's
+// "Potential Evasion via Boot Time Removal Tool".
+// BTR.sys deletes what a :changelist stream lists at the next boot. Anyone but Defender or MRT
+// writing that list can make Microsoft's own driver delete a security product.
+let RuleWindow = 1h;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let FileOf = (path: string) { tolower(tostring(split(path, @"\")[-1])) };
+// Removal tools count only from their own folders.
+let IsRemovalTool = (path: string) {
+    (FileOf(path) == "mrt.exe" and tolower(path) has @"\windows\system32\")
+    or (FileOf(path) == "msmpeng.exe" and tolower(path) has @"\windows defender\") };
+let sysmon = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where Source == "Microsoft-Windows-Sysmon" and EventID in (13, 15)
+    | extend Image = extract(@"<Data Name=""Image"">([^<]*)</Data>", 1, EventData),
+        ProcessId = extract(@"<Data Name=""ProcessId"">([^<]*)</Data>", 1, EventData),
+        Target = tolower(coalesce(extract(@"<Data Name=""TargetFilename"">([^<]*)</Data>", 1, EventData),
+            extract(@"<Data Name=""TargetObject"">([^<]*)</Data>", 1, EventData))),
+        Details = tolower(extract(@"<Data Name=""Details"">([^<]*)</Data>", 1, EventData))
+    | where ProcessId != "4"
+    | extend Signal = case(
+        EventID == 15 and Target endswith ":changelist" and not(IsRemovalTool(Image)), "stream",
+        EventID == 13 and Target has @"\services\" and Target endswith @"\args" and Details endswith ":changelist", "args",
+        "")
+    | where isnotempty(Signal)
+    | project TimeGenerated, Host = ShortHost(Computer), Signal;
+// VERIFY-IN-LAB: whether DeviceFileEvents reports the stream name in FileName.
+let mde_files = DeviceFileEvents
+    | where TimeGenerated > ago(RuleWindow)
+    | where tolower(FileName) endswith ":changelist"
+    | where not(IsRemovalTool(InitiatingProcessFolderPath)) and InitiatingProcessId != 4
+    | project TimeGenerated, Host = ShortHost(DeviceName), Signal = "stream";
+let mde_reg = DeviceRegistryEvents
+    | where TimeGenerated > ago(RuleWindow)
+    | where RegistryKey has @"\Services\" and RegistryValueName =~ "Args"
+        and tolower(RegistryValueData) endswith ":changelist"
+    | project TimeGenerated, Host = ShortHost(DeviceName), Signal = "args";
+union sysmon, mde_files, mde_reg
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Signals = make_set(Signal) by Host
+| extend Confidence = iff(array_length(Signals) > 1, 0.95, iff(Signals has "stream", 0.9, 0.85)),
+    Summary = strcat("Boot-time removal list staged outside Defender (", strcat_array(Signals, ", "), ")")
+| project FirstSeen, LastSeen, Host, Confidence, Summary

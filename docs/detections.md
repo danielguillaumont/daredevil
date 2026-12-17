@@ -39,6 +39,9 @@ Families: **kill** (stop the sensor), **silence** (cut it off), **deceive** (fee
 | [DD-024](#dd-024) | [Defender security intelligence updates frozen](../detections/DD-024-security-updates-frozen/README.md) | silence | tripwire | high | T1685 | Sentinel, Defender, Sigma | KP-SILENCE-UPDATES | 1 |
 | [DD-025](#dd-025) | [Event logging switched off through the registry](../detections/DD-025-event-logging-registry-off/README.md) | erase | tripwire | high | T1685.001, T1112 | Sentinel, Defender, Sigma | KP-ERASE-CMDLINE | 0 |
 | [DD-026](#dd-026) | [Telemetry fading (slow poisoning)](../detections/DD-026-telemetry-fading/README.md) | silence/deceive | heartbeat | medium | T1685 | Sentinel | KP-SILENCE-FADE | 2 |
+| [DD-027](#dd-027) | [Canary unseen by the EDR (selective blinding)](../detections/DD-027-canary-unseen-by-edr/README.md) | deceive/silence | echolocation | high | T1685 | Sentinel | KP-DECEIVE-CANARY | 1 |
+| [DD-028](#dd-028) | [Phantom isolation](../detections/DD-028-phantom-isolation/README.md) | deceive | echolocation | high | T1685 | Sentinel | KP-DECEIVE-ISOLATION | 2 |
+| [DD-029](#dd-029) | [Healthy but unheard](../detections/DD-029-healthy-but-unheard/README.md) | deceive/silence | echolocation | high | T1685 | Sentinel | KP-DECEIVE-UNHEARD | 1 |
 
 ## DD-001
 
@@ -477,3 +480,54 @@ A host-local telemetry source (EDR, Windows event log or Sysmon) has been walked
   - Five normal weeks on a desktop and a domain controller (`long_quiet`)
   - The user is away and every sense winds down together (`quiet_fortnight`)
   - A normal week (too little history to judge, so it stays quiet) (`baseline`)
+
+## DD-027
+
+**Canary unseen by the EDR (selective blinding)** · deceive/silence · echolocation · high · status experimental · [folder](../detections/DD-027-canary-unseen-by-edr/)
+
+The Daredevil canary, a scheduled task that starts a marked cmd.exe every 15 minutes, was seen by Sysmon or Windows auditing but not by Defender for Endpoint, for at least two beats in a row. The EDR is reporting everything else, so a heartbeat check sees nothing wrong; it has gone blind to this host's process starts. A beat that no sense saw (host off) is not counted.
+
+- **ATT&CK:** T1685 Disable or Modify Tools
+- **Requires:** mde-p2, ama, sysmon
+- **Data sources:**
+  - DeviceProcessEvents (MDE P2)
+  - Event where Source == Microsoft-Windows-Sysmon, EventID 1 (Sysmon via AMA)
+  - SecurityEvent 4688 with command line auditing (via AMA)
+- **Proved by:** Kingpin `KP-DECEIVE-CANARY`; offline true positives `canary_blind`
+- **False positives tested:**
+  - Every sense sees every beat (`canary_ok`)
+  - The host powers off mid-afternoon; beats stop everywhere (`canary_off`)
+  - A normal week with no canary deployed (`baseline`)
+
+## DD-028
+
+**Phantom isolation** · deceive · echolocation · high · status experimental · [folder](../detections/DD-028-phantom-isolation/)
+
+Defender for Endpoint reports a device isolation as Succeeded, but after a short grace period the device keeps resolving names other than Defender's own through the corporate DNS server. An isolated device can only talk to the Defender service, so the isolation is not holding: its network filters were removed, the sensor was deceived, or the action never reached the host. The SOC thinks the host is contained while the attacker keeps working.
+
+- **ATT&CK:** T1685 Disable or Modify Tools
+- **Requires:** mde-p2, ama, mde-api
+- **Data sources:**
+  - Defender for Endpoint API machineactions (Isolate, Unisolate), read-only (Machine.Read.All)
+  - DnsEvents (Windows DNS server via AMA)
+- **Proved by:** Kingpin `KP-DECEIVE-ISOLATION`; offline true positives `phantom_isolation`
+- **False positives tested:**
+  - A real isolation; only Defender domains are resolved until release (`real_isolation`)
+  - A normal week with no isolation (`baseline`)
+
+## DD-029
+
+**Healthy but unheard** · deceive/silence · echolocation · high · status experimental · [folder](../detections/DD-029-healthy-but-unheard/)
+
+The EDR's event stream from a host is in a heartbeat gap, yet during that gap the sensor kept reporting itself healthy (DeviceInfo SensorHealthState Active). The portal and any health dashboard show a working sensor; the tables the SOC hunts on are empty. A sensor that can report itself but nothing else has been filtered, frozen or made to lie.
+
+- **ATT&CK:** T1685 Disable or Modify Tools
+- **Requires:** mde-p2
+- **Data sources:**
+  - DeviceInfo (MDE P2)
+  - DeviceEvents, DeviceProcessEvents, DeviceNetworkEvents, DeviceRegistryEvents, DeviceFileEvents (MDE P2)
+- **Proved by:** Kingpin `KP-DECEIVE-UNHEARD`; offline true positives `healthy_unheard`
+- **False positives tested:**
+  - The host powers off mid-afternoon; no health reports during the silence (`canary_off`)
+  - The sensor is cut off and stops reporting its health too (DD-001's case) (`blinded_wfp`)
+  - A normal week (`baseline`)

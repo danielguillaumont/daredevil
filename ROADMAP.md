@@ -114,6 +114,9 @@ links, BYOI, BYOEDR, BTR), because the project never ships EDR-killing tools.
   sense keeps seeing it talk to non-Defender destinations.
 - **DD-029 Healthy but unheard**: the sensor reports `Active` while its event volume has
   collapsed against every other sense.
+- Shipped 2026-12-17. The canary starts a marked no-op `cmd.exe` (no file), and DD-028 uses
+  the corporate DNS log as the outside witness, reading isolation from the Defender API
+  read-only ([ADR 0019](docs/decisions/0019-canaries-and-contradictions.md)).
 
 ## v8.0 Coverage map
 

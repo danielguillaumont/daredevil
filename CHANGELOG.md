@@ -6,6 +6,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [7.0.0] - 2026-12-17
+
+"Canaries and contradictions": catch an EDR that lies, not only one that is silent
+([ADR 0019](docs/decisions/0019-canaries-and-contradictions.md)).
+
+### Added
+- DD-027 Canary unseen by the EDR: the canary's marked process start seen by Sysmon or 4688 but
+  not by Defender for Endpoint, two beats in a row. Replay KP-DECEIVE-CANARY.
+- `deploy/canary`: install, run and uninstall scripts for the canary scheduled task (`-WhatIf`,
+  Pester tests, linted with the lab scripts).
+- DD-028 Phantom isolation: Defender reports the device isolated, the DNS server still hears it
+  resolve other names. Replay KP-DECEIVE-ISOLATION.
+- DD-029 Healthy but unheard: an EDR heartbeat gap while the sensor reports itself healthy.
+  Count replay KP-DECEIVE-UNHEARD.
+- `mde_api`: read-only Defender API source for isolation machine actions (`Machine.Read.All`,
+  HTTPS only, off by default); `contradictions` settings.
+- Fixtures: `canary_ok`, `canary_blind`, `canary_off`, `phantom_isolation`, `real_isolation`,
+  `healthy_unheard`.
+- Threat model T10 (the Defender API identity) and T11 (an attacker who learns the canary).
+
+
 ## [6.0.0] - 2026-12-17
 
 "Stronger baselines": slow poisoning, new hosts and late data no longer get past Heartbeat

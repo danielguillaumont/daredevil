@@ -1,7 +1,7 @@
 {
   "mode": "lab",
   "label": "Lab evidence (Kingpin runs)",
-  "total": 26,
+  "total": 29,
   "run": 0,
   "detected": 0,
   "median_time_to_detect_s": null,
@@ -286,6 +286,39 @@
       "detection_id": "DD-026",
       "title": "Telemetry fading (slow poisoning)",
       "technique_id": "KP-SILENCE-FADE",
+      "status": "not run",
+      "time_to_detect_s": null,
+      "run_id": null,
+      "host": null,
+      "last_run": null,
+      "reverted": null
+    },
+    {
+      "detection_id": "DD-027",
+      "title": "Canary unseen by the EDR (selective blinding)",
+      "technique_id": "KP-DECEIVE-CANARY",
+      "status": "not run",
+      "time_to_detect_s": null,
+      "run_id": null,
+      "host": null,
+      "last_run": null,
+      "reverted": null
+    },
+    {
+      "detection_id": "DD-028",
+      "title": "Phantom isolation",
+      "technique_id": "KP-DECEIVE-ISOLATION",
+      "status": "not run",
+      "time_to_detect_s": null,
+      "run_id": null,
+      "host": null,
+      "last_run": null,
+      "reverted": null
+    },
+    {
+      "detection_id": "DD-029",
+      "title": "Healthy but unheard",
+      "technique_id": "KP-DECEIVE-UNHEARD",
       "status": "not run",
       "time_to_detect_s": null,
       "run_id": null,

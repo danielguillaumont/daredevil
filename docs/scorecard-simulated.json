@@ -1,9 +1,9 @@
 {
   "mode": "simulated",
   "label": "SIMULATED — fixture replay, not lab evidence",
-  "total": 26,
-  "run": 26,
-  "detected": 26,
+  "total": 29,
+  "run": 29,
+  "detected": 29,
   "median_time_to_detect_s": null,
   "last_run": null,
   "rows": [
@@ -289,6 +289,39 @@
       "status": "detected",
       "time_to_detect_s": null,
       "run_id": "sim-slow_fade",
+      "host": "WIN11-LAB-02",
+      "last_run": null,
+      "reverted": true
+    },
+    {
+      "detection_id": "DD-027",
+      "title": "Canary unseen by the EDR (selective blinding)",
+      "technique_id": "KP-DECEIVE-CANARY",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-canary_blind",
+      "host": "WIN11-LAB-02",
+      "last_run": null,
+      "reverted": true
+    },
+    {
+      "detection_id": "DD-028",
+      "title": "Phantom isolation",
+      "technique_id": "KP-DECEIVE-ISOLATION",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-phantom_isolation",
+      "host": "WIN11-LAB-02",
+      "last_run": null,
+      "reverted": true
+    },
+    {
+      "detection_id": "DD-029",
+      "title": "Healthy but unheard",
+      "technique_id": "KP-DECEIVE-UNHEARD",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-healthy_unheard",
       "host": "WIN11-LAB-02",
       "last_run": null,
       "reverted": true

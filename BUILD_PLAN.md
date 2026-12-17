@@ -459,10 +459,11 @@ Daredevil against us?" ([ROADMAP](ROADMAP.md), [ADR 0014](docs/decisions/0014-wa
 - LIVE-PENDING: `daredevil lag` and device-ID keys are tested against a fake runner only.
 
 ### Phase 10 (v7.0) — Canaries and contradictions
-- [ ] Canary task (GPO-deployable PowerShell) and DD-027 selective blinding
-- [ ] DD-028 Phantom isolation
-- [ ] DD-029 Healthy but unheard
-- **Gate:** a selectively blind EDR is caught while a powered-off host is not. Tag `v7.0.0`.
+- [x] Canary task (GPO-deployable PowerShell) and DD-027 selective blinding
+- [x] DD-028 Phantom isolation
+- [x] DD-029 Healthy but unheard
+- **Gate:** a selectively blind EDR is caught while a powered-off host is not. Tag `v7.0.0`. **Passed offline 2026-12-17**: `canary_blind` raises DD-027 and no heartbeat rule; `canary_off` raises nothing (`tests/unit/test_contradictions_v7.py`).
+- LIVE-PENDING: the canary's beats in `DeviceProcessEvents`, the Defender API machine action fields, and the `DaredevilIsolated` watchlist are untested on a real tenant.
 
 ### Phase 11 (v8.0) — Coverage map
 - [ ] `daredevil coverage` with an expected-host inventory and DD-030 never-heard host

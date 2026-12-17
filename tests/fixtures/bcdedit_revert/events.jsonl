@@ -1,0 +1,1 @@
+{"time":"2026-11-09T10:10:10+00:00","host_id":"WIN11-LAB-01","table":"Event","event_id":1,"channel":"Microsoft-Windows-Sysmon/Operational","provider":"Microsoft-Windows-Sysmon","fields":{"Image":"C:\\Windows\\System32\\bcdedit.exe","CommandLine":"bcdedit /deletevalue {current} safeboot","ParentImage":"C:\\Windows\\System32\\cmd.exe","User":"LAB\\labadmin"}}

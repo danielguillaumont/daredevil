@@ -198,7 +198,10 @@ def test_run_all_covers_every_script_technique(settings: Settings) -> None:
     folders = technique_folders(project_root() / "lab" / "emulations")
     kinds = {t: load_technique(folders[t]).kind for t in proofs}
     replays = {t for t, kind in kinds.items() if kind == "replay"}
-    assert set(skipped) == replays == {"KP-DECEIVE-WSC", "KP-ERASE-CONTENT"}
+    # Every replay technique ships the replay.jsonl that gen.py writes, and only those skip.
+    shipped = {t for t, folder in folders.items() if (folder / "replay.jsonl").exists()}
+    assert set(skipped) == replays == shipped
+    assert {"KP-DECEIVE-WSC", "KP-KILL-FREEZE", "KP-KILL-BTR"} <= replays
     by_replay = {p.detection_id for t in replays for p in proofs[t]}
     detected = {r.detection_id for r in records if r.detected}
     assert detected == {d.id for d in DETECTIONS} - by_replay

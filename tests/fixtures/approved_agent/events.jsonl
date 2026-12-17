@@ -1,0 +1,1 @@
+{"time":"2026-11-09T11:20:08+00:00","host_id":"WIN11-LAB-01","table":"Event","event_id":1,"channel":"Microsoft-Windows-Sysmon/Operational","provider":"Microsoft-Windows-Sysmon","fields":{"Image":"C:\\Windows\\Sysmon64.exe","CommandLine":"C:\\Windows\\Sysmon64.exe","ParentImage":"C:\\Windows\\System32\\services.exe","User":"NT AUTHORITY\\SYSTEM"}}

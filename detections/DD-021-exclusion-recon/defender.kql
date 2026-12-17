@@ -1,0 +1,10 @@
+// DD-021 Defender exclusions enumerated
+// Defender XDR advanced hunting. Mirrors sentinel.kql.
+DeviceProcessEvents
+| where Timestamp > ago(1h)
+| where (ProcessCommandLine has "MpCmdRun" and ProcessCommandLine has "-CheckExclusion")
+    or (FileName =~ "reg.exe" and ProcessCommandLine has "query"
+        and ProcessCommandLine has @"Windows Defender\Exclusions")
+    or (ProcessCommandLine has "Get-MpPreference" and ProcessCommandLine has "Exclusion")
+| project Timestamp, DeviceId, DeviceName, ReportId, FileName, ProcessCommandLine,
+    InitiatingProcessFileName, AccountName

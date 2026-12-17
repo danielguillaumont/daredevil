@@ -1,0 +1,9 @@
+id: KP-DECEIVE-RECON
+name: Defender exclusions enumerated with reg query
+emulates: An intruder reads Microsoft Defender's exclusion list with reg query, looking for a folder the agent never scans.
+kind: script
+attack: [T1518.001]
+detections: [DD-021]
+requires:
+  - Local administrator on the lab VM (reg query of the Exclusions key)
+revert: Nothing to revert; the emulation only reads the registry.

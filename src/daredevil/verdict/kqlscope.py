@@ -50,7 +50,9 @@ BANNED = frozenset(
     }
 )
 OPS = ("==", "=~", "has", "startswith")
-_STRING = re.compile(r"""@?(["'])(?:\\.|(?!\1).)*\1""")
+# Each character is either an escape pair or a plain non-backslash character, so the
+# alternatives never overlap and matching stays linear (no catastrophic backtracking).
+_STRING = re.compile(r"""@?(["'])(?:\\.|(?!\1)[^\\])*\1""")
 _COMMENT = re.compile(r"//[^\n]*")
 _WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _HEAD = re.compile(

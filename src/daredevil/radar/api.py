@@ -186,8 +186,14 @@ def create_app(
             if not hmac.compare_digest(t.encode("utf-8"), expected):
                 return JSONResponse({"detail": "wrong API token"}, status_code=401)
             response = RedirectResponse("/", status_code=303)
+            # The cookie carries the server's own token, never the request's text.
             response.set_cookie(
-                TOKEN_COOKIE, t, httponly=True, samesite="strict", secure=False, max_age=12 * 3600
+                TOKEN_COOKIE,
+                token,
+                httponly=True,
+                samesite="strict",
+                secure=False,
+                max_age=12 * 3600,
             )
             return response
 

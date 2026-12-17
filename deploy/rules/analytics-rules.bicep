@@ -3063,4 +3063,92 @@ gaps
   }
 }
 
-output ruleCount int = 29
+resource rule_DD_030 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: 'ed6ba812-f5d4-549f-92b6-6b36ebed749c'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-030 Never-heard host'
+    description: 'A host in the expected-host inventory has never sent EDR telemetry in the history Daredevil reads, while DNS, identity, network or event log sources see it alive. A host that was never onboarded, or whose sensor was removed before the history began, has no baseline, so every other detection is blind to it. An inventory host that no source sees is a stale inventory row and is listed by `daredevil coverage` instead.'
+    severity: 'Medium'
+    enabled: enabled
+    query: '''
+// DD-030 Never-heard host
+// Sentinel scheduled rule: once a day over 14 days (query period; the EDR history reads 30 days).
+// Mirrors reference.py. The expected hosts come from a watchlist "DaredevilInventory" with a
+// Host column (upper-case short name), kept from the CMDB or an Entra device export.
+let EdrHistory = 30d;          // the reference reads heartbeat.long_horizon_days (28) + the hunt
+let Lookback = 14d;
+let MinWindows = 2;            // coverage.never_heard_min_windows
+let BinSize = 15m;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let Expected = _GetWatchlist("DaredevilInventory") // VERIFY-IN-LAB: watchlist columns
+    | project Host = ShortHost(tostring(Host));
+let Heard = DeviceInfo
+    | where TimeGenerated > ago(EdrHistory)
+    | distinct Host = ShortHost(DeviceName);
+// Other senses that name the device. DNS names clients by IP only, so it is left to the
+// Python engine, which maps IPs to hosts (sources/hostmap.py).
+let Alive = union isfuzzy=true
+    (SigninLogs
+        | where TimeGenerated > ago(Lookback)
+        | extend Host = ShortHost(tostring(DeviceDetail.displayName)), Sense = "identity"),
+    (IdentityLogonEvents
+        | where TimeGenerated > ago(Lookback)
+        | extend Host = ShortHost(DeviceName), Sense = "identity"),
+    (SecurityEvent
+        | where TimeGenerated > ago(Lookback)
+        | extend Host = ShortHost(Computer), Sense = "eventlog")
+    | where isnotempty(Host)
+    | summarize Windows = dcount(bin(TimeGenerated, BinSize)), Senses = make_set(Sense),
+        FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated) by Host;
+Expected
+| join kind=leftanti Heard on Host
+| join kind=inner Alive on Host
+| where Windows >= MinWindows
+| extend Confidence = min_of(0.75 + 0.05 * array_length(Senses), 0.9),
+    Summary = strcat(Host, " is in the inventory and ", strcat_array(Senses, ", "), " saw it in ",
+        Windows, " window(s), but the EDR has not reported it once: the host is unmonitored")
+| project FirstSeen, LastSeen, Host, Windows, Confidence, Summary
+'''
+    queryFrequency: 'P1D'
+    queryPeriod: 'P14D'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+    ]
+    techniques: [
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+output ruleCount int = 30

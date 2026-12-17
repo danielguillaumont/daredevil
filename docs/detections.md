@@ -42,6 +42,7 @@ Families: **kill** (stop the sensor), **silence** (cut it off), **deceive** (fee
 | [DD-027](#dd-027) | [Canary unseen by the EDR (selective blinding)](../detections/DD-027-canary-unseen-by-edr/README.md) | deceive/silence | echolocation | high | T1685 | Sentinel | KP-DECEIVE-CANARY | 1 |
 | [DD-028](#dd-028) | [Phantom isolation](../detections/DD-028-phantom-isolation/README.md) | deceive | echolocation | high | T1685 | Sentinel | KP-DECEIVE-ISOLATION | 2 |
 | [DD-029](#dd-029) | [Healthy but unheard](../detections/DD-029-healthy-but-unheard/README.md) | deceive/silence | echolocation | high | T1685 | Sentinel | KP-DECEIVE-UNHEARD | 1 |
+| [DD-030](#dd-030) | [Never-heard host](../detections/DD-030-never-heard-host/README.md) | silence | echolocation | medium | T1685 | Sentinel | KP-SILENCE-NEVERHEARD | 1 |
 
 ## DD-001
 
@@ -531,3 +532,20 @@ The EDR's event stream from a host is in a heartbeat gap, yet during that gap th
   - The host powers off mid-afternoon; no health reports during the silence (`canary_off`)
   - The sensor is cut off and stops reporting its health too (DD-001's case) (`blinded_wfp`)
   - A normal week (`baseline`)
+
+## DD-030
+
+**Never-heard host** · silence · echolocation · medium · status experimental · [folder](../detections/DD-030-never-heard-host/)
+
+A host in the expected-host inventory has never sent EDR telemetry in the history Daredevil reads, while DNS, identity, network or event log sources see it alive. A host that was never onboarded, or whose sensor was removed before the history began, has no baseline, so every other detection is blind to it. An inventory host that no source sees is a stale inventory row and is listed by `daredevil coverage` instead.
+
+- **ATT&CK:** T1685 Disable or Modify Tools
+- **Requires:** mde-p2, entra
+- **Data sources:**
+  - Expected-host inventory (CSV or Entra ID device export; DaredevilInventory watchlist in Sentinel)
+  - DeviceInfo (MDE P2)
+  - SigninLogs (Entra ID), IdentityLogonEvents (MDI), SecurityEvent (via AMA)
+- **Proved by:** Kingpin `KP-SILENCE-NEVERHEARD`; offline true positives `never_heard`, `coverage_gaps`
+- **False positives tested:**
+  - The inventory lists a retired server no source has seen (`inventory_stale`)
+  - No inventory configured (`baseline`)

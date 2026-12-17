@@ -85,9 +85,9 @@ flowchart LR
 |---|---|---|
 | **Heartbeat** | Has one of a host's sources gone quieter than its own baseline while the others carry on? | ✅ DD-002 (per sense), DD-012 (per channel), DD-026 (slow fade over four weeks) |
 | **Tripwire** | Did someone touch the controls used to blind sensors, or Daredevil itself? | ✅ DD-003, DD-004, DD-005, DD-006, DD-008, DD-009, DD-010, DD-011, DD-013 to DD-025 |
-| **Echolocation** | Is the host still active on network/DNS/identity while its EDR is silent? (flagship) | ✅ DD-001; contradictions (v7): DD-027 canary unseen by the EDR, DD-028 phantom isolation, DD-029 healthy but unheard |
+| **Echolocation** | Is the host still active on network/DNS/identity while its EDR is silent? (flagship) | ✅ DD-001; DD-030 never-heard host (v8, with `daredevil coverage`); contradictions (v7): DD-027 canary unseen by the EDR, DD-028 phantom isolation, DD-029 healthy but unheard |
 | **Scent** | Is a known EDR killer or vulnerable driver on the box? | ✅ DD-007 (LOLDrivers + Microsoft blocklist snapshot) |
-| **Kingpin** | Safe, reversible lab emulation that proves each detection | guard + 27 techniques (12 replays) |
+| **Kingpin** | Safe, reversible lab emulation that proves each detection | guard + 28 techniques (13 replays) |
 | **Radar** | Live map of every host and the state of each sense | ✅ web UI (`serve`), text view (`hosts`) |
 | **Verdict** | Case file: timeline, senses that disagreed, ATT&CK, containment advice | ✅ rule-based offline; Claude with read-only tools ⏳ LIVE-PENDING (tested with a fake client only) |
 
@@ -113,6 +113,7 @@ uv run daredevil verdict --demo                              # case file: senses
 uv run daredevil doctor
 uv run daredevil verify                                     # detection content matches its manifest
 uv run daredevil audit verify                               # Kingpin and query logs: hash chain intact
+uv run daredevil coverage --offline tests/fixtures/coverage_gaps  # blind spots: unmanaged host, no Sysmon, dead rules
 uv run daredevil import otrf dataset.zip                    # hunt a public recording (OTRF JSON or, with --extra evtx, EVTX)
 
 npm.cmd --prefix web ci                                      # once: build the Radar view
@@ -206,6 +207,7 @@ pySigma.
 | [DD-027](detections/DD-027-canary-unseen-by-edr/README.md) | The [canary task](deploy/canary/README.md)'s marked process start seen by Sysmon or 4688 but not by the EDR, beat after beat (selective blinding) | deceive/silence | T1685 | ✅ | — | — (cross-sense) |
 | [DD-028](detections/DD-028-phantom-isolation/README.md) | Defender says the device is isolated, the DNS server still hears it resolve other names | deceive | T1685 | ✅ | — | — (platform action) |
 | [DD-029](detections/DD-029-healthy-but-unheard/README.md) | EDR events silent while the sensor keeps reporting itself healthy | deceive/silence | T1685 | ✅ | — | — (baseline) |
+| [DD-030](detections/DD-030-never-heard-host/README.md) | An inventory host other senses see that the EDR has never reported ([coverage map](docs/coverage.md)) | silence | T1685 | ✅ | — | — (absence) |
 
 Each detection folder has `detection.yaml`, KQL, a Python `reference.py` that runs the same
 logic over fixtures, scenario tests for the true positive and every listed false positive, a
@@ -265,15 +267,15 @@ recorded-shape telemetry instead of running an EDR-breaking tool
 and KP-KILL-DRIVER needs a benign, self-built, test-signed driver, shipped as source only. No emulation or revert has run on a
 real host yet.
 
-**Lab evidence so far: 0 of 29 detections have been run in the lab.** The lab hasn't been
+**Lab evidence so far: 0 of 30 detections have been run in the lab.** The lab hasn't been
 built yet. Everything above is proven against fixtures only, which is why every offline
 result says *simulated*.
 
 | Scorecard | What it is | Result |
 |---|---|---|
-| [Lab](docs/scorecard.md) | Built only from evidence real runs wrote to [`docs/evidence/`](docs/evidence/README.md) | 0 of 29 run in lab |
-| [Simulated](docs/scorecard-simulated.md) | **SIMULATED — fixture replay, not lab evidence**: each detection's offline proof scenario | 29 of 29 detected |
-| [Recorded](docs/scorecard-recorded.md) | **RECORDED**: public recordings of real attacks made by someone else ([OTRF](https://github.com/OTRF/Security-Datasets), [EVTX-ATTACK-SAMPLES](https://github.com/sbousseaden/EVTX-ATTACK-SAMPLES)), pinned by SHA-256 and replayed offline | 5 of 29 fire on 11 recordings |
+| [Lab](docs/scorecard.md) | Built only from evidence real runs wrote to [`docs/evidence/`](docs/evidence/README.md) | 0 of 30 run in lab |
+| [Simulated](docs/scorecard-simulated.md) | **SIMULATED — fixture replay, not lab evidence**: each detection's offline proof scenario | 30 of 30 detected |
+| [Recorded](docs/scorecard-recorded.md) | **RECORDED**: public recordings of real attacks made by someone else ([OTRF](https://github.com/OTRF/Security-Datasets), [EVTX-ATTACK-SAMPLES](https://github.com/sbousseaden/EVTX-ATTACK-SAMPLES)), pinned by SHA-256 and replayed offline | 5 of 30 fire on 11 recordings |
 
 `daredevil kingpin all --host WIN11-LAB-02` is built to run the full loop for every
 technique: guard, Hyper-V checkpoint, `emulate.ps1` over PowerShell remoting, poll Sentinel
@@ -316,10 +318,11 @@ docs/            architecture, detection catalog, threat model, demo script, ADR
 | Doc | What |
 |---|---|
 | [Architecture](docs/architecture.md) | Senses, data flow, the four forms of a detection, the Kingpin loop |
-| [Detection catalog](docs/detections.md) | All 29 detections, generated from the detection folders |
+| [Detection catalog](docs/detections.md) | All 30 detections, generated from the detection folders |
 | [Threat model](docs/threat-model.md) | How an attacker would evade Daredevil, turn it against you, and the risks it adds |
 | [Roadmap](ROADMAP.md) | v2 to v10, and the [hostile review of v1](docs/critique-v1.md) it answers |
 | [Watch](docs/watch.md) | Always-on mode: incidents, escalation, outputs, exit codes, host groups, running it as a service |
+| [Coverage map](docs/coverage.md) | Expected-host inventory, per-host sense coverage, rule health, the ATT&CK Navigator layer |
 | [Demo script](docs/demo.md) | The 3-minute interview walkthrough |
 | [Decisions](docs/decisions/README.md) | Architecture decision records |
 | [Build report](docs/BUILD_REPORT.md) | What was built, test numbers, and what is still lab-pending |

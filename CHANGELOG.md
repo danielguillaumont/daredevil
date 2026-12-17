@@ -6,6 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [8.0.0] - 2026-12-17
+
+"Coverage map": what should be seen, and is it
+([ADR 0020](docs/decisions/0020-coverage-map.md), [docs/coverage.md](docs/coverage.md)).
+
+### Added
+- `daredevil coverage`: per-host sense coverage against an expected-host inventory (CSV or
+  Entra device export), graded never seen, no EDR, partial or covered; rule health; a plain
+  list of blind spots. `--json`, `--markdown`, `--strict`.
+- DD-030 Never-heard host: an inventory host other senses see that the EDR never reported.
+  Count replay KP-SILENCE-NEVERHEARD.
+- Rule health: the tables each rule's KQL reads, graded dead, degraded or ok by freshness
+  (`coverage.stale_hours`), from one read-only query on the live source.
+- `daredevil export layer`: an ATT&CK Navigator layer (`docs/attack-layer.json`) scoring each
+  technique by its best evidence tier; checked in CI.
+- Fixtures: `never_heard`, `inventory_stale`, `coverage_gaps`; fixture inventories
+  (`inventory.csv`).
+- Threat model T12 (the coverage report is a map of blind spots).
+
+
 ## [7.0.0] - 2026-12-17
 
 "Canaries and contradictions": catch an EDR that lies, not only one that is silent

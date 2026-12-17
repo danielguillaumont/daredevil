@@ -1,0 +1,33 @@
+title: Bind Link API Loaded by a Process Outside the Windows System Folders
+id: 137170fe-f0b0-4578-873e-f8a2a2b7ef30
+status: experimental
+description: >
+  Detects bindfltapi.dll or bindlink.dll loaded by a process outside System32 and SysWOW64.
+  Bind links can redirect a security product's folders so it starts against attacker files or
+  not at all (EDR-Redir, 2025).
+references:
+  - https://learn.microsoft.com/en-us/windows/win32/api/bindlink/nf-bindlink-createbindlink
+  - https://github.com/danielguillaumont/daredevil/tree/main/detections/DD-017-bind-link-redirect
+author: Daniel Guillaumont
+date: 2026-12-17
+tags:
+  - attack.defense-impairment
+  - attack.stealth
+  - attack.t1685
+  - attack.t1574
+logsource:
+  product: windows
+  category: image_load
+detection:
+  selection:
+    ImageLoaded|endswith:
+      - '\bindfltapi.dll'
+      - '\bindlink.dll'
+  filter_system:
+    Image|startswith:
+      - 'C:\Windows\System32\'
+      - 'C:\Windows\SysWOW64\'
+  condition: selection and not filter_system
+falsepositives:
+  - Third-party container or virtualisation software that uses bind links
+level: high

@@ -1,0 +1,41 @@
+id: DD-017
+name: Bind link API loaded by a non-system process
+family: deceive
+module: tripwire
+severity: high
+attack: [T1685, T1574]
+status: experimental
+description: >
+  A process outside the Windows system folders loaded the bind link API (bindfltapi.dll or
+  bindlink.dll). Bind links let an administrator make one folder appear at another path. In
+  2025 public tools (EDR-Redir) used them to redirect a security product's install or data
+  folder, so the product starts against attacker-controlled files or cannot start at all,
+  without touching its files, service or driver.
+data_sources:
+  - DeviceImageLoadEvents (FileName, InitiatingProcessFolderPath; MDE P2)
+  - Event (Microsoft-Windows-Sysmon/Operational 7)
+requires: [mde-p2]
+queries:
+  sentinel: sentinel.kql
+  defender: defender.kql
+  sigma: sigma.yml
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT1H
+  period: PT1H
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: A Windows component in System32 uses bind links (containers, sandbox)
+    scenario: bindlink_system
+  - description: A week of normal activity
+    scenario: baseline
+tests:
+  true_positive: [bindlink_redirect]
+references:
+  - https://learn.microsoft.com/en-us/windows/win32/api/bindlink/nf-bindlink-createbindlink
+  - https://github.com/TwoSevenOneT/EDR-Redir
+  - https://www.bitdefender.com/en-au/blog/businessinsights/bind-link-abuses-windows-feature-edr-evasion-technique
+  - https://attack.mitre.org/techniques/T1685/
+  - https://attack.mitre.org/techniques/T1574/

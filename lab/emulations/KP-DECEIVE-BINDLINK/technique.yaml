@@ -1,0 +1,10 @@
+id: KP-DECEIVE-BINDLINK
+name: Bind link API loaded by a tool (replay)
+emulates: A tool in ProgramData loads the bind link API, the first step of redirecting a security product's folder (EDR-Redir pattern).
+kind: replay
+attack: [T1685, T1574]
+detections: [DD-017]
+requires:
+  - Offline - nothing (rows are injected into the fixture source)
+  - Live - a Logs Ingestion API data collection rule for the replay table (VERIFY-IN-LAB)
+revert: Nothing to revert; no bind link is created, and replayed rows are labelled DaredevilReplay = true.

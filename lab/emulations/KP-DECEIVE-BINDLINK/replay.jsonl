@@ -1,0 +1,1 @@
+{"offset_s":0.0,"table":"Event","event_id":7,"channel":"Microsoft-Windows-Sysmon/Operational","provider":"Microsoft-Windows-Sysmon","fields":{"Image":"C:\\ProgramData\\redir\\redir.exe","ImageLoaded":"C:\\Windows\\System32\\bindfltapi.dll","Signed":"true","Signature":"Microsoft Windows","SignatureStatus":"Valid"},"DaredevilReplay":true}

@@ -1,0 +1,36 @@
+// DD-017 Bind link API loaded by a non-system process
+// Sentinel scheduled rule: every hour over 1 hour. Mirrors reference.py.
+// Bind links (bindflt.sys) make a folder appear at another path. Tools such as EDR-Redir use
+// them to redirect a security product's folders. Windows components that use bind links live
+// in System32; anything else loading the API deserves a look.
+let BindLinkDlls = dynamic(["bindfltapi.dll", "bindlink.dll"]);           // blinding.bindlink_dlls
+let AllowedDirs = dynamic([@"c:\windows\system32\", @"c:\windows\syswow64\"]); // blinding.bindlink_allowed_dirs
+let RuleWindow = 1h;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let FileOf = (path: string) { tolower(tostring(split(path, @"\")[-1])) };
+// (a) Defender for Endpoint image loads.
+// VERIFY-IN-LAB: DeviceImageLoadEvents samples loads; confirm bindfltapi.dll loads are recorded.
+let mde = DeviceImageLoadEvents
+    | where TimeGenerated > ago(RuleWindow)
+    | where tolower(FileName) in (BindLinkDlls)
+    | project TimeGenerated, Host = ShortHost(DeviceName), Module = tolower(FileName),
+        Process = tolower(InitiatingProcessFolderPath);
+// (b) Sysmon 7 through AMA (needs an ImageLoad rule that includes these DLLs).
+let sysmon = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where Source == "Microsoft-Windows-Sysmon" and EventID == 7
+    | extend ImageLoaded = extract(@"<Data Name=""ImageLoaded"">([^<]*)</Data>", 1, EventData),
+        Image = extract(@"<Data Name=""Image"">([^<]*)</Data>", 1, EventData)
+    | where FileOf(ImageLoaded) in (BindLinkDlls)
+    | project TimeGenerated, Host = ShortHost(Computer), Module = FileOf(ImageLoaded),
+        Process = tolower(Image);
+union mde, sysmon
+| where not(Process startswith tostring(AllowedDirs[0]) or Process startswith tostring(AllowedDirs[1]))
+| extend Writable = Process has_any (@"\users\", @"\programdata\", @"\temp\", @"\appdata\")
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+    Processes = make_set(Process), Modules = make_set(Module), Writable = max(toint(Writable))
+    by Host
+| extend Confidence = iff(Writable == 1, 0.9, 0.85),
+    Summary = strcat(strcat_array(Processes, ", "), " loaded the bind link API (",
+        strcat_array(Modules, ", "), ")")
+| project FirstSeen, LastSeen, Host, Confidence, Summary

@@ -45,10 +45,24 @@ jobs:
         run: uv run daredevil verify
       - name: Fixtures match generator
         run: uv run python tests/fixtures/gen.py --check
+      - name: Recorded scorecard matches the catalog (offline)
+        run: uv run daredevil recorded check
       - name: Bicep build (Sentinel deployment, no Azure login needed)
         run: |
           az bicep install
           az bicep build --file deploy/main.bicep --stdout > /dev/null
+
+  recorded:
+    name: Public recordings (download, SHA-256 check, hunt)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked --extra evtx
+      - name: Recorded scorecard reproduces from the pinned downloads
+        run: uv run daredevil recorded run --check
 
   test:
     name: Tests (${{ matrix.os }})

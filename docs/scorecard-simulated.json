@@ -1,9 +1,9 @@
 {
   "mode": "simulated",
   "label": "SIMULATED — fixture replay, not lab evidence",
-  "total": 24,
-  "run": 24,
-  "detected": 24,
+  "total": 25,
+  "run": 25,
+  "detected": 25,
   "median_time_to_detect_s": null,
   "last_run": null,
   "rows": [
@@ -267,6 +267,17 @@
       "status": "detected",
       "time_to_detect_s": null,
       "run_id": "sim-updates_frozen",
+      "host": "WIN11-LAB-02",
+      "last_run": null,
+      "reverted": true
+    },
+    {
+      "detection_id": "DD-025",
+      "title": "Event logging switched off through the registry",
+      "technique_id": "KP-ERASE-CMDLINE",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-eventlog_registry_off",
       "host": "WIN11-LAB-02",
       "last_run": null,
       "reverted": true

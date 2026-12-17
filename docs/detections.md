@@ -37,6 +37,7 @@ Families: **kill** (stop the sensor), **silence** (cut it off), **deceive** (fee
 | [DD-022](#dd-022) | [Defender boot-time removal list staged outside Defender](../detections/DD-022-btr-driver-repurposed/README.md) | kill | tripwire | high | T1685, T1112 | Sentinel, Defender, Sigma | KP-KILL-BTR | 1 |
 | [DD-023](#dd-023) | [Safe mode boot configured](../detections/DD-023-safe-mode-boot/README.md) | kill | tripwire | high | T1688, T1112 | Sentinel, Defender, Sigma | KP-KILL-SAFEBOOT | 0 |
 | [DD-024](#dd-024) | [Defender security intelligence updates frozen](../detections/DD-024-security-updates-frozen/README.md) | silence | tripwire | high | T1685 | Sentinel, Defender, Sigma | KP-SILENCE-UPDATES | 1 |
+| [DD-025](#dd-025) | [Event logging switched off through the registry](../detections/DD-025-event-logging-registry-off/README.md) | erase | tripwire | high | T1685.001, T1112 | Sentinel, Defender, Sigma | KP-ERASE-CMDLINE | 0 |
 
 ## DD-001
 
@@ -439,4 +440,21 @@ Defender's security intelligence was removed with MpCmdRun -RemoveDefinitions, i
 - **Proved by:** Kingpin `KP-SILENCE-UPDATES`; offline true positives `updates_frozen`
 - **False positives tested:**
   - A laptop off the network fails one update (`update_failure_offline`)
+  - A week of normal activity (`baseline`)
+
+## DD-025
+
+**Event logging switched off through the registry** · erase · tripwire · high · status experimental · [folder](../detections/DD-025-event-logging-registry-off/)
+
+Windows event logging was switched off or emptied with registry writes: the Control\MiniNt key created (the Event Log service then stops writing), a logging or security service set to disabled directly in its Start value (no System 7040), an event log redirected to another file, or command lines removed from process creation events. Found by running Daredevil over public OTRF recordings in v4: no earlier rule read these keys.
+
+- **ATT&CK:** T1685.001 Disable or Modify Windows Event Log, T1112 Modify Registry
+- **Requires:** nothing beyond the listed tables
+- **Data sources:**
+  - Event (Microsoft-Windows-Sysmon/Operational 12, 13)
+  - DeviceRegistryEvents (MDE P2)
+  - DeviceProcessEvents / Sysmon 1 / SecurityEvent 4688 (reg.exe and wevtutil command lines)
+- **Proved by:** Kingpin `KP-ERASE-CMDLINE`; offline true positives `eventlog_registry_off`
+- **False positives tested:**
+  - Windows writes the default log file path and services.exe sets a normal start type (`eventlog_registry_routine`)
   - A week of normal activity (`baseline`)

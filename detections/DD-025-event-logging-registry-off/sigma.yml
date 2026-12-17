@@ -1,0 +1,32 @@
+title: Windows Event Logging Switched Off Through MiniNt or the EventLog Start Value
+id: 871b4d7e-92e9-4a0f-bfc5-eb2f89458926
+status: experimental
+description: >
+  Detects the Control\MiniNt key being created (the Event Log service then stops writing) or
+  the EventLog service's Start value set to 4 (disabled) by something other than services.exe.
+  Daredevil's reference adds redirected log files and command-line logging turned off.
+references:
+  - https://github.com/OTRF/Security-Datasets/tree/master/datasets/atomic/windows/defense_evasion/host
+  - https://github.com/danielguillaumont/daredevil/tree/main/detections/DD-025-event-logging-registry-off
+author: Daniel Guillaumont
+date: 2026-12-17
+tags:
+  - attack.defense-impairment
+  - attack.persistence
+  - attack.t1685.001
+  - attack.t1112
+logsource:
+  product: windows
+  category: registry_event
+detection:
+  selection_minint:
+    TargetObject|endswith: '\Control\MiniNt'
+  selection_start:
+    TargetObject|endswith: '\Services\EventLog\Start'
+    Details: 'DWORD (0x00000004)'
+  filter_scm:
+    Image|endswith: '\services.exe'
+  condition: selection_minint or (selection_start and not filter_scm)
+falsepositives:
+  - Windows PE or imaging tools that run on a full Windows install (rare)
+level: high

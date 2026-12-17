@@ -1,0 +1,12 @@
+// DD-025 Event logging switched off through the registry
+// Defender XDR advanced hunting: MiniNt created, or EventLog disabled in its Start value.
+DeviceRegistryEvents
+| where Timestamp > ago(1h)
+| where (ActionType == "RegistryKeyCreated" and RegistryKey endswith @"\Control\MiniNt")
+    or (ActionType == "RegistryValueSet" and RegistryKey endswith @"\Services\EventLog"
+        and RegistryValueName =~ "Start" and RegistryValueData == "4"
+        and InitiatingProcessFileName !~ "services.exe")
+    or (ActionType == "RegistryValueSet" and RegistryValueName =~ "ProcessCreationIncludeCmdLine_Enabled"
+        and RegistryValueData == "0")
+| project Timestamp, DeviceId, DeviceName, ReportId, ActionType, RegistryKey, RegistryValueName,
+    RegistryValueData, InitiatingProcessFileName, InitiatingProcessAccountName

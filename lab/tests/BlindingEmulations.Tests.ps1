@@ -103,3 +103,33 @@ Describe 'KP-KILL-SAFEBOOT' {
         { Invoke-KpKillSafeBootRevert } | Should -Throw '*Revert failed*'
     }
 }
+
+Describe 'KP-ERASE-CMDLINE' {
+    BeforeAll {
+        $emulations = Join-Path (Split-Path -Parent $PSScriptRoot) 'emulations'
+        . (Join-Path $emulations 'KP-ERASE-CMDLINE\emulate.ps1')
+        . (Join-Path $emulations 'KP-ERASE-CMDLINE\revert.ps1')
+    }
+    BeforeEach {
+        Register-LabSafetyMock
+        Mock Assert-LabHost { }
+        Mock Write-LabLog { }
+        Mock Test-Path { $true }
+        Mock Get-ItemProperty { [pscustomobject]@{ ProcessCreationIncludeCmdLine_Enabled = 1 } }
+    }
+
+    It 'saves the previous value, then sets it to 0' {
+        $result = Invoke-KpEraseCmdline -StatePath 'C:\state.json'
+        $result.Previous | Should -Be 1
+        Should -Invoke Set-Content -Times 1 -Exactly
+        Should -Invoke Set-ItemProperty -Times 1 -Exactly -ParameterFilter { $Value -eq 0 }
+    }
+
+    It 'revert restores the saved value and throws if it does not stick' {
+        Mock Get-Content { '{"technique":"KP-ERASE-CMDLINE","value":1}' }
+        (Invoke-KpEraseCmdlineRevert -StatePath 'C:\state.json').Reverted | Should -BeTrue
+        Should -Invoke Set-ItemProperty -Times 1 -Exactly -ParameterFilter { $Value -eq 1 }
+        Mock Get-ItemProperty { [pscustomobject]@{ ProcessCreationIncludeCmdLine_Enabled = 0 } }
+        { Invoke-KpEraseCmdlineRevert -StatePath 'C:\state.json' } | Should -Throw '*Revert failed*'
+    }
+}

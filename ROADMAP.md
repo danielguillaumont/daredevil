@@ -70,13 +70,17 @@ links, BYOI, BYOEDR, BTR), because the project never ships EDR-killing tools.
 
 ## v4.0 Real-world proof
 
-- `daredevil import evtx|json`: convert Windows EVTX files and OTRF Security-Datasets JSON
+- `daredevil import otrf|evtx`: convert OTRF Security-Datasets JSON and Windows EVTX files
   into Daredevil events.
 - A pinned catalog of public recordings (URL, SHA-256, licence) with the detections each
   should and should not trigger; `daredevil recorded fetch` downloads and verifies them.
 - A third evidence tier, **RECORDED (public dataset replay, not our lab)**, with its own
   scorecard and badge, kept apart from SIMULATED and lab.
-- A logic-exercise report: which branches of each detection real data reached.
+- An "also fired" column per recording: what each detection did on data it wasn't written
+  for, read as a second signal or a false positive.
+- Shipped 2026-12-17: 11 recordings, 5 detections proven, and **DD-025** (logging switched off
+  through the registry), written for the gap the recordings exposed. Later DD numbers shift
+  by one.
 
 ## v5.0 Always on
 
@@ -100,18 +104,18 @@ links, BYOI, BYOEDR, BTR), because the project never ships EDR-killing tools.
 ## v7.0 Canaries and contradictions
 
 - **Canaries**: a benign scheduled task (GPO-deployable PowerShell, no Daredevil agent)
-  writes a marker process and file every N minutes. **DD-025**: Sysmon or Security saw the
+  writes a marker process and file every N minutes. **DD-026**: Sysmon or Security saw the
   canary and the EDR did not, so the EDR is selectively blind. Missing everywhere means the
   host is off, and that is not an alert.
-- **DD-026 Phantom isolation**: Defender reports the device as isolated, but the network
+- **DD-027 Phantom isolation**: Defender reports the device as isolated, but the network
   sense keeps seeing it talk to non-Defender destinations.
-- **DD-027 Healthy but unheard**: the sensor reports `Active` while its event volume has
+- **DD-028 Healthy but unheard**: the sensor reports `Active` while its event volume has
   collapsed against every other sense.
 
 ## v8.0 Coverage map
 
 - `daredevil coverage`: an expected-host inventory (CSV or Entra export) against what each
-  sense actually sees. **DD-028** flags hosts that are expected but have never reported on
+  sense actually sees. **DD-029** flags hosts that are expected but have never reported on
   the EDR sense.
 - Rule health: for each detection, are its tables present and fresh (inspired by deadair)?
 - Exports: JSON, Markdown, and an ATT&CK Navigator layer of what is detected and proven at
@@ -124,7 +128,7 @@ links, BYOI, BYOEDR, BTR), because the project never ships EDR-killing tools.
 - Verdict evaluation harness: golden cases scored for facts, ATT&CK and containment, and an
   injection corpus of attacker-controlled telemetry; runs in CI with a scripted model and on
   demand against a real one.
-- **DD-029 Machine-speed blinding**: three or more different blinding moves on one host
+- **DD-030 Machine-speed blinding**: three or more different blinding moves on one host
   within two minutes, the tempo of an automated or agent-driven intrusion.
 
 ## v10.0 Platform

@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-17
+
+"Real-world proof": every detection hunted over public recordings made by someone else
+([ADR 0016](docs/decisions/0016-recorded-evidence.md)).
+
+### Added
+- `daredevil import otrf|evtx PATH` hunts a recording, or writes it as an offline fixture with
+  `--out`. EVTX support is the optional `evtx` extra (`uv sync --extra evtx`).
+- `recorded/catalog.yaml`: 11 public recordings (OTRF Security-Datasets, EVTX-ATTACK-SAMPLES)
+  pinned by commit URL and SHA-256, with the detections each should fire.
+- `daredevil recorded list|fetch|run|check` and a third evidence tier, RECORDED, with its own
+  scorecard (`docs/scorecard-recorded.md`) and badge: 5 detections fire on recordings.
+- DD-025 Event logging switched off through the registry (MiniNt key, EventLog `Start`=4 by
+  anything but services.exe, a log's file redirected, command lines removed from 4688).
+  Found by the recordings; script KP-ERASE-CMDLINE.
+- CI: offline `recorded check`, and a job that downloads the recordings and reproduces the
+  scorecard.
+
 ## [3.0.0] - 2026-12-17
 
 "New blindings": the 2025–26 techniques that blind an EDR without a vulnerable driver

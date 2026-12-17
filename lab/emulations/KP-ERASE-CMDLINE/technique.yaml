@@ -1,0 +1,10 @@
+id: KP-ERASE-CMDLINE
+name: Command lines removed from process creation events
+emulates: An intruder turns off command-line logging in process creation events (4688) through the registry, as in the OTRF recording reg_cmd_process_commandline_logging_disabled.
+kind: script
+attack: [T1685.001, T1112]
+detections: [DD-025]
+requires:
+  - Local administrator on the lab VM
+  - Sysmon or Defender for Endpoint registry telemetry
+revert: Restores the saved ProcessCreationIncludeCmdLine_Enabled value (or removes it when there was none) and verifies it.

@@ -66,6 +66,11 @@ audit_app = typer.Typer(
     help="Tamper-evident logs: Kingpin runs and the KQL Daredevil sends.", no_args_is_help=True
 )
 app.add_typer(audit_app, name="audit")
+recorded_app = typer.Typer(
+    help="Public recordings by other people: pinned, downloaded on demand, hunted offline.",
+    no_args_is_help=True,
+)
+app.add_typer(recorded_app, name="recorded")
 
 console = Console()
 err_console = Console(stderr=True)
@@ -445,6 +450,149 @@ def kingpin_scorecard(
     """Write docs/scorecard.{md,json} and the badge from lab evidence (or the simulated set)."""
     if not _write_scorecard(load_settings(), simulated=simulated, check=check):
         raise typer.Exit(1)
+
+
+@recorded_app.command("list")
+def recorded_list() -> None:
+    """List the pinned recordings and the detections each should fire."""
+    from daredevil.recorded.catalog import cached_path, load_catalog
+
+    settings = load_settings()
+    table = Table(title="Recorded catalog")
+    for column in ("ID", "Source", "Format", "Expect", "Cached"):
+        table.add_column(column)
+    for rec in load_catalog(settings).recordings:
+        cached = "yes" if cached_path(settings, rec).exists() else "no"
+        table.add_row(rec.id, rec.source, rec.format, ", ".join(rec.expect), cached)
+    console.print(table)
+
+
+@recorded_app.command("fetch")
+def recorded_fetch() -> None:
+    """Download every pinned recording into the cache, refusing any SHA-256 mismatch."""
+    from daredevil.recorded.catalog import fetch, load_catalog
+
+    settings = load_settings()
+    failed = False
+    for rec in load_catalog(settings).recordings:
+        try:
+            path, downloaded = fetch(settings, rec)
+        except (OSError, ValueError) as exc:
+            err_console.print(f"[red]x[/] {rec.id}: {escape(str(exc))}")
+            failed = True
+            continue
+        console.print(f"{'downloaded' if downloaded else 'cached'} {rec.id} -> {path}")
+    if failed:
+        raise typer.Exit(1)
+
+
+@recorded_app.command("run")
+def recorded_run(
+    check: Annotated[
+        bool, typer.Option("--check", help="Fail if the committed scorecard files are stale.")
+    ] = False,
+) -> None:
+    """Hunt every recording and write docs/scorecard-recorded.{md,json} and the badge."""
+    from daredevil.recorded import catalog as rc
+
+    settings = load_settings()
+    try:
+        card = rc.build(settings)
+    except (OSError, ValueError, RuntimeError) as exc:
+        err_console.print(f"[red]{escape(str(exc))}[/]")
+        raise typer.Exit(2) from None
+    total = len(load_detections(detections_dir(settings)))
+    docs = project_root() / "docs"
+    if check:
+        stale = rc.stale(card, docs, total)
+        for path in stale:
+            err_console.print(f"[red]x[/] {path.relative_to(project_root())} is stale")
+        if stale:
+            raise typer.Exit(1)
+        return
+    for path in rc.write(card, docs, total):
+        console.print(f"wrote {path.relative_to(project_root())}")
+    for row in card.rows:
+        if row.missed:
+            err_console.print(f"[yellow]missed[/] {row.id}: {', '.join(row.missed)}")
+    console.print(
+        f"{card.proven} of {total} detections fire on {card.recordings} public recordings"
+    )
+
+
+@recorded_app.command("check")
+def recorded_check() -> None:
+    """Offline: the committed recorded scorecard matches the catalog and the detection count."""
+    from daredevil.recorded import catalog as rc
+
+    settings = load_settings()
+    docs = project_root() / "docs"
+    card = rc.committed(docs)
+    if card is None:
+        err_console.print("[red]x[/] docs/scorecard-recorded.json is missing")
+        raise typer.Exit(1)
+    problems = rc.check_committed(card, rc.load_catalog(settings), docs, settings)
+    for problem in problems:
+        err_console.print(f"[red]x[/] {problem}")
+    if problems:
+        raise typer.Exit(1)
+    console.print(
+        f"recorded scorecard OK: {card.proven} detections on {card.recordings} recordings"
+    )
+
+
+@app.command("import")
+def import_recording(
+    fmt: Annotated[str, typer.Argument(help="Recording format: otrf or evtx.")],
+    path: Annotated[Path, typer.Argument(help="Recording file (.zip/.tar.gz/.json or .evtx).")],
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write a fixture directory here instead of hunting."),
+    ] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Print findings as JSON.")] = False,
+) -> None:
+    """Hunt a recording with every detection, or convert it into an offline fixture."""
+    from daredevil.recorded.fixture import write_fixture
+    from daredevil.recorded.importers import read_recording
+    from daredevil.recorded.source import RecordedSource
+
+    if fmt not in ("otrf", "evtx"):
+        err_console.print("[red]format must be otrf or evtx[/]")
+        raise typer.Exit(2)
+    try:
+        events = read_recording(path, fmt)
+    except (OSError, ValueError, RuntimeError) as exc:
+        err_console.print(f"[red]{escape(str(exc))}[/]")
+        raise typer.Exit(2) from None
+    if not events:
+        err_console.print("[red]no usable events in the recording[/]")
+        raise typer.Exit(2)
+    if out is not None:
+        try:
+            write_fixture(events, out, name=out.name, description=f"Imported from {path.name}")
+        except FileExistsError as exc:
+            err_console.print(f"[red]{escape(str(exc))}[/]")
+            raise typer.Exit(2) from None
+        console.print(f"wrote {len(events)} events to {out} (hunt it with --offline {out})")
+        return
+    settings = load_settings()
+    source = RecordedSource(path.name, events)
+    start, end = source.time_range()
+    detections = load_detections(detections_dir(settings))
+    result = run_detections(source, settings, detections, start - timedelta(days=1), end)
+    if as_json:
+        payload = {
+            "source": result.source,
+            "events": len(events),
+            "findings": [f.model_dump(mode="json") for f in result.findings],
+            "errors": result.errors,
+        }
+        console.print_json(json.dumps(payload))
+    else:
+        console.print(f"{len(events)} events from {escape(path.name)}")
+        render_hunt(result)
+    if result.errors:
+        raise typer.Exit(3)
 
 
 @detections_app.command("validate")

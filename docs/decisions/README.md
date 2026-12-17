@@ -19,3 +19,4 @@ Short records of decisions that shape Daredevil. Format: context, decision, cons
 | [0013](0013-project-site.md) | Project site: a second Vite build of `web/`, fed by exported fixture data |
 | [0014](0014-watch-the-watcher.md) | Watch the watcher: config-only suppressions, registry marker required, DD-014/DD-015, hash-chained logs, content manifest, API token, host-scoped `run_kql` |
 | [0015](0015-new-blindings.md) | New blindings: DD-016 to DD-024, one process-start shape across MDE/Sysmon/4688, replay anything that would break the lab agent |
+| [0016](0016-recorded-evidence.md) | Recorded evidence: OTRF/EVTX importers, recordings pinned by URL and SHA-256 (never stored), a RECORDED scorecard tier, DD-025 from the gap it found |

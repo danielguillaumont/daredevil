@@ -1,9 +1,9 @@
 {
   "mode": "simulated",
   "label": "SIMULATED — fixture replay, not lab evidence",
-  "total": 30,
-  "run": 30,
-  "detected": 30,
+  "total": 31,
+  "run": 31,
+  "detected": 31,
   "median_time_to_detect_s": null,
   "last_run": null,
   "rows": [
@@ -333,6 +333,17 @@
       "status": "detected",
       "time_to_detect_s": null,
       "run_id": "sim-never_heard",
+      "host": "WIN11-LAB-02",
+      "last_run": null,
+      "reverted": true
+    },
+    {
+      "detection_id": "DD-031",
+      "title": "Machine-speed blinding",
+      "technique_id": "KP-KILL-TEMPO",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-machine_speed",
       "host": "WIN11-LAB-02",
       "last_run": null,
       "reverted": true

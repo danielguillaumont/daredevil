@@ -186,6 +186,12 @@ class CorrelationConfig(BaseModel):
     """Grouping findings into cases (BUILD_PLAN §6.4)."""
 
     case_window_minutes: int = Field(120, gt=0)
+    machine_speed_seconds: int = Field(
+        120, gt=0, description="DD-031: window in which the blinding moves must fall."
+    )
+    machine_speed_min_moves: int = Field(
+        3, ge=2, description="DD-031: distinct blinding detections inside the window."
+    )
 
 
 class HuntConfig(BaseModel):
@@ -282,6 +288,7 @@ class AuditConfig(BaseModel):
 
     query_log: Path = Path("audit/queries.jsonl")
     log_queries: bool = True
+    mcp_log: Path = Path("audit/mcp.jsonl")
 
 
 class ApiConfig(BaseModel):

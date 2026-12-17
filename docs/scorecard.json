@@ -1,7 +1,7 @@
 {
   "mode": "lab",
   "label": "Lab evidence (Kingpin runs)",
-  "total": 30,
+  "total": 31,
   "run": 0,
   "detected": 0,
   "median_time_to_detect_s": null,
@@ -330,6 +330,17 @@
       "detection_id": "DD-030",
       "title": "Never-heard host",
       "technique_id": "KP-SILENCE-NEVERHEARD",
+      "status": "not run",
+      "time_to_detect_s": null,
+      "run_id": null,
+      "host": null,
+      "last_run": null,
+      "reverted": null
+    },
+    {
+      "detection_id": "DD-031",
+      "title": "Machine-speed blinding",
+      "technique_id": "KP-KILL-TEMPO",
       "status": "not run",
       "time_to_detect_s": null,
       "run_id": null,

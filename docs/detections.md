@@ -43,6 +43,7 @@ Families: **kill** (stop the sensor), **silence** (cut it off), **deceive** (fee
 | [DD-028](#dd-028) | [Phantom isolation](../detections/DD-028-phantom-isolation/README.md) | deceive | echolocation | high | T1685 | Sentinel | KP-DECEIVE-ISOLATION | 2 |
 | [DD-029](#dd-029) | [Healthy but unheard](../detections/DD-029-healthy-but-unheard/README.md) | deceive/silence | echolocation | high | T1685 | Sentinel | KP-DECEIVE-UNHEARD | 1 |
 | [DD-030](#dd-030) | [Never-heard host](../detections/DD-030-never-heard-host/README.md) | silence | echolocation | medium | T1685 | Sentinel | KP-SILENCE-NEVERHEARD | 1 |
+| [DD-031](#dd-031) | [Machine-speed blinding](../detections/DD-031-machine-speed-blinding/README.md) | kill/silence/deceive/erase | echolocation | critical | T1685 | Sentinel | KP-KILL-TEMPO | 1 |
 
 ## DD-001
 
@@ -549,3 +550,19 @@ A host in the expected-host inventory has never sent EDR telemetry in the histor
 - **False positives tested:**
   - The inventory lists a retired server no source has seen (`inventory_stale`)
   - No inventory configured (`baseline`)
+
+## DD-031
+
+**Machine-speed blinding** · kill/silence/deceive/erase · echolocation · critical · status experimental · [folder](../detections/DD-031-machine-speed-blinding/)
+
+Three or more different blinding moves (distinct Tripwire or Scent detections: Defender settings, exclusions, audit policy, log clears, services, drivers, WFP filters) on one host within two minutes. A person blinding a host by hand takes minutes between moves; this tempo is a script or an AI agent working through a checklist.
+
+- **ATT&CK:** T1685 Disable or Modify Tools
+- **Requires:** mde-p2, ama
+- **Data sources:**
+  - Daredevil's own alerts (SecurityAlert in Sentinel); the Tripwire and Scent findings of the same hunt
+- **Proved by:** Kingpin `KP-KILL-TEMPO`; offline true positives `machine_speed`
+- **False positives tested:**
+  - The same four moves by hand, 20 minutes apart (`human_speed`)
+  - An admin adds an exclusion and tunes auditing within a minute (two moves) (`admin_pair`)
+  - A normal week (`baseline`)

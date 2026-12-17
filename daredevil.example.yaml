@@ -85,6 +85,8 @@ scent:                          # BUILD_PLAN §6.3: driver hash lists (JSONL), m
 
 correlation:                    # BUILD_PLAN §6.4
   case_window_minutes: 120
+  machine_speed_seconds: 120     # DD-031: three different blinding moves inside this window
+  machine_speed_min_moves: 3
 
 hunt:
   since_hours: 24.0
@@ -130,6 +132,7 @@ tamper:                         # DD-015: Daredevil's own content and collection
 
 audit:                          # hash-chained, tamper-evident logs (`daredevil audit verify`)
   query_log: audit/queries.jsonl  # every KQL statement Daredevil sends to the workspace
+  mcp_log: audit/mcp.jsonl      # every MCP tool call (v9), hash-chained like the others
   log_queries: true
 
 api:                            # Radar API; the token itself only ever comes from the environment

@@ -1,0 +1,38 @@
+id: DD-031
+name: Machine-speed blinding
+family: [kill, silence, deceive, erase]
+module: echolocation
+severity: critical
+attack: [T1685]
+status: experimental
+description: >
+  Three or more different blinding moves (distinct Tripwire or Scent detections: Defender
+  settings, exclusions, audit policy, log clears, services, drivers, WFP filters) on one host
+  within two minutes. A person blinding a host by hand takes minutes between moves; this tempo
+  is a script or an AI agent working through a checklist.
+data_sources:
+  - Daredevil's own alerts (SecurityAlert in Sentinel); the Tripwire and Scent findings of the same hunt
+requires: [mde-p2, ama]
+queries:
+  sentinel: sentinel.kql
+  defender: null
+  sigma: null
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT5M
+  period: PT15M
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: The same four moves by hand, 20 minutes apart
+    scenario: human_speed
+  - description: An admin adds an exclusion and tunes auditing within a minute (two moves)
+    scenario: admin_pair
+  - description: A normal week
+    scenario: baseline
+tests:
+  true_positive: [machine_speed]
+references:
+  - https://attack.mitre.org/techniques/T1685/
+  - https://www.anthropic.com/news/disrupting-AI-espionage

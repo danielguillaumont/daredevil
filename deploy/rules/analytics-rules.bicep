@@ -3151,4 +3151,89 @@ Expected
   }
 }
 
-output ruleCount int = 30
+resource rule_DD_031 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: '87ba4aaf-83aa-5f3f-afc9-41fff614df00'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-031 Machine-speed blinding'
+    description: 'Three or more different blinding moves (distinct Tripwire or Scent detections: Defender settings, exclusions, audit policy, log clears, services, drivers, WFP filters) on one host within two minutes. A person blinding a host by hand takes minutes between moves; this tempo is a script or an AI agent working through a checklist.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-031 Machine-speed blinding
+// Sentinel scheduled rule: every 5 minutes over 15 minutes. Mirrors reference.py.
+// Reads Daredevil's own Tripwire and Scent alerts: each alert is one blinding move. Three or
+// more different moves on one host inside two minutes is machine tempo.
+let Window = 2m;            // correlation.machine_speed_seconds
+let MinMoves = 3;           // correlation.machine_speed_min_moves
+let Moves = dynamic(["DD-003", "DD-004", "DD-005", "DD-006", "DD-007", "DD-008", "DD-009",
+    "DD-010", "DD-011", "DD-013", "DD-014", "DD-015", "DD-016", "DD-017", "DD-018", "DD-019",
+    "DD-020", "DD-021", "DD-022", "DD-023", "DD-024", "DD-025"]);   // Tripwire and Scent rules
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+SecurityAlert
+| where TimeGenerated > ago(15m)
+| where AlertName startswith "Daredevil DD-"
+| extend Detection = extract(@"Daredevil (DD-\d{3})", 1, AlertName)
+| where Detection in (Moves)
+// VERIFY-IN-LAB: the host entity in Entities (HostName) for alerts from Daredevil's rules.
+| mv-expand Entity = todynamic(Entities)
+| where tostring(Entity.Type) == "host"
+| extend Host = ShortHost(tostring(Entity.HostName)), MoveTime = StartTime
+| summarize MoveTime = min(MoveTime) by Host, Detection
+| summarize Moves = make_list(pack("d", Detection, "t", MoveTime)) by Host
+| mv-apply Start = Moves on (
+    extend T0 = todatetime(Start.t)
+    | mv-apply M = Moves on (
+        where todatetime(M.t) between (T0 .. T0 + Window)
+        | summarize Burst = make_set(tostring(M.d)), Last = max(todatetime(M.t)))
+    | top 1 by array_length(Burst) desc
+  )
+| where array_length(Burst) >= MinMoves
+| extend Confidence = min_of(0.8 + 0.05 * (array_length(Burst) - MinMoves), 0.95),
+    Summary = strcat(array_length(Burst), " different blinding moves in ",
+        toint((Last - T0) / 1s), " s (", strcat_array(Burst, ", "),
+        "): machine tempo, a script or an agent, not a person")
+| project FirstSeen = T0, LastSeen = Last, Host, Confidence, Summary
+'''
+    queryFrequency: 'PT5M'
+    queryPeriod: 'PT15M'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+    ]
+    techniques: [
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+output ruleCount int = 31

@@ -2953,6 +2953,79 @@ def eventlog_registry_routine(world: World) -> Scenario:
     )
 
 
+# --------------------------------------------------------------------------- v10: other EDRs
+# Not fixtures: NDJSON exports (tests/fixtures/ndjson/<name>/), built from a scenario and written
+# through ``daredevil.ndjson_export`` the way an Elastic export of a CrowdStrike estate looks.
+FALCON_BINARY = (
+    r"\device\harddiskvolume3\program files\crowdstrike\csfalconservice.exe"  # VERIFY-IN-LAB
+)
+
+
+def falcon_blinded(world: World) -> Scenario:
+    silenced, other = "WIN11-LAB-02", "WIN11-LAB-01"
+    t0 = at(DAY, "14:02", 9)
+    wfp = security_event(
+        silenced,
+        t0,
+        5447,
+        ProcessId=7312,
+        ChangeType="Add",
+        FilterName="Custom Outbound Filter",
+        ProviderName="Microsoft Corporation",
+        Action="Block",
+        LayerName="ALE Connect v4",
+        Conditions=f"Application ID: {FALCON_BINARY}",
+    )
+    stop = system_event(
+        other,
+        at(DAY, "10:12", 30),
+        7036,
+        param1="CrowdStrike Falcon Sensor Service",  # VERIFY-IN-LAB
+        param2="stopped",
+        ServiceName="CSFalconService",
+    )
+    return Scenario(
+        name="falcon_blinded",
+        description="A CrowdStrike Falcon estate, exported from Elastic. On WIN11-LAB-01 an "
+        "operator stops the Falcon service, then weakens auditing and clears the Security and "
+        "System logs, hours apart. On WIN11-LAB-02 a WFP filter cuts Falcon off from its cloud "
+        "at 14:02 and the EDR goes silent while the host carries on. Hunted with "
+        "--profile crowdstrike, the Defender-only detections are not run.",
+        expect=[
+            {"detection": "DD-008", "host": other},
+            {"detection": "DD-010", "host": other},
+            {"detection": "DD-009", "host": other},
+            {"detection": "DD-003", "host": silenced},
+            {"detection": "DD-001", "host": silenced},
+            {"detection": "DD-002", "host": silenced},
+        ],
+        mask=[silence_edr(silenced, floor_window(t0) + WINDOW, "Falcon traffic blocked by WFP")],
+        events=[
+            stop,
+            *retimed(audit_weakened(world), other, at(DAY, "11:40", 5)),
+            *retimed(log_clear(world), other, at(DAY, "13:05", 44)),
+            wfp,
+        ],
+    )
+
+
+def falcon_rows(world: World) -> list[dict[str, Any]]:
+    """A few raw Falcon events as Elastic's CrowdStrike integration ships them (VERIFY-IN-LAB:
+    field names), so the export exercises the EDR rule of the ECS mapping, not only counts."""
+    return [
+        {
+            "@timestamp": iso(at(DAY, f"09:{10 + i:02d}", 7)),
+            "host": {"name": f"{host.lower()}.lab.local"},
+            "event": {"module": "crowdstrike", "dataset": "crowdstrike.fdr"},
+            "crowdstrike": {"event_simpleName": "ProcessRollup2"},
+        }
+        for i, host in enumerate(LAB_HOSTS)
+    ]
+
+
+NDJSON_EXPORTS = {"falcon_blinded": ("crowdstrike", falcon_blinded, falcon_rows)}
+
+
 # --------------------------------------------------------------------------- writer
 
 
@@ -3100,6 +3173,32 @@ def check_catalog() -> None:
         assert catalog.is_edr_domain(domain), f"{domain} missing from security_products.yaml"
 
 
+def write_ndjson_exports(out: Path, world: World) -> None:
+    import tempfile
+
+    from daredevil.ndjson_export import export
+    from daredevil.sources.fixture import FixtureSource
+
+    root = out / "ndjson"
+    for name, (profile, factory, extra) in NDJSON_EXPORTS.items():
+        sc = factory(world)
+        with tempfile.TemporaryDirectory() as tmp:
+            write_baseline(Path(tmp), world.profiles, list(world.rows.values()))
+            write_scenario(Path(tmp), sc)
+            source = FixtureSource(Path(tmp) / name)
+            files = export(source, name=name, description=sc.description, extra_rows=extra(world))
+        target = root / name
+        if target.exists():
+            shutil.rmtree(target)
+        target.mkdir(parents=True)
+        for file, text in files.items():
+            (target / file).write_text(text, encoding="utf-8", newline="\n")
+        _dump_yaml(
+            target / "expect.yaml",
+            {"profile": profile, "expect": sc.expect, "expect_absent": sc.expect_absent},
+        )
+
+
 def generate(out: Path) -> list[str]:
     check_catalog()
     world = build_world()
@@ -3110,6 +3209,8 @@ def generate(out: Path) -> list[str]:
     for name, factory in SCENARIOS.items():
         write_scenario(out, factory(world))
         names.append(name)
+    write_ndjson_exports(out, world)
+    names.append("ndjson")
     return names
 
 

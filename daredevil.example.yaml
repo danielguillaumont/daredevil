@@ -176,6 +176,14 @@ mde_api:                        # read-only Defender for Endpoint API (Machine.R
   scope: https://api.securitycenter.microsoft.com/.default   # VERIFY-IN-LAB
   timeout_s: 30
 
+edr:
+  profile: mde                  # mde, crowdstrike, sentinelone, sophos, elastic (data/profiles.yaml)
+                                # other profiles skip the Defender-only detections
+
+ndjson:                         # --offline DIR holding *.ndjson exports instead of a fixture
+  mapping: ecs                  # ecs (Elastic / winlogbeat), splunk, or a path to a mapping YAML
+  window_minutes: 15
+
 host_groups: []                 # first match wins; overrides heartbeat/tripwire/blinding/echolocation/scent
 #  - name: servers
 #    match: {kinds: [server], hosts: ["SRV-*"]}

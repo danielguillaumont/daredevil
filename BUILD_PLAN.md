@@ -480,8 +480,8 @@ Daredevil against us?" ([ROADMAP](ROADMAP.md), [ADR 0014](docs/decisions/0014-wa
 - LIVE-PENDING: `daredevil eval --model live` against Claude, and the MCP server with a real client.
 
 ### Phase 13 (v10.0) — Platform
-- [ ] Vendor profiles for the major EDRs
-- [ ] Generic NDJSON source
+- [x] Vendor profiles for the major EDRs
+- [x] Generic NDJSON source
 - [ ] Container image, SBOM and build provenance on release
 - [ ] Final build report v2 to v10
 - **Gate:** a non-Defender profile runs the Tripwire suite offline; the release carries an SBOM and attestation. Tag `v10.0.0`.

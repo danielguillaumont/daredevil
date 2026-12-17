@@ -13,7 +13,7 @@ import re
 from collections.abc import Callable, Sequence
 from functools import cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import jsonschema
 import yaml
@@ -80,6 +80,7 @@ class Detection(BaseModel):
     description: str
     data_sources: tuple[str, ...]
     requires: tuple[str, ...] = ()
+    edr_scope: Literal["any", "defender"] = "any"
     queries: Queries
     sentinel_rule: SentinelRule = Field(default_factory=SentinelRule)
     reference: str

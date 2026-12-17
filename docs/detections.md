@@ -53,6 +53,7 @@ The host's EDR went silent (a heartbeat gap on the Defender for Endpoint tables,
 
 - **ATT&CK:** T1685 Disable or Modify Tools
 - **Requires:** mde-p2, ama, asim, entra
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - DeviceInfo (SensorHealthState), DeviceEvents, DeviceProcessEvents, DeviceNetworkEvents, DeviceRegistryEvents, DeviceFileEvents (MDE P2)
   - SecurityEvent and Event (Windows event log via AMA)
@@ -77,6 +78,7 @@ A host-local telemetry source (EDR, Windows event log or Sysmon) dropped far bel
 
 - **ATT&CK:** T1685 Disable or Modify Tools
 - **Requires:** mde-p2, ama, sysmon
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - DeviceEvents, DeviceProcessEvents, DeviceNetworkEvents, DeviceRegistryEvents, DeviceFileEvents (MDE P2)
   - SecurityEvent (Security channel via AMA)
@@ -97,6 +99,7 @@ A Windows Filtering Platform block filter was added whose conditions name an EDR
 
 - **ATT&CK:** T1685 Disable or Modify Tools, T1686.003 Windows Host Firewall
 - **Requires:** ama
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - SecurityEvent (5447; 5441 at Base Filtering Engine start)
 - **Proved by:** Kingpin `KP-SILENCE-WFP`; offline true positives `blinded_wfp`
@@ -112,6 +115,7 @@ A product other than Microsoft Defender registered itself with Windows Security 
 
 - **ATT&CK:** T1685 Disable or Modify Tools
 - **Requires:** ama
+- **EDR vendors:** Defender only (skipped under other `edr.profile`s)
 - **Data sources:**
   - Event (Application, source SecurityCenter 15; MsiInstaller 11707/1033 via AMA)
   - Event (Microsoft-Windows-Windows Defender/Operational 5001, 5010, 5012 via AMA)
@@ -128,6 +132,7 @@ Microsoft Defender Antivirus real-time protection (or a related on-access protec
 
 - **ATT&CK:** T1685 Disable or Modify Tools
 - **Requires:** ama
+- **EDR vendors:** Defender only (skipped under other `edr.profile`s)
 - **Data sources:**
   - Event (Microsoft-Windows-Windows Defender/Operational 5001, 5007, 3002, 5008 via AMA)
   - DeviceRegistryEvents (MDE P2)
@@ -144,6 +149,7 @@ Defender Tamper Protection blocked an attempt to change a protected Defender Ant
 
 - **ATT&CK:** T1685 Disable or Modify Tools
 - **Requires:** ama
+- **EDR vendors:** Defender only (skipped under other `edr.profile`s)
 - **Data sources:**
   - Event (Microsoft-Windows-Windows Defender/Operational 5013 via AMA)
   - DeviceEvents (ActionType TamperingAttempt; MDE P2)
@@ -160,6 +166,7 @@ A kernel driver whose file SHA256 is a known vulnerable or malicious driver (LOL
 
 - **ATT&CK:** T1068 Exploitation for Privilege Escalation, T1685 Disable or Modify Tools
 - **Requires:** mde-p2, ama, sysmon
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - Event where Source == Microsoft-Windows-Sysmon, EventID 6 (Sysmon Operational via AMA)
   - DeviceEvents where ActionType == DriverLoad (MDE P2)
@@ -177,6 +184,7 @@ A security or telemetry service (Defender Antivirus, Defender for Endpoint, Sysm
 
 - **ATT&CK:** T1685 Disable or Modify Tools, T1489 Service Stop
 - **Requires:** ama
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - Event (System 7036, 7040, 7034 from Service Control Manager; 1074, 6006 for shutdowns)
   - Event (Microsoft-Windows-Sysmon/Operational 4)
@@ -195,6 +203,7 @@ A Windows event log was cleared: the Security log (Security 1102) or any other l
 
 - **ATT&CK:** T1685.005 Clear Windows Event Logs
 - **Requires:** ama
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - SecurityEvent (1102)
   - Event (System 104, provider Microsoft-Windows-Eventlog)
@@ -212,6 +221,7 @@ Success or failure auditing was removed from a Windows audit subcategory (Securi
 
 - **ATT&CK:** T1685.001 Disable or Modify Windows Event Log
 - **Requires:** ama
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - SecurityEvent (4719)
 - **Proved by:** Kingpin `KP-ERASE-AUDIT`; offline true positives `audit_weakened`
@@ -227,6 +237,7 @@ Sysmon was reconfigured with a configuration the host has never run before, outs
 
 - **ATT&CK:** T1685 Disable or Modify Tools
 - **Requires:** ama, sysmon
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - Event (Microsoft-Windows-Sysmon/Operational 4 and 16)
   - Event (System 1074, 6006 for shutdowns)
@@ -244,6 +255,7 @@ One Windows event channel (for example PowerShell Operational, Defender Operatio
 
 - **ATT&CK:** T1685 Disable or Modify Tools, T1685.001 Disable or Modify Windows Event Log
 - **Requires:** ama
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - SecurityEvent (Security channel via AMA)
   - Event (System, Application, Defender Operational, PowerShell Operational, Sysmon via AMA)
@@ -263,6 +275,7 @@ The EDR's cloud domains resolve to a sinkhole address on a host (hosts file, loc
 
 - **ATT&CK:** T1685 Disable or Modify Tools
 - **Requires:** ama, sysmon
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - Event (Microsoft-Windows-Sysmon/Operational 11, 22)
   - DeviceFileEvents (MDE)
@@ -280,6 +293,7 @@ A host gained a Daredevil control tag (daredevil-ignore, or the Kingpin lab mark
 
 - **ATT&CK:** T1685 Disable or Modify Tools, T1112 Modify Registry
 - **Requires:** mde-p2
+- **EDR vendors:** Defender only (skipped under other `edr.profile`s)
 - **Data sources:**
   - DeviceRegistryEvents (HKLM\SOFTWARE\Policies\Microsoft\Windows Advanced Threat Protection\DeviceTagging, value Group; MDE P2)
   - Event (Microsoft-Windows-Sysmon/Operational 13, same key)
@@ -297,6 +311,7 @@ Someone disabled or deleted a Daredevil analytics rule, deleted or rewrote a dat
 
 - **ATT&CK:** T1685.002 Disable or Modify Cloud Log, T1685 Disable or Modify Tools
 - **Requires:** nothing beyond the listed tables
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - SentinelAudit (analytics rule create, update and delete; Sentinel health and audit enabled)
   - AzureActivity (Microsoft.Insights/dataCollectionRules and Microsoft.SecurityInsights/watchlists write and delete)
@@ -312,6 +327,7 @@ WerFaultSecure.exe, the Windows Error Reporting helper for protected processes, 
 
 - **ATT&CK:** T1685 Disable or Modify Tools
 - **Requires:** mde-p2
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - DeviceProcessEvents (FileName, ProcessCommandLine, InitiatingProcessFileName; MDE P2)
   - Event (Microsoft-Windows-Sysmon/Operational 1)
@@ -329,6 +345,7 @@ A process outside the Windows system folders loaded the bind link API (bindfltap
 
 - **ATT&CK:** T1685 Disable or Modify Tools, T1574 Hijack Execution Flow
 - **Requires:** mde-p2
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - DeviceImageLoadEvents (FileName, InitiatingProcessFolderPath; MDE P2)
   - Event (Microsoft-Windows-Sysmon/Operational 7)
@@ -345,6 +362,7 @@ A security product's service stopped while an installer was running on the host,
 
 - **ATT&CK:** T1685 Disable or Modify Tools, T1489 Service Stop
 - **Requires:** nothing beyond the listed tables
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - Event (System 7036 for services in security_products.yaml)
   - DeviceProcessEvents / Sysmon 1 / SecurityEvent 4688 (installer and taskkill starts)
@@ -361,6 +379,7 @@ A process or service of a security product that is not on the approved list (bli
 
 - **ATT&CK:** T1685 Disable or Modify Tools, T1543.003 Windows Service
 - **Requires:** nothing beyond the listed tables
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - DeviceProcessEvents / Event (Sysmon 1) / SecurityEvent (4688): security product binaries from security_products.yaml
   - Event (System 7045, service installed)
@@ -377,6 +396,7 @@ A path, extension, process or address was added to Microsoft Defender Antivirus 
 
 - **ATT&CK:** T1685 Disable or Modify Tools, T1112 Modify Registry
 - **Requires:** mde-av
+- **EDR vendors:** Defender only (skipped under other `edr.profile`s)
 - **Data sources:**
   - Event (Microsoft-Windows-Windows Defender/Operational 5007)
   - DeviceProcessEvents / Sysmon 1 / SecurityEvent 4688 (Add-MpPreference / Set-MpPreference -Exclusion*)
@@ -393,6 +413,7 @@ A process read Microsoft Defender's exclusion list: MpCmdRun -CheckExclusion (wo
 
 - **ATT&CK:** T1518.001 Security Software Discovery
 - **Requires:** nothing beyond the listed tables
+- **EDR vendors:** Defender only (skipped under other `edr.profile`s)
 - **Data sources:**
   - DeviceProcessEvents / Event (Sysmon 1) / SecurityEvent (4688)
 - **Proved by:** Kingpin `KP-DECEIVE-RECON`; offline true positives `exclusion_recon`
@@ -408,6 +429,7 @@ A :changelist alternate data stream, or a service Args value pointing at one, wa
 
 - **ATT&CK:** T1685 Disable or Modify Tools, T1112 Modify Registry
 - **Requires:** nothing beyond the listed tables
+- **EDR vendors:** Defender only (skipped under other `edr.profile`s)
 - **Data sources:**
   - Event (Sysmon 15 FileCreateStreamHash, Sysmon 13 registry value set)
   - DeviceFileEvents / DeviceRegistryEvents (MDE P2)
@@ -424,6 +446,7 @@ The next boot was set to safe mode with bcdedit, or a service was registered to 
 
 - **ATT&CK:** T1688 Safe Mode Boot, T1112 Modify Registry
 - **Requires:** nothing beyond the listed tables
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - DeviceProcessEvents / Event (Sysmon 1) / SecurityEvent (4688): bcdedit
   - DeviceRegistryEvents / Event (Sysmon 12, 13): HKLM\SYSTEM\CurrentControlSet\Control\SafeBoot
@@ -440,6 +463,7 @@ Defender's security intelligence was removed with MpCmdRun -RemoveDefinitions, i
 
 - **ATT&CK:** T1685 Disable or Modify Tools
 - **Requires:** mde-av
+- **EDR vendors:** Defender only (skipped under other `edr.profile`s)
 - **Data sources:**
   - DeviceProcessEvents / Event (Sysmon 1) / SecurityEvent (4688): MpCmdRun
   - Event (Microsoft-Windows-Windows Defender/Operational 5007, 2001)
@@ -456,6 +480,7 @@ Windows event logging was switched off or emptied with registry writes: the Cont
 
 - **ATT&CK:** T1685.001 Disable or Modify Windows Event Log, T1112 Modify Registry
 - **Requires:** nothing beyond the listed tables
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - Event (Microsoft-Windows-Sysmon/Operational 12, 13)
   - DeviceRegistryEvents (MDE P2)
@@ -473,6 +498,7 @@ A host-local telemetry source (EDR, Windows event log or Sysmon) has been walked
 
 - **ATT&CK:** T1685 Disable or Modify Tools
 - **Requires:** mde-p2, ama, sysmon
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - DeviceEvents, DeviceProcessEvents, DeviceNetworkEvents, DeviceRegistryEvents, DeviceFileEvents (MDE P2)
   - SecurityEvent (Security channel via AMA)
@@ -491,6 +517,7 @@ The Daredevil canary, a scheduled task that starts a marked cmd.exe every 15 min
 
 - **ATT&CK:** T1685 Disable or Modify Tools
 - **Requires:** mde-p2, ama, sysmon
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - DeviceProcessEvents (MDE P2)
   - Event where Source == Microsoft-Windows-Sysmon, EventID 1 (Sysmon via AMA)
@@ -509,6 +536,7 @@ Defender for Endpoint reports a device isolation as Succeeded, but after a short
 
 - **ATT&CK:** T1685 Disable or Modify Tools
 - **Requires:** mde-p2, ama, mde-api
+- **EDR vendors:** Defender only (skipped under other `edr.profile`s)
 - **Data sources:**
   - Defender for Endpoint API machineactions (Isolate, Unisolate), read-only (Machine.Read.All)
   - DnsEvents (Windows DNS server via AMA)
@@ -525,6 +553,7 @@ The EDR's event stream from a host is in a heartbeat gap, yet during that gap th
 
 - **ATT&CK:** T1685 Disable or Modify Tools
 - **Requires:** mde-p2
+- **EDR vendors:** Defender only (skipped under other `edr.profile`s)
 - **Data sources:**
   - DeviceInfo (MDE P2)
   - DeviceEvents, DeviceProcessEvents, DeviceNetworkEvents, DeviceRegistryEvents, DeviceFileEvents (MDE P2)
@@ -542,6 +571,7 @@ A host in the expected-host inventory has never sent EDR telemetry in the histor
 
 - **ATT&CK:** T1685 Disable or Modify Tools
 - **Requires:** mde-p2, entra
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - Expected-host inventory (CSV or Entra ID device export; DaredevilInventory watchlist in Sentinel)
   - DeviceInfo (MDE P2)
@@ -559,6 +589,7 @@ Three or more different blinding moves (distinct Tripwire or Scent detections: D
 
 - **ATT&CK:** T1685 Disable or Modify Tools
 - **Requires:** mde-p2, ama
+- **EDR vendors:** any (`edr.profile`)
 - **Data sources:**
   - Daredevil's own alerts (SecurityAlert in Sentinel); the Tripwire and Scent findings of the same hunt
 - **Proved by:** Kingpin `KP-KILL-TEMPO`; offline true positives `machine_speed`

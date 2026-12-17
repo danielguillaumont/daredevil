@@ -14,6 +14,7 @@ data_sources:
   - DeviceInfo (MDE P2)
   - DeviceEvents, DeviceProcessEvents, DeviceNetworkEvents, DeviceRegistryEvents, DeviceFileEvents (MDE P2)
 requires: [mde-p2]
+edr_scope: defender  # needs Defender itself, skipped under other EDR profiles (v10)
 queries:
   sentinel: sentinel.kql
   defender: null

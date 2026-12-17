@@ -16,6 +16,7 @@ data_sources:
   - Event (Microsoft-Windows-Sysmon/Operational 13, same key)
   - DeviceInfo (DeviceManualTags, DeviceDynamicTags)
 requires: [mde-p2]
+edr_scope: defender  # needs Defender itself, skipped under other EDR profiles (v10)
 queries:
   sentinel: sentinel.kql
   defender: defender.kql

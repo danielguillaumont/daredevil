@@ -1,0 +1,48 @@
+# EDR vendor profiles (v10). A profile says which product is "the EDR" for this estate, whether
+# the Defender-scoped detections apply, and which NDJSON mapping fits that vendor's export.
+#
+# The `edr` sense is whatever the profile's mapping labels as EDR telemetry; the Windows event
+# log, Sysmon, network, DNS and identity senses don't depend on the EDR at all, which is why
+# Echolocation and most Tripwire rules carry over unchanged.
+#
+# edr_scope (detection.yaml): `any` runs under every profile, `defender` only where Defender is
+# the EDR (Defender AV events, MDE device tags, sensor health, the Defender API).
+
+profiles:
+  - id: mde
+    name: Microsoft Defender for Endpoint
+    products: [mde, mdav]
+    defender: true
+    mapping: ecs
+    notes: The default. Live hunts read Defender XDR tables in Sentinel.
+
+  - id: crowdstrike
+    name: CrowdStrike Falcon
+    products: [crowdstrike]
+    defender: false
+    mapping: ecs
+    notes: >-
+      EDR sense from Falcon events in the export (Elastic CrowdStrike integration or FDR
+      forwarded to Splunk). Falcon's tamper protection makes service stops rare; WFP filters,
+      DNS sinkholes and silence are the realistic blinding paths.
+
+  - id: sentinelone
+    name: SentinelOne
+    products: [sentinelone]
+    defender: false
+    mapping: ecs
+    notes: EDR sense from SentinelOne Deep Visibility events in the export.
+
+  - id: sophos
+    name: Sophos Intercept X
+    products: [sophos]
+    defender: false
+    mapping: ecs
+    notes: EDR sense from Sophos Central / Data Lake events in the export.
+
+  - id: elastic
+    name: Elastic Defend
+    products: [elastic]
+    defender: false
+    mapping: ecs
+    notes: EDR sense from endpoint.events.* data streams (event.module endpoint).

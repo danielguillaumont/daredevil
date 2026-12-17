@@ -27,6 +27,10 @@
       "minItems": 1,
       "items": { "type": "string", "minLength": 3 }
     },
+    "edr_scope": {
+      "enum": ["any", "defender"],
+      "description": "any: works with any EDR vendor profile; defender: needs Defender itself (Defender AV events, MDE tags, health or API). Default any."
+    },
     "requires": {
       "type": "array",
       "description": "Licences or components needed, e.g. mde-p2, sysmon, ama.",

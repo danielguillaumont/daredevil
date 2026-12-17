@@ -1,0 +1,15 @@
+profile: crowdstrike
+expect:
+- detection: DD-008
+  host: WIN11-LAB-01
+- detection: DD-010
+  host: WIN11-LAB-01
+- detection: DD-009
+  host: WIN11-LAB-01
+- detection: DD-003
+  host: WIN11-LAB-02
+- detection: DD-001
+  host: WIN11-LAB-02
+- detection: DD-002
+  host: WIN11-LAB-02
+expect_absent: []

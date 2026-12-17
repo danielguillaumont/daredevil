@@ -436,10 +436,12 @@ Daredevil against us?" ([ROADMAP](ROADMAP.md), [ADR 0014](docs/decisions/0014-wa
 - LAB-PENDING: the three script emulations (KP-DECEIVE-EXCLUSION, KP-DECEIVE-RECON, KP-KILL-SAFEBOOT) have not run on a lab VM; every fixture for the six replays models the published technique, not a capture (each README's "To verify").
 
 ### Phase 7 (v4.0) — Real-world proof
-- [ ] `daredevil import evtx|otrf` into Daredevil events
-- [ ] Pinned catalog of public recordings (URL, SHA-256, licence) with expectations; `daredevil recorded fetch`
-- [ ] RECORDED evidence tier, scorecard and badge
-- **Gate:** at least five detections fire on public recordings made by someone else. Tag `v4.0.0`.
+- [x] `daredevil import evtx|otrf` into Daredevil events
+- [x] Pinned catalog of public recordings (URL, SHA-256, licence) with expectations; `daredevil recorded fetch`
+- [x] RECORDED evidence tier, scorecard and badge
+- [x] DD-025 Event logging switched off through the registry (the gap the recordings found)
+- **Gate:** at least five detections fire on public recordings made by someone else. Tag `v4.0.0`. **Passed 2026-12-17**: DD-007, DD-008, DD-009, DD-010 and DD-025 fire on 11 recordings from OTRF Security-Datasets and EVTX-ATTACK-SAMPLES ([scorecard](docs/scorecard-recorded.md)).
+- LAB-PENDING: KP-ERASE-CMDLINE (script) has not run on a lab VM.
 
 ### Phase 8 (v5.0) — Always on
 - [ ] `daredevil watch` with a SQLite state store, deduplication and escalation by duration
@@ -455,13 +457,13 @@ Daredevil against us?" ([ROADMAP](ROADMAP.md), [ADR 0014](docs/decisions/0014-wa
 - **Gate:** a slow-poisoning scenario and a late-ingestion scenario behave as designed. Tag `v6.0.0`.
 
 ### Phase 10 (v7.0) — Canaries and contradictions
-- [ ] Canary task (GPO-deployable PowerShell) and DD-025 selective blinding
-- [ ] DD-026 Phantom isolation
-- [ ] DD-027 Healthy but unheard
+- [ ] Canary task (GPO-deployable PowerShell) and DD-026 selective blinding
+- [ ] DD-027 Phantom isolation
+- [ ] DD-028 Healthy but unheard
 - **Gate:** a selectively blind EDR is caught while a powered-off host is not. Tag `v7.0.0`.
 
 ### Phase 11 (v8.0) — Coverage map
-- [ ] `daredevil coverage` with an expected-host inventory and DD-028 never-heard host
+- [ ] `daredevil coverage` with an expected-host inventory and DD-029 never-heard host
 - [ ] Rule health (tables present and fresh)
 - [ ] ATT&CK Navigator layer export
 - **Gate:** the coverage report names every blind spot in a scenario with a missing host and a missing table. Tag `v8.0.0`.
@@ -469,7 +471,7 @@ Daredevil against us?" ([ROADMAP](ROADMAP.md), [ADR 0014](docs/decisions/0014-wa
 ### Phase 12 (v9.0) — Agentic SOC
 - [ ] `daredevil mcp` read-only MCP server
 - [ ] Verdict evaluation harness and prompt-injection corpus
-- [ ] DD-029 Machine-speed blinding
+- [ ] DD-030 Machine-speed blinding
 - **Gate:** the eval harness passes in CI with the scripted model; every injection case is contained. Tag `v9.0.0`.
 
 ### Phase 13 (v10.0) — Platform

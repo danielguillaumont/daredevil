@@ -24,6 +24,7 @@
   <a href="https://danielguillaumont.github.io/daredevil/"><img alt="Pages" src="https://github.com/danielguillaumont/daredevil/actions/workflows/pages.yml/badge.svg" /></a>
   <a href="docs/scorecard-simulated.md"><img alt="Kingpin simulated scorecard" src="docs/img/kingpin-badge-simulated.svg" /></a>
   <a href="docs/scorecard.md"><img alt="Kingpin lab scorecard" src="docs/img/kingpin-badge.svg" /></a>
+  <a href="docs/scorecard-recorded.md"><img alt="Recorded scorecard: detections firing on public recordings" src="docs/img/kingpin-badge-recorded.svg" /></a>
 </p>
 
 Attackers who want to stay hidden go after the EDR first. They **kill** it (stop the
@@ -83,7 +84,7 @@ flowchart LR
 | Module | Question it answers | Status |
 |---|---|---|
 | **Heartbeat** | Has one of a host's sources gone quieter than its own baseline while the others carry on? | ✅ DD-002 (per sense), DD-012 (per channel) |
-| **Tripwire** | Did someone touch the controls used to blind sensors, or Daredevil itself? | ✅ DD-003, DD-004, DD-005, DD-006, DD-008, DD-009, DD-010, DD-011, DD-013 to DD-024 |
+| **Tripwire** | Did someone touch the controls used to blind sensors, or Daredevil itself? | ✅ DD-003, DD-004, DD-005, DD-006, DD-008, DD-009, DD-010, DD-011, DD-013 to DD-025 |
 | **Echolocation** | Is the host still active on network/DNS/identity while its EDR is silent? (flagship) | ✅ DD-001 |
 | **Scent** | Is a known EDR killer or vulnerable driver on the box? | ✅ DD-007 (LOLDrivers + Microsoft blocklist snapshot) |
 | **Kingpin** | Safe, reversible lab emulation that proves each detection | guard + 11 techniques (1 replay) |
@@ -112,6 +113,7 @@ uv run daredevil verdict --demo                              # case file: senses
 uv run daredevil doctor
 uv run daredevil verify                                     # detection content matches its manifest
 uv run daredevil audit verify                               # Kingpin and query logs: hash chain intact
+uv run daredevil import otrf dataset.zip                    # hunt a public recording (OTRF JSON or, with --extra evtx, EVTX)
 
 npm.cmd --prefix web ci                                      # once: build the Radar view
 npm.cmd --prefix web run build
@@ -185,6 +187,7 @@ pySigma.
 | [DD-022](detections/DD-022-btr-driver-repurposed/README.md) | Defender's boot-time removal list staged by something else (BTR.sys abuse) | kill | T1685, T1112 | ✅ | ✅ | ✅ (subset) |
 | [DD-023](detections/DD-023-safe-mode-boot/README.md) | Next boot set to safe mode, or a service registered to run there | kill | T1688, T1112 | ✅ | ✅ | ✅ (subset) |
 | [DD-024](detections/DD-024-security-updates-frozen/README.md) | Defender intelligence removed, update setting disabled, or updates failing | silence | T1685 | ✅ | ✅ | ✅ (subset) |
+| [DD-025](detections/DD-025-event-logging-registry-off/README.md) | Event logging switched off through the registry (MiniNt, EventLog disabled, log redirected, command lines off) | erase | T1685.001, T1112 | ✅ | ✅ | ✅ (subset) |
 
 Each detection folder has `detection.yaml`, KQL, a Python `reference.py` that runs the same
 logic over fixtures, scenario tests for the true positive and every listed false positive, a
@@ -243,14 +246,15 @@ techniques) inject recorded-shape telemetry instead of running an EDR-breaking t
 and KP-KILL-DRIVER needs a benign, self-built, test-signed driver, shipped as source only. No emulation or revert has run on a
 real host yet.
 
-**Lab evidence so far: 0 of 24 detections have been run in the lab.** The lab hasn't been
+**Lab evidence so far: 0 of 25 detections have been run in the lab.** The lab hasn't been
 built yet. Everything above is proven against fixtures only, which is why every offline
 result says *simulated*.
 
 | Scorecard | What it is | Result |
 |---|---|---|
-| [Lab](docs/scorecard.md) | Built only from evidence real runs wrote to [`docs/evidence/`](docs/evidence/README.md) | 0 of 24 run in lab |
-| [Simulated](docs/scorecard-simulated.md) | **SIMULATED — fixture replay, not lab evidence**: each detection's offline proof scenario | 24 of 24 detected |
+| [Lab](docs/scorecard.md) | Built only from evidence real runs wrote to [`docs/evidence/`](docs/evidence/README.md) | 0 of 25 run in lab |
+| [Simulated](docs/scorecard-simulated.md) | **SIMULATED — fixture replay, not lab evidence**: each detection's offline proof scenario | 25 of 25 detected |
+| [Recorded](docs/scorecard-recorded.md) | **RECORDED**: public recordings of real attacks made by someone else ([OTRF](https://github.com/OTRF/Security-Datasets), [EVTX-ATTACK-SAMPLES](https://github.com/sbousseaden/EVTX-ATTACK-SAMPLES)), pinned by SHA-256 and replayed offline | 5 of 25 fire on 11 recordings |
 
 `daredevil kingpin all --host WIN11-LAB-02` is built to run the full loop for every
 technique: guard, Hyper-V checkpoint, `emulate.ps1` over PowerShell remoting, poll Sentinel
@@ -283,6 +287,7 @@ detections/      DD-XXX-*/ detection content (YAML, KQL, Sigma, reference.py, RE
 deploy/          Bicep: DCR, generated analytics rules, Radar v0 workbook
 web/             Radar view (React, Vite, TypeScript strict, D3) + Playwright checks
 lab/             Hyper-V lab build, onboarding, Kingpin emulations, Pester tests
+recorded/        public recordings pinned by URL and SHA-256 (catalog only; downloads are cached, not stored)
 tests/           unit + scenario tests, fixtures and their generator, live parity (opt-in)
 docs/            architecture, detection catalog, threat model, demo script, ADRs, scorecards
 ```
@@ -292,7 +297,7 @@ docs/            architecture, detection catalog, threat model, demo script, ADR
 | Doc | What |
 |---|---|
 | [Architecture](docs/architecture.md) | Senses, data flow, the four forms of a detection, the Kingpin loop |
-| [Detection catalog](docs/detections.md) | All 24 detections, generated from the detection folders |
+| [Detection catalog](docs/detections.md) | All 25 detections, generated from the detection folders |
 | [Threat model](docs/threat-model.md) | How an attacker would evade Daredevil, turn it against you, and the risks it adds |
 | [Roadmap](ROADMAP.md) | v2 to v10, and the [hostile review of v1](docs/critique-v1.md) it answers |
 | [Demo script](docs/demo.md) | The 3-minute interview walkthrough |

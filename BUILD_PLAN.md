@@ -444,10 +444,11 @@ Daredevil against us?" ([ROADMAP](ROADMAP.md), [ADR 0014](docs/decisions/0014-wa
 - LAB-PENDING: KP-ERASE-CMDLINE (script) has not run on a lab VM.
 
 ### Phase 8 (v5.0) — Always on
-- [ ] `daredevil watch` with a SQLite state store, deduplication and escalation by duration
-- [ ] Outputs: JSON lines, webhook (generic, Slack, Teams), syslog/CEF
-- [ ] Host groups with their own thresholds
-- **Gate:** a simulated week replayed through `watch` produces one alert per incident, escalates a long blinding, and sends to every output. Tag `v5.0.0`.
+- [x] `daredevil watch` with a SQLite state store, deduplication and escalation by duration
+- [x] Outputs: JSON lines, webhook (generic, Slack, Teams), syslog/CEF
+- [x] Host groups with their own thresholds
+- **Gate:** a simulated week replayed through `watch` produces one alert per incident, escalates a long blinding, and sends to every output. Tag `v5.0.0`. **Passed offline 2026-12-17** (`test_phase8_gate_simulated_week` on `tests/fixtures/watch_week`: two incidents, two opened alerts, one resolved, the long one escalated to critical, every output received every alert).
+- LIVE-PENDING: Slack, Teams and syslog delivery tested against fake transports only; `watch test` checks a real channel.
 
 ### Phase 9 (v6.0) — Stronger baselines
 - [ ] Long-horizon (4-week) comparison and a floor that never drops a slot

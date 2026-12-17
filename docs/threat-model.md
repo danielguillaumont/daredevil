@@ -52,6 +52,7 @@ rights in the tenant? Each row was a gap in v1 and is closed or narrowed in v2
 | T6 | **Switch off the pipeline**: disable a Daredevil analytics rule, delete its DCR, edit its watchlist | Out of scope (E8, E9) | **DD-015** on `SentinelAudit` and `AzureActivity` | An intruder with rights to turn off `SentinelAudit` or the Activity connector can blind DD-015 too; those are Azure-level changes in the Activity log. |
 | T7 | **Cover the tracks**: edit or delete lines of the Kingpin audit log | Plain JSON lines | Hash-chained; `daredevil audit verify` names the first removed or edited line | Rewriting the whole file rebuilds the chain; forward it to a SIEM or pin the head hash. |
 | T8 | **Steal the AI key** (Anthropic's September 2026 report: crews steal victims' AI API keys) | Covered in the API key section | Unchanged; see below | As below. |
+| T9 | **Silence the alarm** (v5): kill `daredevil watch`, block its webhook, or fill the channel with noise | Not applicable before `watch` | Watch sends its own heartbeat alert every `watch.heartbeat_minutes`: alert on its absence in the channel or SIEM. Failed deliveries stay in the SQLite outbox and are retried in order; an alert dropped after `max_delivery_attempts` makes `watch --once` exit 3. Webhook URLs come only from environment variables, never the config file, and must be `https://` | Someone with admin on the watch host can stop it and its heartbeat with it; the missing heartbeat is the signal, so it must be watched somewhere else. |
 
 ## 3. Daredevil as an asset
 

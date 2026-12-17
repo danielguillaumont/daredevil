@@ -150,6 +150,20 @@ uv run daredevil hunt --since 24h      # read-only KQL
 uv run daredevil deploy sentinel --what-if -g your-resource-group -w your-workspace
 ```
 
+### Always on (v5)
+
+`daredevil watch` hunts on a schedule and alerts **once per incident**: when a host's episode
+opens, gets worse (a more severe finding, or it simply lasts), or ends. Alerts go to JSON
+lines, Slack, Teams, a generic webhook or syslog/CEF, with an outbox that retries in order,
+and watch sends a heartbeat of its own. Host groups give servers stricter thresholds than
+laptops. See [docs/watch.md](docs/watch.md).
+
+```powershell
+uv run daredevil watch replay --offline tests/fixtures/watch_week --hours 40 --step 1h   # a week, SIMULATED
+uv run daredevil watch run --once      # one run for a scheduler: exit 4 if something high is open
+uv run daredevil watch run             # the loop
+```
+
 See [`deploy/README.md`](deploy/README.md) for the Bicep (DCR, analytics rules generated from
 the catalog, Radar v0 workbook) and [`lab/README.md`](lab/README.md) to build the lab.
 
@@ -300,6 +314,7 @@ docs/            architecture, detection catalog, threat model, demo script, ADR
 | [Detection catalog](docs/detections.md) | All 25 detections, generated from the detection folders |
 | [Threat model](docs/threat-model.md) | How an attacker would evade Daredevil, turn it against you, and the risks it adds |
 | [Roadmap](ROADMAP.md) | v2 to v10, and the [hostile review of v1](docs/critique-v1.md) it answers |
+| [Watch](docs/watch.md) | Always-on mode: incidents, escalation, outputs, exit codes, host groups, running it as a service |
 | [Demo script](docs/demo.md) | The 3-minute interview walkthrough |
 | [Decisions](docs/decisions/README.md) | Architecture decision records |
 | [Build report](docs/BUILD_REPORT.md) | What was built, test numbers, and what is still lab-pending |

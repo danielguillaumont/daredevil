@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [5.0.0] - 2026-12-17
+
+"Always on": Daredevil runs as a service and alerts once per incident
+([ADR 0017](docs/decisions/0017-always-on.md), [docs/watch.md](docs/watch.md)).
+
+### Added
+- `daredevil watch run [--once]`, `watch replay`, `watch status`, `watch test`.
+- Incidents per host episode in a SQLite state store; alerts only when one opens, escalates
+  (a more severe finding, or duration past `watch.escalate_after_minutes`) or resolves.
+- Outputs: JSON lines, webhooks (generic, Slack, Teams Adaptive Card) with URLs from the
+  environment only, syslog RFC 5424 with a CEF or JSON body. An outbox retries failed sends in
+  order; dropped alerts make `--once` exit 3.
+- Watch's own heartbeat alert (threat model T9: alert on its absence).
+- `host_groups`: per-group overrides of detection thresholds, applied by `hunt` and `watch`.
+- `watch_week` fixture and the Phase 8 gate test.
+
 ## [4.0.0] - 2026-12-17
 
 "Real-world proof": every detection hunted over public recordings made by someone else

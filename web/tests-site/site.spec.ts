@@ -1,7 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const IMG = fileURLToPath(new URL("../../docs/img/", import.meta.url));
+// The catalog is generated from detections/, so count the folders rather than hard-code a number.
+const DETECTIONS = readdirSync(fileURLToPath(new URL("../../detections/", import.meta.url))).filter((d) =>
+  /^DD-\d{3}-/.test(d),
+).length;
 const DEMO = "Demo — synthetic fixture data";
 const SIMULATED = "SIMULATED — fixture replay, not lab evidence";
 
@@ -30,7 +35,7 @@ test("landing page: story, generated catalog, honest status, metadata", async ({
   for (const family of ["Kill", "Silence", "Deceive", "Erase"]) {
     await expect(page.locator("#problem h3", { hasText: family })).toHaveCount(1);
   }
-  await expect(page.locator(".catalog .det")).toHaveCount(13);
+  await expect(page.locator(".catalog .det")).toHaveCount(DETECTIONS);
   await expect(page.locator("#dd-001 h3")).toContainText("Blinded host");
   await expect(page.locator("#status")).toContainText("LAB-PENDING");
   await expect(page.locator("#status")).toContainText(SIMULATED);

@@ -4,7 +4,9 @@ Before anything touches a host, ``authorize`` requires all of:
 
 1. the host is listed in ``kingpin.allowed_hosts``, is not this machine and is not loopback;
 2. the host carries the lab marker: registry ``HKLM\\SOFTWARE\\Daredevil\\Lab = 1`` read over
-   WinRM, or the Defender device tag ``kingpin.lab_marker`` (``daredevil-lab``);
+   WinRM, or, only when ``kingpin.require_registry_marker`` is off, the Defender device tag
+   ``kingpin.lab_marker`` (``daredevil-lab``). The tag alone is not enough by default: a local
+   administrator can set a device tag from the device itself (DD-014);
 3. the technique folder exists with ``technique.yaml`` and a non-empty ``emulate.ps1`` *and*
    ``revert.ps1`` (replay techniques need ``replay.jsonl`` instead, since they change nothing).
 
@@ -137,9 +139,15 @@ def check_host(
         problems.append(f"device tag lookup failed ({type(exc).__name__}: {exc})")
     else:
         marker = settings.kingpin.lab_marker
-        if marker in tags:
+        if marker in tags and not settings.kingpin.require_registry_marker:
             return HostClearance(name, "device-tag")
-        problems.append(f"device tag {marker!r} not present")
+        if marker in tags:
+            problems.append(
+                f"device tag {marker!r} is present but kingpin.require_registry_marker is on "
+                "(a local admin can set a device tag from the device itself)"
+            )
+        else:
+            problems.append(f"device tag {marker!r} not present")
     raise GuardRefusal("missing-marker", f"{name} has no lab marker: " + "; ".join(problems))
 
 

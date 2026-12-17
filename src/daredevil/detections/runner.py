@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 
 import structlog
 
-from daredevil.config import Settings
+from daredevil.config import Settings, Suppression
 from daredevil.detections.context import DetectionContext
 from daredevil.detections.registry import Detection
 from daredevil.models import SEVERITY_ORDER, Finding
@@ -30,6 +30,7 @@ class HuntResult:
     suppressed: list[Finding] = field(default_factory=list)
     errors: dict[str, str] = field(default_factory=dict)
     detections_run: list[str] = field(default_factory=list)
+    expired_suppressions: list[str] = field(default_factory=list)
 
 
 def hunt_window(
@@ -40,8 +41,27 @@ def hunt_window(
     return end - since, end
 
 
-def _suppressed(finding: Finding, settings: Settings, ignored_hosts: set[str]) -> bool:
-    if finding.host_id in ignored_hosts:
+def active_suppressions(settings: Settings, now: datetime) -> list[Suppression]:
+    """Config suppressions that have not expired at ``now``."""
+    return [s for s in settings.suppressions if now < s.expires]
+
+
+def expired_suppressions(settings: Settings, now: datetime) -> list[str]:
+    """One line per expired suppression, so stale exceptions are visible, not silent."""
+    return [
+        f"{s.host_id} (owner {s.owner}, expired {s.expires.isoformat()}): {s.reason}"
+        for s in settings.suppressions
+        if now >= s.expires
+    ]
+
+
+def _suppressed(finding: Finding, settings: Settings, active: Sequence[Suppression]) -> bool:
+    """Suppressed by config only. Telemetry tags never suppress (DD-014 reports them)."""
+    if any(
+        s.host_id == finding.host_id.upper()
+        and (not s.detections or finding.detection_id in s.detections)
+        for s in active
+    ):
         return True
     return any(
         w.host_id in ("*", finding.host_id) and w.start <= finding.first_seen < w.end
@@ -61,7 +81,10 @@ def run_detections(
 ) -> HuntResult:
     """Run every detection in module order and collect findings inside ``[start, end)``."""
     result = HuntResult(source=source.name, simulated=source.simulated, start=start, end=end)
-    ignored = {h.host_id for h in source.hosts() if settings.ignore_tag in h.tags}
+    active = active_suppressions(settings, end)
+    result.expired_suppressions = expired_suppressions(settings, end)
+    for line in result.expired_suppressions:
+        log.warning("suppression_expired", detail=line)
     ordered = sorted(detections, key=lambda d: (MODULE_ORDER[d.modules[-1]], d.id))
     prior: list[Finding] = []
     for detection in ordered:
@@ -87,7 +110,7 @@ def run_detections(
                 continue
             if host_id is not None and finding.host_id != host_id:
                 continue
-            if _suppressed(finding, settings, ignored):
+            if _suppressed(finding, settings, active):
                 result.suppressed.append(finding)
                 continue
             prior.append(finding)

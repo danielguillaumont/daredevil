@@ -15,8 +15,9 @@ from daredevil.config import Settings, detections_dir, project_root
 from daredevil.detections.registry import load_detections
 from daredevil.kingpin import audit, lab, runner
 from daredevil.kingpin import scorecard as sc
+from daredevil.kingpin.catalog import load_technique, technique_folders
 from daredevil.kingpin.guard import GuardRefusal
-from daredevil.kingpin.runner import Alert, KingpinError, Runner
+from daredevil.kingpin.runner import Alert, KingpinError, Runner, proofs_by_technique
 from daredevil.models import EvidenceRecord
 
 T0 = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
@@ -190,15 +191,21 @@ def test_replay_technique_is_not_run_live(settings: Settings) -> None:
 
 def test_run_all_covers_every_script_technique(settings: Settings) -> None:
     executor = Executor()
-    every = {f"DD-{n:03d}": 30.0 for n in range(1, 14)}
+    every = {d.id: 30.0 for d in DETECTIONS}
     run, _, _ = make(settings, executor, every)
     records, skipped = run.run_all(HOST)
-    assert set(skipped) == {"KP-DECEIVE-WSC"}
+    proofs = proofs_by_technique(settings)
+    folders = technique_folders(project_root() / "lab" / "emulations")
+    kinds = {t: load_technique(folders[t]).kind for t in proofs}
+    replays = {t for t, kind in kinds.items() if kind == "replay"}
+    assert set(skipped) == replays == {"KP-DECEIVE-WSC", "KP-ERASE-CONTENT"}
+    by_replay = {p.detection_id for t in replays for p in proofs[t]}
     detected = {r.detection_id for r in records if r.detected}
-    assert detected == {f"DD-{n:03d}" for n in range(1, 14)} - {"DD-004"}
+    assert detected == {d.id for d in DETECTIONS} - by_replay
+    scripts = len(proofs) - len(replays)
     emulated = [c for c in executor.calls if c.startswith("emulate:")]
-    assert len(emulated) == 10
-    assert executor.calls.count("checkpoint") == executor.calls.count("restore") == 10
+    assert len(emulated) == scripts
+    assert executor.calls.count("checkpoint") == executor.calls.count("restore") == scripts
 
 
 # --- live plumbing with fake process / query runners ----------------------------------------
@@ -296,10 +303,11 @@ def _record(det: str, detected: bool, mode: Literal["lab", "simulated"] = "lab",
 
 def test_empty_lab_scorecard_is_honest() -> None:
     card = sc.build(DETECTIONS, [], {}, "lab")
-    assert (card.total, card.run, card.detected) == (13, 0, 0)
-    assert card.headline == "0 of 13 detected · 0 of 13 run in lab"
+    n = len(DETECTIONS)
+    assert (card.total, card.run, card.detected) == (n, 0, 0)
+    assert card.headline == f"0 of {n} detected · 0 of {n} run in lab"
     assert all(r.status == "not run" for r in card.rows)
-    assert "0/13 run" in sc.badge(card)
+    assert f"0/{n} run" in sc.badge(card)
 
 
 def test_lab_scorecard_ignores_simulated_records_and_keeps_latest() -> None:
@@ -316,7 +324,7 @@ def test_lab_scorecard_ignores_simulated_records_and_keeps_latest() -> None:
     assert status["DD-001"] == "not run"
     assert card.median_time_to_detect_s == 600
     assert card.last_run == T0 + timedelta(days=1)
-    assert "2/13 detected" in sc.badge(card)
+    assert f"2/{len(DETECTIONS)} detected" in sc.badge(card)
 
 
 def test_simulated_scorecard_is_labelled_everywhere() -> None:

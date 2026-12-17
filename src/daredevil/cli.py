@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import re
 import sys
 from datetime import timedelta
@@ -13,6 +14,7 @@ from typing import TYPE_CHECKING, Annotated
 import typer
 import yaml
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from daredevil import __version__
@@ -60,6 +62,10 @@ scent_app = typer.Typer(
     help="Scent: driver intelligence (LOLDrivers, MS blocklist).", no_args_is_help=True
 )
 app.add_typer(scent_app, name="scent")
+audit_app = typer.Typer(
+    help="Tamper-evident logs: Kingpin runs and the KQL Daredevil sends.", no_args_is_help=True
+)
+app.add_typer(audit_app, name="audit")
 
 console = Console()
 err_console = Console(stderr=True)
@@ -118,6 +124,69 @@ def init(
 
 
 DOCTOR_STYLE = {"ok": "green", "warn": "yellow", "fail": "red", "skip": "dim"}
+
+
+@app.command()
+def verify(
+    write: Annotated[
+        bool, typer.Option("--write", help="Rewrite the manifest from the current content.")
+    ] = False,
+) -> None:
+    """Check detection content against detections/MANIFEST.sha256 (a changed rule shows)."""
+    from daredevil import integrity
+
+    settings = load_settings()
+    if write:
+        console.print(f"wrote {integrity.write(settings)}")
+        return
+    report = integrity.check(settings)
+    if report.missing_manifest:
+        err_console.print("[red]no manifest[/]: run `daredevil verify --write` and commit it")
+        raise typer.Exit(1)
+    for label, paths in (
+        ("changed", report.changed),
+        ("not in manifest", report.added),
+        ("missing", report.removed),
+    ):
+        for path in paths:
+            err_console.print(f"[red]{label}[/] {path}")
+    if not report.ok:
+        raise typer.Exit(1)
+    console.print("[green]content matches the manifest[/]")
+
+
+@audit_app.command("verify")
+def audit_verify(
+    paths: Annotated[
+        list[Path] | None,
+        typer.Argument(help="Logs to check. Default: the Kingpin audit log and the query log."),
+    ] = None,
+) -> None:
+    """Walk each log's hash chain and report the first removed or edited line."""
+    from daredevil import audit
+    from daredevil.config import resolve_path
+
+    settings = load_settings()
+    targets = paths or [
+        resolve_path(settings.kingpin.audit_log, "kingpin/audit.jsonl"),
+        resolve_path(settings.audit.query_log, "audit/queries.jsonl"),
+    ]
+    broken = False
+    for path in targets:
+        report = audit.verify(path)
+        if not path.is_file():
+            console.print(f"[dim]{path}: no log yet[/]")
+        elif report.ok:
+            console.print(
+                f"[green]{path}: chain intact[/] ({report.chained} chained, "
+                f"{report.legacy} legacy line(s)); head {report.head[:16]}"
+            )
+        else:
+            broken = True
+            for problem in report.problems:
+                err_console.print(f"[red]{path}: {problem}[/]")
+    if broken:
+        raise typer.Exit(1)
 
 
 @app.command()
@@ -556,6 +625,10 @@ def render_hunt(result: HuntResult) -> None:
         console.print(f"[dim]{SIMULATED_LABEL}[/]")
     for det_id, error in result.errors.items():
         err_console.print(f"[red]error[/] {det_id}: {error}")
+    for line in result.expired_suppressions:
+        err_console.print(f"[yellow]expired suppression, no longer applied[/] {escape(line)}")
+    if result.suppressed:
+        console.print(f"[dim]{len(result.suppressed)} finding(s) suppressed by config.[/]")
     if not result.findings:
         console.print("[green]No findings.[/] Every sense is where its baseline says it should be.")
         return
@@ -722,16 +795,31 @@ def serve(
     """Serve the Radar API (and the built web UI). Offline demo data unless told otherwise."""
     import uvicorn
 
-    from daredevil.radar.api import allowed_hosts_for, create_app, default_offline
+    from daredevil.radar.api import (
+        TokenError,
+        allowed_hosts_for,
+        create_app,
+        default_offline,
+        require_token,
+    )
 
     settings = load_settings()
+    try:
+        token = require_token(
+            host, os.environ.get(settings.api.token_env) or None, settings.api.min_token_chars
+        )
+    except TokenError as exc:
+        err_console.print(f"[red]refusing to serve:[/] {exc}")
+        raise typer.Exit(2) from exc
     if offline is None and not settings.live.workspace_id:
         offline = default_offline(settings)
     console.print(
         f"Radar on http://{host}:{port}  "
         f"([yellow]{'offline: ' + str(offline) if offline else 'live workspace'}[/])"
     )
-    radar = create_app(settings, offline, allowed_hosts=allowed_hosts_for(host))
+    if token:
+        console.print(f"API token required. Browser sign-in: http://{host}:{port}/auth?t=<token>")
+    radar = create_app(settings, offline, allowed_hosts=allowed_hosts_for(host), token=token)
     uvicorn.run(radar, host=host, port=port, log_level="warning")
 
 
@@ -763,6 +851,8 @@ def hunt(
             "findings": [f.model_dump(mode="json") for f in result.findings],
             "cases": [case_json(c) for c in cases],
             "errors": result.errors,
+            "suppressed": [f.model_dump(mode="json") for f in result.suppressed],
+            "expired_suppressions": result.expired_suppressions,
         }
         console.print_json(json.dumps(payload))
     else:

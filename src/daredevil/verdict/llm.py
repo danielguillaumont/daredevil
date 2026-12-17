@@ -35,6 +35,7 @@ from daredevil.models import CaseFile, CaseFileSense
 from daredevil.radar.state import SENSES, RadarSnapshot
 from daredevil.sources.base import TelemetrySource
 from daredevil.verdict import casefile as cf
+from daredevil.verdict.kqlscope import ScopeError, check_host_scope
 
 log = structlog.get_logger(__name__)
 
@@ -139,7 +140,9 @@ RUN_KQL_TOOL = _tool(
     "run_kql",
     "Run one read-only KQL query against the Log Analytics workspace. The time range is fixed "
     "to 24 hours before the case until one hour after it. At most 100 rows come back. Control "
-    "commands (starting with '.'), ingestion and external data are refused.",
+    "commands (starting with '.'), ingestion and external data are refused. The query must be "
+    "bound to the case host: start with `<Table> | where <Computer|DeviceName|HostName> == "
+    "\"<host>\"`, one table, no union, join, let or 'or' in that filter.",
     {"query": {"type": "string"}},
 )
 
@@ -238,6 +241,10 @@ class Tools:
             return json.dumps(clip(rows, self.field_limit), default=str)
         if name == "run_kql" and self.live:
             query = check_read_only(str(args.get("query", "")))
+            try:
+                check_host_scope(query, host)
+            except ScopeError as exc:
+                raise ToolError(f"refused: {exc}") from exc
             runner = self.source.runner  # type: ignore[attr-defined]
             rows = runner.run(
                 query, case.first_seen - timedelta(hours=24), case.last_seen + timedelta(hours=1)

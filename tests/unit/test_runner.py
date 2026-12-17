@@ -55,15 +55,50 @@ def test_hunt_window_defaults_to_source_end(fixture_dir: Path) -> None:
 def test_runner_filters_window_host_and_suppressions(fixture_dir: Path, det_dir: Path) -> None:
     src = FixtureSource(fixture_dir)
     dets = load_detections(det_dir)
-    result = run_detections(src, Settings(), dets, END - timedelta(hours=2), END)
-    # The 00:00 event is outside the window; LAB-02 is tagged daredevil-ignore.
+    # LAB-02 carries the daredevil-ignore tag in telemetry: that suppresses nothing (DD-014).
+    tagged = run_detections(src, Settings(), dets, END - timedelta(hours=2), END)
+    assert sorted(f.host_id for f in tagged.findings) == ["WIN11-LAB-01", "WIN11-LAB-02"]
+    assert tagged.suppressed == []
+
+    suppress = Settings(
+        suppressions=[
+            {
+                "host_id": "win11-lab-02",
+                "owner": "dan",
+                "reason": "rebuild",
+                "expires": END + timedelta(hours=1),
+            },
+            {"host_id": "WIN11-LAB-01", "owner": "dan", "reason": "old", "expires": T0},
+        ]
+    )
+    result = run_detections(src, suppress, dets, END - timedelta(hours=2), END)
+    # The 00:00 event is outside the window; LAB-02 is suppressed in config until END + 1h.
     assert [(f.host_id, f.first_seen.hour) for f in result.findings] == [("WIN11-LAB-01", 3)]
     assert [f.host_id for f in result.suppressed] == ["WIN11-LAB-02"]
     assert result.detections_run == ["DD-900"]
     assert result.simulated is True
+    assert len(result.expired_suppressions) == 1
+    assert "WIN11-LAB-01 (owner dan" in result.expired_suppressions[0]
+
+    after = run_detections(src, suppress, dets, END - timedelta(hours=2), END + timedelta(hours=2))
+    assert after.suppressed == []
+    assert len(after.expired_suppressions) == 2
+
+    scoped = Settings(
+        suppressions=[
+            {
+                "host_id": "WIN11-LAB-02",
+                "owner": "dan",
+                "reason": "only DD-999",
+                "expires": END + timedelta(days=1),
+                "detections": ["DD-999"],
+            }
+        ]
+    )
+    assert run_detections(src, scoped, dets, END - timedelta(hours=2), END).suppressed == []
 
     only_02 = run_detections(src, Settings(), dets, T0, END, host_id="WIN11-LAB-02")
-    assert only_02.findings == []
+    assert [f.host_id for f in only_02.findings] == ["WIN11-LAB-02"]
 
     maint = Settings(
         maintenance_windows=[
@@ -72,6 +107,13 @@ def test_runner_filters_window_host_and_suppressions(fixture_dir: Path, det_dir:
     )
     windowed = run_detections(src, maint, dets, T0, END)
     assert [f.first_seen.hour for f in windowed.findings] == [0]
+
+
+def test_suppression_needs_one_host_owner_and_reason() -> None:
+    with pytest.raises(ValueError, match="one host"):
+        Settings(suppressions=[{"host_id": "*", "owner": "a", "reason": "b", "expires": END}])
+    with pytest.raises(ValueError, match="owner"):
+        Settings(suppressions=[{"host_id": "H", "owner": "", "reason": "b", "expires": END}])
 
 
 def test_runner_captures_or_raises_errors(fixture_dir: Path, det_dir: Path) -> None:
@@ -115,7 +157,7 @@ def test_cli_hunt_and_validate(
     runner = CliRunner()
     table = runner.invoke(app, ["hunt", "--offline", str(fixture_dir), "--since", "4h"])
     assert table.exit_code == 0, table.output
-    assert "2 finding" in table.output
+    assert "3 finding" in table.output
     assert "SIMULATED" in table.output
 
     raw = runner.invoke(app, ["hunt", "--offline", str(fixture_dir), "--json"])

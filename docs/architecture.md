@@ -143,7 +143,7 @@ Live code paths sit behind `LogAnalyticsSource` and are tested only with `DAREDE
 | `src/daredevil/sources/` | Telemetry sources (fixture, Log Analytics), KQL builders, host identity |
 | `src/daredevil/senses/` | Heartbeat, Echolocation, Tripwire, Scent |
 | `src/daredevil/detections/` | Registry (schema-checked `detection.yaml`), runner, context |
-| `detections/DD-*/` | The 13 detections ([catalog](detections.md)) |
+| `detections/DD-*/` | The detections ([catalog](detections.md)) |
 | `src/daredevil/correlate.py` | Findings → cases |
 | `src/daredevil/radar/` | Frames, API, text view |
 | `src/daredevil/verdict/` | Case files |

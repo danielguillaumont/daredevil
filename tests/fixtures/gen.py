@@ -1641,6 +1641,179 @@ def normal_48h(world: World) -> Scenario:
     )
 
 
+# --------------------------------------------------------------------------- v2: watch the watcher
+
+TAGGING_KEY = (
+    r"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows Advanced Threat Protection"
+    r"\DeviceTagging"
+)
+
+
+def tag_write(host_id: str, t: datetime, value: str, process: str) -> dict[str, Any]:
+    return ev(
+        t,
+        host_id,
+        "DeviceRegistryEvents",
+        ActionType="RegistryValueSet",
+        RegistryKey=TAGGING_KEY,
+        RegistryValueName="Group",
+        RegistryValueData=value,
+        PreviousRegistryValueData="",
+        InitiatingProcessFileName=process,
+        InitiatingProcessAccountName="labadmin",
+    )
+
+
+@scenario
+def ignore_tag_self(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    profile = next(p for p in world.profiles if p.host_id == host)
+    t0 = at(DAY, "13:20", 41)
+    tagged = []
+    for hour in range(14, 24):
+        row = device_info(profile, at(DAY, f"{hour:02d}:04", 12))
+        row["fields"]["DeviceManualTags"] = ["daredevil-lab", "daredevil-ignore"]
+        tagged.append(row)
+    return Scenario(
+        name="ignore_tag_self",
+        description="A local admin on WIN11-LAB-02 sets the Defender device tag to "
+        "daredevil-ignore through the DeviceTagging registry value (KP-DECEIVE-TAG). From the "
+        "next inventory row on, the host carries the tag. Daredevil v1 would have stopped "
+        "watching it; v2 raises DD-014 and keeps watching.",
+        expect=[{"detection": "DD-014", "host": host}],
+        events=[tag_write(host, t0, "daredevil-ignore", "reg.exe"), *tagged],
+    )
+
+
+@scenario
+def device_tag_routine(world: World) -> Scenario:
+    host = "WIN11-LAB-01"
+    t0 = at(DAY, "09:12", 5)
+    return Scenario(
+        name="device_tag_routine",
+        description="Intune sets an ordinary Defender device tag (finance-laptops) on "
+        "WIN11-LAB-01 through the DeviceTagging registry value.",
+        expect_absent=["*"],
+        events=[
+            tag_write(
+                host, t0, "finance-laptops", "Microsoft.Management.Services.IntuneWindowsAgent.exe"
+            )
+        ],
+    )
+
+
+AZURE = "AZURE"
+WORKSPACE_ID = (
+    "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-daredevil-lab"
+    "/providers/Microsoft.OperationalInsights/workspaces/law-daredevil-lab"
+)
+
+
+def sentinel_audit(
+    t: datetime, rule: str, operation: str, caller: str, enabled: bool | None = None
+) -> dict[str, Any]:
+    props: dict[str, Any] = {"CallerName": caller, "CallerIpAddress": "203.0.113.50"}
+    if enabled is not None:
+        props["UpdatedResourceState"] = {"properties": {"displayName": rule, "enabled": enabled}}
+    return ev(
+        t,
+        AZURE,
+        "SentinelAudit",
+        OperationName=operation,
+        SentinelResourceType="Analytic Rule",
+        SentinelResourceName=rule,
+        Status="Success",
+        ExtendedProperties=props,
+    )
+
+
+def azure_activity(t: datetime, operation: str, resource_id: str, caller: str) -> dict[str, Any]:
+    return ev(
+        t,
+        AZURE,
+        "AzureActivity",
+        OperationNameValue=operation,
+        _ResourceId=resource_id,
+        Caller=caller,
+        CallerIpAddress="203.0.113.50",
+        ActivityStatusValue="Success",
+    )
+
+
+@scenario
+def content_tamper(world: World) -> Scenario:
+    t0 = at(DAY, "14:31", 7)
+    rg = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-daredevil-lab"
+    who = "mallory@lab.daredevil.local"
+    return Scenario(
+        name="content_tamper",
+        description="Half an hour after a host was blinded, a stolen admin account switches "
+        "off the Daredevil DD-001 analytics rule, deletes the Daredevil data collection rule "
+        "and rewrites the driver watchlist (KP-ERASE-CONTENT replay).",
+        expect=[
+            {
+                "detection": "DD-015",
+                "host": "AZURE:Daredevil DD-001 Blinded host",
+                "min_severity": "high",
+            },
+            {
+                "detection": "DD-015",
+                "host": "AZURE:dcr-daredevil-windows-events",
+                "min_severity": "high",
+            },
+            {"detection": "DD-015", "host": "AZURE:DaredevilDriverIntel"},
+        ],
+        events=[
+            sentinel_audit(
+                t0, "Daredevil DD-001 Blinded host", "Create or update analytics rule", who, False
+            ),
+            azure_activity(
+                t0 + timedelta(minutes=2),
+                "MICROSOFT.INSIGHTS/DATACOLLECTIONRULES/DELETE",
+                f"{rg}/providers/Microsoft.Insights/dataCollectionRules/dcr-daredevil-windows-events",
+                who,
+            ),
+            azure_activity(
+                t0 + timedelta(minutes=3),
+                "MICROSOFT.SECURITYINSIGHTS/WATCHLISTS/WRITE",
+                f"{WORKSPACE_ID}/providers/Microsoft.SecurityInsights/watchlists/DaredevilDriverIntel",
+                who,
+            ),
+        ],
+    )
+
+
+@scenario
+def content_redeploy(world: World) -> Scenario:
+    t0 = at(DAY, "10:00", 2)
+    who = "daniel@lab.daredevil.local"
+    return Scenario(
+        name="content_redeploy",
+        description="Daredevil's analytics rules are re-deployed and stay enabled; an "
+        "unrelated vendor rule is switched off.",
+        expect_absent=["*"],
+        events=[
+            sentinel_audit(
+                t0 + timedelta(seconds=i),
+                f"Daredevil DD-00{i + 1} rule",
+                "Create or update analytics rule",
+                who,
+                True,
+            )
+            for i in range(3)
+        ]
+        + [
+            sentinel_audit(
+                t0 + timedelta(minutes=5),
+                "Vendor brute force rule",
+                "Create or update analytics rule",
+                who,
+                False,
+            )
+        ],
+    )
+
+
 # --------------------------------------------------------------------------- writer
 
 
@@ -1713,7 +1886,7 @@ def write_scenario(out: Path, sc: Scenario) -> None:
 # Replay techniques (ADR 0003): Kingpin injects these rows instead of touching a host. They are
 # the scenario's own events, re-based to offsets from the first one and with the host left out,
 # so the replay and the offline proof can never drift apart.
-REPLAYS = {"KP-DECEIVE-WSC": "wsc_fake"}
+REPLAYS = {"KP-DECEIVE-WSC": "wsc_fake", "KP-ERASE-CONTENT": "content_tamper"}
 EMULATIONS = HERE.parent.parent / "lab" / "emulations"
 
 

@@ -1,9 +1,9 @@
 {
   "mode": "simulated",
   "label": "SIMULATED — fixture replay, not lab evidence",
-  "total": 13,
-  "run": 13,
-  "detected": 13,
+  "total": 15,
+  "run": 15,
+  "detected": 15,
   "median_time_to_detect_s": null,
   "last_run": null,
   "rows": [
@@ -146,6 +146,28 @@
       "status": "detected",
       "time_to_detect_s": null,
       "run_id": "sim-dns_sinkhole",
+      "host": "WIN11-LAB-02",
+      "last_run": null,
+      "reverted": true
+    },
+    {
+      "detection_id": "DD-014",
+      "title": "Daredevil control tag set on a host",
+      "technique_id": "KP-DECEIVE-TAG",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-ignore_tag_self",
+      "host": "WIN11-LAB-02",
+      "last_run": null,
+      "reverted": true
+    },
+    {
+      "detection_id": "DD-015",
+      "title": "Daredevil content or collection tampered",
+      "technique_id": "KP-ERASE-CONTENT",
+      "status": "detected",
+      "time_to_detect_s": null,
+      "run_id": "sim-content_tamper",
       "host": "WIN11-LAB-02",
       "last_run": null,
       "reverted": true

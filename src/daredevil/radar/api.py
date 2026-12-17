@@ -6,19 +6,24 @@ through ``LogAnalyticsSource``. Everything here is read-only: there are no POST 
 Verdict only *recommends* containment.
 
 The built web UI (``web/dist``) is served at ``/`` when present.
+
+With a token (required when bound off loopback, ``require_token``), every ``/api/`` route but
+``/api/health`` needs ``Authorization: Bearer <token>`` or the cookie that ``/auth?t=<token>``
+sets for a browser.
 """
 
 from __future__ import annotations
 
+import hmac
 import json
 import threading
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -100,6 +105,35 @@ class RadarService:
 
 
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
+LOOPBACK_BINDS = frozenset({"127.0.0.1", "localhost", "::1"})
+TOKEN_COOKIE = "daredevil_token"  # noqa: S105 - a cookie name, not a secret
+OPEN_PATHS = frozenset({"/api/health", "/auth"})
+
+
+class TokenError(ValueError):
+    """The API token is missing or too weak for the bind address."""
+
+
+def require_token(bind: str, token: str | None, min_chars: int) -> str | None:
+    """The token to enforce. Off loopback one is mandatory (threat model T4).
+
+    On loopback a token is optional; when given it is enforced there too.
+    """
+    if token is not None and len(token) < min_chars:
+        raise TokenError(f"the API token must be at least {min_chars} characters")
+    if bind not in LOOPBACK_BINDS and token is None:
+        raise TokenError(
+            f"binding to {bind} exposes the blind-spot map of every host: set an API token "
+            "(DAREDEVIL_API_TOKEN, at least 32 random characters) or bind to 127.0.0.1"
+        )
+    return token
+
+
+def _presented(request: Request) -> str:
+    header = request.headers.get("authorization", "")
+    if header.lower().startswith("bearer "):
+        return header[7:].strip()
+    return request.cookies.get(TOKEN_COOKIE, "")
 
 
 def allowed_hosts_for(bind: str) -> tuple[str, ...]:
@@ -116,6 +150,7 @@ def create_app(
     service: RadarService | None = None,
     static_dir: Path | None = None,
     allowed_hosts: Sequence[str] = LOCAL_HOSTS,
+    token: str | None = None,
 ) -> FastAPI:
     svc = service or RadarService(settings, offline)
     app = FastAPI(
@@ -126,6 +161,41 @@ def create_app(
     # A web page on another site can't reach this API through DNS rebinding: the Host header
     # must name this machine.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(allowed_hosts))
+
+    if token is not None:
+        expected = token.encode("utf-8")
+
+        @app.middleware("http")
+        async def bearer_auth(
+            request: Request, call_next: Callable[[Request], Awaitable[Response]]
+        ) -> Response:
+            path = request.url.path
+            if path.startswith("/api/") and path not in OPEN_PATHS:
+                given = _presented(request).encode("utf-8")
+                if not hmac.compare_digest(given, expected):
+                    return JSONResponse(
+                        {"detail": "missing or wrong API token"},
+                        status_code=401,
+                        headers={"WWW-Authenticate": "Bearer"},
+                    )
+            return await call_next(request)
+
+        @app.get("/auth", include_in_schema=False)
+        def auth(t: str = "") -> Response:
+            """Browser sign-in: /auth?t=TOKEN sets an HttpOnly cookie, then opens the Radar."""
+            if not hmac.compare_digest(t.encode("utf-8"), expected):
+                return JSONResponse({"detail": "wrong API token"}, status_code=401)
+            response = RedirectResponse("/", status_code=303)
+            # The cookie carries the server's own token, never the request's text.
+            response.set_cookie(
+                TOKEN_COOKIE,
+                token,
+                httponly=True,
+                samesite="strict",
+                secure=False,
+                max_age=12 * 3600,
+            )
+            return response
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

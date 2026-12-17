@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from daredevil import audit as chained
 from daredevil.config import Settings, project_root
 from daredevil.kingpin import audit, guard
 from daredevil.kingpin.guard import GuardRefusal, authorize, check_host, check_technique
@@ -136,9 +137,21 @@ def test_registry_marker_clears(settings: Settings) -> None:
     assert cleared.marker == "registry"
 
 
-def test_device_tag_clears_when_registry_is_unreachable(settings: Settings) -> None:
+def test_device_tag_alone_is_refused_by_default(settings: Settings) -> None:
     probe = Probe(registry=ConnectionError("down"), tags=frozenset({"daredevil-lab"}))
-    cleared = check_host("WIN11-LAB-02.lab.example", settings, probe, this_machine=NOT_ME)
+    assert settings.kingpin.require_registry_marker is True
+    with pytest.raises(GuardRefusal) as err:
+        check_host("WIN11-LAB-02.lab.example", settings, probe, this_machine=NOT_ME)
+    assert err.value.code == "missing-marker"
+    assert "require_registry_marker is on" in str(err.value)
+
+
+def test_device_tag_clears_when_registry_marker_is_not_required(settings: Settings) -> None:
+    relaxed = settings.model_copy(
+        update={"kingpin": settings.kingpin.model_copy(update={"require_registry_marker": False})}
+    )
+    probe = Probe(registry=ConnectionError("down"), tags=frozenset({"daredevil-lab"}))
+    cleared = check_host("WIN11-LAB-02.lab.example", relaxed, probe, this_machine=NOT_ME)
     assert cleared.host == "WIN11-LAB-02"
     assert cleared.marker == "device-tag"
 
@@ -257,13 +270,13 @@ def test_there_is_no_bypass() -> None:
 
 def test_operator_falls_back_to_os_user(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("DAREDEVIL_OPERATOR", raising=False)
-    monkeypatch.setattr(audit.getpass, "getuser", lambda: "labadmin")
+    monkeypatch.setattr(chained.getpass, "getuser", lambda: "labadmin")
     assert audit.current_operator() == "labadmin"
 
     def boom() -> str:
         raise OSError("no user")
 
-    monkeypatch.setattr(audit.getpass, "getuser", boom)
+    monkeypatch.setattr(chained.getpass, "getuser", boom)
     assert audit.current_operator() == "unknown"
 
 

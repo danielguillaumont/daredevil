@@ -41,11 +41,13 @@ def test_api_responses_for_the_demo_day(exported: Path) -> None:
 def test_catalog_and_status_come_from_the_repo(exported: Path) -> None:
     catalog = load(exported / "site" / "catalog.json")
     assert isinstance(catalog, list)
-    assert [d["id"] for d in catalog] == [f"DD-{i:03d}" for i in range(1, 14)]
+    ids = [d["id"] for d in catalog]
+    assert ids == sorted(ids)
+    assert ids[:13] == [f"DD-{i:03d}" for i in range(1, 14)]
     dd001 = catalog[0]
     assert dd001["attack"][0] == {"id": "T1685", "name": dd001["attack"][0]["name"]}
     assert dd001["url"].endswith("/tree/main/detections/DD-001-blinded-host")
     status = load(exported / "site" / "status.json")
     assert isinstance(status, dict)
-    assert status["lab"] == {"total": 13, "run": 0, "detected": 0}
+    assert status["lab"] == {"total": len(ids), "run": 0, "detected": 0}
     assert status["simulated_label"].startswith("SIMULATED")

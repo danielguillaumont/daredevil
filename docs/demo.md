@@ -66,7 +66,7 @@ fast to talk over. To step by hand, click the timeline (that pauses it) and use 
 | 1:00 | Tab 3 (14:15): DD-003 at 14:02 in the Detections list, LAB-02 on alert | "This is a replay of what Kingpin's KP-SILENCE-WFP emulation does to LAB-02: it adds WFP block filters for the Defender processes, the way EDRSilencer does. The sensor keeps running but can't phone home. Tripwire catches the filter being added: Security event 5447." |
 | 1:20 | Tab 4 (14:45): LAB-02 pulses red, only its EDR segment is red | "Two full 15-minute windows later, Echolocation confirms it: the EDR is silent while the event log, Sysmon, network, DNS and identity all still see the host working. Same silence as the laptop, opposite meaning. That's DD-001, critical." |
 | 1:50 | Tab 4: click **Open case**, the Verdict case file | "Verdict writes the case file: the timeline, which senses disagreed, ATT&CK T1685, and containment. Look at the containment: isolate at the network layer and revoke the identity's sessions, *not* MDE device isolation, because the agent can't hear the command. Verdict only recommends; its tools are read-only. This one is the rule-based builder; with an API key, a model writes it under the same limits." |
-| 2:20 | `docs/scorecard.md` on GitHub | "Every detection has a reversible lab emulation written for it, with a revert script. None has run yet: the lab scorecard says 0 of 13 because the lab isn't built. The 13 of 13 you saw is fixture replay, and it's labelled SIMULATED everywhere." |
+| 2:20 | `docs/scorecard.md` on GitHub | "Every detection has a reversible lab emulation written for it, with a revert script. None has run yet: the lab scorecard says 0 of 15 because the lab isn't built. The 15 of 15 you saw is fixture replay, and it's labelled SIMULATED everywhere." |
 | 2:40 | [`detections/DD-001-blinded-host/`](../detections/DD-001-blinded-host/) on GitHub | "Each detection ships as Sentinel KQL, Sigma where the logic fits, a Python reference implementation tested against true- and false-positive scenarios, and its Kingpin emulation. Questions?" |
 
 ## If the UI fails (30-second fallback)
@@ -103,8 +103,8 @@ in the real lab is still pending.
 **"What's real here and what's simulated?"**
 Real: the code, the KQL, the Sigma rules (validated with pySigma), the tests, the Kingpin
 guard, and the emulation scripts (checked with PSScriptAnalyzer and mocked Pester tests).
-Simulated: all the telemetry in this demo (generated fixtures) and the 13 of 13. Not done
-yet: no detection has run in the lab (0 of 13), no KQL has run in Sentinel, and Verdict has
+Simulated: all the telemetry in this demo (generated fixtures) and the 15 of 15. Not done
+yet: no detection has run in the lab (0 of 15), no KQL has run in Sentinel, and Verdict has
 never called a real model.
 
 **Also:**

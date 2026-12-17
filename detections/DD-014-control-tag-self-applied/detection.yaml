@@ -1,0 +1,40 @@
+id: DD-014
+name: Daredevil control tag set on a host
+family: deceive
+module: tripwire
+severity: high
+attack: [T1685, T1112]
+status: experimental
+description: >
+  A host gained a Daredevil control tag (daredevil-ignore, or the Kingpin lab marker) in its
+  Defender device tags, or a process on the host wrote that tag through the DeviceTagging
+  registry value. A local administrator can tag a device from the device itself, so a tag must
+  never decide what Daredevil watches. Since v2 the tag suppresses nothing; this detection
+  reports it instead.
+data_sources:
+  - DeviceRegistryEvents (HKLM\SOFTWARE\Policies\Microsoft\Windows Advanced Threat Protection\DeviceTagging, value Group; MDE P2)
+  - Event (Microsoft-Windows-Sysmon/Operational 13, same key)
+  - DeviceInfo (DeviceManualTags, DeviceDynamicTags)
+requires: [mde-p2]
+queries:
+  sentinel: sentinel.kql
+  defender: defender.kql
+  sigma: sigma.yml
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT1H
+  period: P1D
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: Intune or GPO sets an ordinary device tag (not a Daredevil control tag)
+    scenario: device_tag_routine
+  - description: Lab hosts that carried the lab marker all week (set from the portal)
+    scenario: baseline
+tests:
+  true_positive: [ignore_tag_self]
+references:
+  - https://learn.microsoft.com/en-us/defender-endpoint/machine-tags
+  - https://attack.mitre.org/techniques/T1685/
+  - https://attack.mitre.org/techniques/T1112/

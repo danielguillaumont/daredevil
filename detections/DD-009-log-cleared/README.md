@@ -38,8 +38,9 @@ admin rights is covering tracks. The silence afterwards is what DD-002 and DD-01
 | Security log archived automatically when full | That is 1105, not 1102 | `log_rollover` |
 
 Known residual false positives: admins clearing logs on lab, build or kiosk machines, and
-imaging or sysprep workflows. Suppress those by host (`daredevil-ignore` tag) rather than
-by user.
+imaging or sysprep workflows. Suppress those by host in config (`suppressions:` with an
+owner, a reason and an expiry) rather than by user. A device tag can't suppress: the host
+could set it itself (DD-014).
 
 ## Triage
 

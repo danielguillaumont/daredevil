@@ -2,7 +2,7 @@
 
 Built only from evidence that real Kingpin runs on the lab VMs wrote to [`docs/evidence/`](evidence/). A detection nobody has run in the lab is "not run", never assumed. The fixture replay is [scorecard-simulated.md](scorecard-simulated.md).
 
-**0 of 13 detected · 0 of 13 run in lab**  
+**0 of 15 detected · 0 of 15 run in lab**  
 Median time to detect: —  
 Last run: never
 
@@ -21,5 +21,7 @@ Last run: never
 | DD-011 Sysmon tampering | KP-ERASE-SYSMON | ⏳ not run | — | — |
 | DD-012 Event channel or ETW provider went quiet | KP-ERASE-ETW | ⏳ not run | — | — |
 | DD-013 EDR cloud domains sinkholed | KP-SILENCE-DNS | ⏳ not run | — | — |
+| DD-014 Daredevil control tag set on a host | KP-DECEIVE-TAG | ⏳ not run | — | — |
+| DD-015 Daredevil content or collection tampered | KP-ERASE-CONTENT | ⏳ not run | — | — |
 
 Regenerate with `uv run daredevil kingpin scorecard`.

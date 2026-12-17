@@ -1,0 +1,39 @@
+// DD-015 Daredevil content or collection tampered
+// Sentinel scheduled rule: every 15 minutes over 1 hour. Mirrors reference.py.
+// Needs Sentinel auditing and health monitoring turned on (SentinelAudit) and the Azure
+// Activity connector (AzureActivity).
+let Prefix = "Daredevil";                                  // tamper.content_prefix
+let Dcrs = dynamic(["dcr-daredevil-windows-events"]);      // tamper.dcr_names
+let Approved = dynamic([]);                                // tamper.approved_callers
+// (a) A Daredevil analytics rule deleted or switched off.
+// VERIFY-IN-LAB: OperationName wording and the UpdatedResourceState layout.
+let rules = SentinelAudit
+    | where TimeGenerated > ago(1h)
+    | where SentinelResourceType in~ ("Analytic Rule", "Analytics Rule")
+    | where SentinelResourceName startswith Prefix and Status =~ "Success"
+    | extend Caller = tostring(ExtendedProperties.CallerName),
+        Enabled = tobool(parse_json(tostring(ExtendedProperties.UpdatedResourceState)).properties.enabled)
+    | where Caller !in~ (Approved)
+    | extend What = case(OperationName has "delete", "analytics rule deleted",
+        Enabled == false, "analytics rule disabled", "")
+    | where isnotempty(What)
+    | project TimeGenerated, Resource = SentinelResourceName, What, Caller,
+        Severity = "High", Confidence = 0.9;
+// (b) A Daredevil DCR or watchlist written or deleted.
+let collection = AzureActivity
+    | where TimeGenerated > ago(1h)
+    | where ActivityStatusValue in~ ("Success", "Succeeded")
+    | extend Op = toupper(OperationNameValue), Name = tostring(split(_ResourceId, "/")[-1])
+    | where (Op has "MICROSOFT.INSIGHTS/DATACOLLECTIONRULES/" and Name in~ (Dcrs))
+        or (Op has "/WATCHLISTS/" and Name startswith Prefix)
+    | where Caller !in~ (Approved)
+    | extend Kind = iff(Op has "DATACOLLECTIONRULES", "data collection rule", "watchlist"),
+        Deleted = Op endswith "/DELETE"
+    | where Deleted or Op endswith "/WRITE"
+    | project TimeGenerated, Resource = Name,
+        What = strcat(Kind, iff(Deleted, " deleted", " rewritten")), Caller,
+        Severity = iff(Deleted, "High", "Medium"), Confidence = iff(Deleted, 0.9, 0.7);
+union rules, collection
+| extend Resource = strcat("AZURE:", Resource),
+    Summary = strcat(What, ": ", Resource, " by ", iff(isempty(Caller), "unknown caller", Caller))
+| project TimeGenerated, Resource, Severity, Confidence, Caller, Summary

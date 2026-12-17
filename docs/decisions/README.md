@@ -12,8 +12,9 @@ Short records of decisions that shape Daredevil. Format: context, decision, cons
 | [0006](0006-license.md) | Apache-2.0 |
 | [0007](0007-verdict-model.md) | Verdict model is configurable; offline fixture by default |
 | [0008](0008-heartbeat-baseline.md) | Heartbeat: weekday/weekend slots, sparse-slot floor, guard band, live-host check |
-| [0009](0009-kingpin-guard.md) | Kingpin guard: two layers, either marker, no bypass, audited refusals |
+| [0009](0009-kingpin-guard.md) | Kingpin guard: two layers, either marker (registry marker required since 0014), no bypass, audited refusals |
 | [0010](0010-attack-v20.md) | Current ATT&CK (v20.1) IDs; translated to v16 for Sentinel |
 | [0011](0011-host-identity.md) | Host identity: time-bound IP claims with confidence; Echolocation uses ≥ 0.8 |
 | [0012](0012-verdict-loop.md) | Verdict: manual read-only tool loop, structured output, rule-based offline case file |
 | [0013](0013-project-site.md) | Project site: a second Vite build of `web/`, fed by exported fixture data |
+| [0014](0014-watch-the-watcher.md) | Watch the watcher: config-only suppressions, registry marker required, DD-014/DD-015, hash-chained logs, content manifest, API token, host-scoped `run_kql` |

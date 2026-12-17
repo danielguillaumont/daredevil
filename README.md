@@ -83,7 +83,7 @@ flowchart LR
 | Module | Question it answers | Status |
 |---|---|---|
 | **Heartbeat** | Has one of a host's sources gone quieter than its own baseline while the others carry on? | ✅ DD-002 (per sense), DD-012 (per channel) |
-| **Tripwire** | Did someone touch the controls used to blind sensors? | ✅ DD-003, DD-004, DD-005, DD-006, DD-008, DD-009, DD-010, DD-011, DD-013 |
+| **Tripwire** | Did someone touch the controls used to blind sensors, or Daredevil itself? | ✅ DD-003, DD-004, DD-005, DD-006, DD-008, DD-009, DD-010, DD-011, DD-013, DD-014, DD-015 |
 | **Echolocation** | Is the host still active on network/DNS/identity while its EDR is silent? (flagship) | ✅ DD-001 |
 | **Scent** | Is a known EDR killer or vulnerable driver on the box? | ✅ DD-007 (LOLDrivers + Microsoft blocklist snapshot) |
 | **Kingpin** | Safe, reversible lab emulation that proves each detection | guard + 11 techniques (1 replay) |
@@ -110,6 +110,8 @@ uv run daredevil export sigma                                # pySigma-validated
 uv run daredevil hosts --demo                                # text Radar: one laptop asleep, one host blinded
 uv run daredevil verdict --demo                              # case file: senses, timeline, containment via network/identity
 uv run daredevil doctor
+uv run daredevil verify                                     # detection content matches its manifest
+uv run daredevil audit verify                               # Kingpin and query logs: hash chain intact
 
 npm.cmd --prefix web ci                                      # once: build the Radar view
 npm.cmd --prefix web run build
@@ -172,6 +174,8 @@ pySigma.
 | [DD-011](detections/DD-011-sysmon-tampering/README.md) | Unknown Sysmon configuration or Sysmon stopped | erase | T1685 | ✅ | — | ✅ (subset) |
 | [DD-012](detections/DD-012-channel-silenced/README.md) | One event channel far below its own baseline while other channels on the host keep logging | erase | T1685, T1685.001 | ✅ | — | — (absence, not an event) |
 | [DD-013](detections/DD-013-edr-dns-tampering/README.md) | EDR cloud domains sinkholed, or vanishing from DNS after a hosts edit | silence | T1685 | ✅ | ✅ | ✅ (subset) |
+| [DD-014](detections/DD-014-control-tag-self-applied/README.md) | A host tags itself `daredevil-ignore` (or the lab marker) to slip out of Daredevil | deceive | T1685, T1112 | ✅ | ✅ | ✅ (subset) |
+| [DD-015](detections/DD-015-daredevil-content-tampered/README.md) | Daredevil's own analytics rules, DCR or watchlists disabled, deleted or rewritten | erase | T1685.002, T1685 | ✅ | — | n/a (Azure control plane) |
 
 Each detection folder has `detection.yaml`, KQL, a Python `reference.py` that runs the same
 logic over fixtures, scenario tests for the true positive and every listed false positive, a
@@ -179,6 +183,21 @@ logic over fixtures, scenario tests for the true positive and every listed false
 ATT&CK v20.1 ([ADR 0010](docs/decisions/0010-attack-v20.md)); `detections validate` rejects
 revoked IDs. Findings on one host within two hours are grouped into a **case** with one
 timeline.
+
+## If someone turns Daredevil against you
+
+A detection tool is a target, and a map. Since v2 ([ADR 0014](docs/decisions/0014-watch-the-watcher.md),
+[threat model §2](docs/threat-model.md#2-daredevil-turned-against-us-v2)):
+
+| Attack on Daredevil | What stops it or shows it |
+|---|---|
+| A local admin tags their host `daredevil-ignore` | Tags suppress nothing; **DD-014** fires. Suppressions live in config, with an owner and an expiry |
+| Disable a Daredevil rule, delete its DCR, edit its watchlist | **DD-015** on `SentinelAudit` and `AzureActivity` |
+| Quietly weaken a rule file | `daredevil verify` against `detections/MANIFEST.sha256` (CI-enforced) |
+| Read other hosts through Verdict (prompt injection) | `run_kql` must be bound to the case host, checked by a tokenizer that fails closed |
+| Read the blind-spot map from the Radar API | Bearer token required off loopback; `serve` refuses to start without one |
+| Spy through Daredevil's identity | Least-privilege role (`deploy/roles/daredevil-reader.json`) and a hash-chained log of every KQL statement sent |
+| Edit the Kingpin audit trail | Hash chain; `daredevil audit verify` |
 
 ## Radar and Verdict
 
@@ -214,14 +233,14 @@ replays recorded telemetry instead of registering a fake antivirus
 self-built, test-signed driver, shipped as source only. No emulation or revert has run on a
 real host yet.
 
-**Lab evidence so far: 0 of 13 detections have been run in the lab.** The lab hasn't been
+**Lab evidence so far: 0 of 15 detections have been run in the lab.** The lab hasn't been
 built yet. Everything above is proven against fixtures only, which is why every offline
 result says *simulated*.
 
 | Scorecard | What it is | Result |
 |---|---|---|
-| [Lab](docs/scorecard.md) | Built only from evidence real runs wrote to [`docs/evidence/`](docs/evidence/README.md) | 0 of 13 run in lab |
-| [Simulated](docs/scorecard-simulated.md) | **SIMULATED — fixture replay, not lab evidence**: each detection's offline proof scenario | 13 of 13 detected |
+| [Lab](docs/scorecard.md) | Built only from evidence real runs wrote to [`docs/evidence/`](docs/evidence/README.md) | 0 of 15 run in lab |
+| [Simulated](docs/scorecard-simulated.md) | **SIMULATED — fixture replay, not lab evidence**: each detection's offline proof scenario | 15 of 15 detected |
 
 `daredevil kingpin all --host WIN11-LAB-02` is built to run the full loop for every
 technique: guard, Hyper-V checkpoint, `emulate.ps1` over PowerShell remoting, poll Sentinel
@@ -233,10 +252,13 @@ far the runner is tested with a fake executor, a fake poller and fake clocks
 Safety is enforced in code, not by convention ([ADR 0009](docs/decisions/0009-kingpin-guard.md)):
 
 - Kingpin runs a technique only on a host that is in `kingpin.allowed_hosts` **and** carries
-  the lab marker (`HKLM\SOFTWARE\Daredevil\Lab = 1` or the `daredevil-lab` device tag). It
-  never targets the machine it runs on, and there is no `--force`.
+  the registry lab marker (`HKLM\SOFTWARE\Daredevil\Lab = 1`). Since v2 the `daredevil-lab`
+  device tag alone is not enough, because a device can set its own tag
+  ([ADR 0014](docs/decisions/0014-watch-the-watcher.md)). It never targets the machine it runs
+  on, and there is no `--force`.
 - It refuses techniques without a `revert.ps1`, and logs every decision to
-  `kingpin/audit.jsonl`. On the host, every emulate and revert script checks the lab
+  `kingpin/audit.jsonl`, hash-chained so `daredevil audit verify` shows a removed or edited
+  line. On the host, every emulate and revert script checks the lab
   computer name and the registry marker again before it changes anything.
 - No real vulnerable drivers, EDR killers or WFP-API tools. BYOVD is emulated with a benign,
   self-built test driver.
@@ -260,8 +282,9 @@ docs/            architecture, detection catalog, threat model, demo script, ADR
 | Doc | What |
 |---|---|
 | [Architecture](docs/architecture.md) | Senses, data flow, the four forms of a detection, the Kingpin loop |
-| [Detection catalog](docs/detections.md) | All 13 detections, generated from the detection folders |
-| [Threat model](docs/threat-model.md) | How an attacker would evade Daredevil, and the risks Daredevil adds |
+| [Detection catalog](docs/detections.md) | All 15 detections, generated from the detection folders |
+| [Threat model](docs/threat-model.md) | How an attacker would evade Daredevil, turn it against you, and the risks it adds |
+| [Roadmap](ROADMAP.md) | v2 to v10, and the [hostile review of v1](docs/critique-v1.md) it answers |
 | [Demo script](docs/demo.md) | The 3-minute interview walkthrough |
 | [Decisions](docs/decisions/README.md) | Architecture decision records |
 | [Build report](docs/BUILD_REPORT.md) | What was built, test numbers, and what is still lab-pending |

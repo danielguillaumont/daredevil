@@ -175,3 +175,21 @@ def test_kql_builders_are_injection_safe() -> None:
 def test_short_host() -> None:
     assert short_host("win11-lab-01.lab.daredevil.local") == "WIN11-LAB-01"
     assert short_host("") == ""
+
+
+def test_control_plane_events_belong_to_the_azure_pseudo_host(tmp_path: Any) -> None:
+    runner = FakeRunner(
+        {
+            "SentinelAudit | where": [
+                {"Time": T, "HostKey": "AZURE", "EventID": None, "Channel": "", "Provider": "",
+                 "EventData": "", "Fields": {"SentinelResourceName": "Daredevil DD-001"}},
+            ],
+        }
+    )  # fmt: skip
+    src = LogAnalyticsSource("ws", runner=runner, now=NOW)
+    src.audit_queries(tmp_path / "queries.jsonl")
+    events = src.events(T, T + W, tables=["SentinelAudit"])
+    assert [(e.table, e.host_id) for e in events] == [("SentinelAudit", "AZURE")]
+    assert src.events(T, T + W, host_id="WIN11-LAB-02", tables=["SentinelAudit"]) == []
+    logged = (tmp_path / "queries.jsonl").read_text(encoding="utf-8")
+    assert "SentinelAudit" in logged

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from daredevil.config import Settings
+from daredevil.config import Settings, resolve_path
 from daredevil.sources.base import TelemetrySource
 from daredevil.sources.fixture import FixtureSource
 from daredevil.sources.loganalytics import LogAnalyticsSource
@@ -17,13 +17,16 @@ def open_source(settings: Settings, offline: Path | None = None) -> TelemetrySou
     if offline is not None:
         return FixtureSource(offline, hostmap=settings.hostmap)
     if settings.live.workspace_id:
-        return LogAnalyticsSource(
+        source = LogAnalyticsSource(
             settings.live.workspace_id,
             window_minutes=settings.heartbeat.window_minutes,
             timespan_hours=settings.live.timespan_hours,
             timeout_s=settings.live.query_timeout_s,
             hostmap=settings.hostmap,
         )
+        if settings.audit.log_queries:
+            source.audit_queries(resolve_path(settings.audit.query_log, "audit/queries.jsonl"))
+        return source
     raise ValueError(
         "no telemetry source: pass --offline FIXTURE_DIR or set DAREDEVIL_WORKSPACE_ID"
     )

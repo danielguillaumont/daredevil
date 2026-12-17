@@ -401,6 +401,82 @@ Every phase ends with a gate. Don't start the next phase until the gate passes. 
 
 ---
 
+### Phase 5 (v2.0) — Watch the watcher
+
+Answers the [v1 review](docs/critique-v1.md) §2.2–2.4 and the question "what if someone turned
+Daredevil against us?" ([ROADMAP](ROADMAP.md), [ADR 0014](docs/decisions/0014-watch-the-watcher.md)).
+
+- [x] Suppressions from config only (owner, reason, expiry); telemetry tags suppress nothing
+- [x] DD-014 Daredevil control tag set on a host + KP-DECEIVE-TAG
+- [x] DD-015 Daredevil content or collection tampered + KP-ERASE-CONTENT (replay)
+- [x] Kingpin guard: `kingpin.require_registry_marker` (default on)
+- [x] Hash-chained Kingpin audit log and KQL query log; `daredevil audit verify`
+- [x] Content manifest `detections/MANIFEST.sha256`; `daredevil verify`; CI check
+- [x] Radar API token, required off loopback
+- [x] `run_kql` bound to the case host by a tokenizer (`verdict/kqlscope.py`)
+- [x] Least-privilege custom role `deploy/roles/daredevil-reader.json`
+- [x] Hermetic Sigma check (no D3FEND download)
+- **Gate:** every v2 control has a test that shows the attack failing or alerting. Tag `v2.0.0`.
+  - Gate (offline): ✅ `ignore_tag_self` → DD-014 and nothing suppressed; `content_tamper` → DD-015 on all three resources; FP scenarios quiet; guard refuses a tag-only host; tampered audit and manifest are caught; API returns 401 without a token; unscoped `run_kql` refused.
+- [ ] ⏳ LAB-PENDING: KP-DECEIVE-TAG on WIN11-LAB-02; confirm which `DeviceInfo` column carries registry-set tags
+- [ ] ⏳ LIVE-PENDING: DD-015 against real `SentinelAudit` and `AzureActivity` rows; the custom role's table-level actions for connector-fed `Device*` tables
+
+### Phase 6 (v3.0) — New blindings
+- [ ] DD-016 EDR-Freeze (WerFaultSecure aimed at a security process)
+- [ ] DD-017 Bind-link redirection of security product folders (EDR-Redir, EDRStartupHinder)
+- [ ] DD-018 Bring Your Own Installer (agent upgrade interrupted)
+- [ ] DD-019 Second, unapproved security agent installed (Bring Your Own EDR)
+- [ ] DD-020 Defender exclusion added for a broad or user-writable path
+- [ ] DD-021 Reconnaissance of the EDR's configuration and exclusions
+- [ ] DD-022 Defender remediation driver repurposed (`:changelist` streams)
+- [ ] DD-023 Safe-mode boot forced, or a service added to the safe-boot list
+- [ ] DD-024 Protection frozen: signature or platform updates stopped while the host is active
+- **Gate:** each has a true positive and every listed false positive passing offline; Kingpin technique or replay for each. Tag `v3.0.0`.
+
+### Phase 7 (v4.0) — Real-world proof
+- [ ] `daredevil import evtx|otrf` into Daredevil events
+- [ ] Pinned catalog of public recordings (URL, SHA-256, licence) with expectations; `daredevil recorded fetch`
+- [ ] RECORDED evidence tier, scorecard and badge
+- **Gate:** at least five detections fire on public recordings made by someone else. Tag `v4.0.0`.
+
+### Phase 8 (v5.0) — Always on
+- [ ] `daredevil watch` with a SQLite state store, deduplication and escalation by duration
+- [ ] Outputs: JSON lines, webhook (generic, Slack, Teams), syslog/CEF
+- [ ] Host groups with their own thresholds
+- **Gate:** a simulated week replayed through `watch` produces one alert per incident, escalates a long blinding, and sends to every output. Tag `v5.0.0`.
+
+### Phase 9 (v6.0) — Stronger baselines
+- [ ] Long-horizon (4-week) comparison and a floor that never drops a slot
+- [ ] Peer baseline per host group
+- [ ] Ingestion-lag offset and `daredevil lag`
+- [ ] Identity keyed on device ID
+- **Gate:** a slow-poisoning scenario and a late-ingestion scenario behave as designed. Tag `v6.0.0`.
+
+### Phase 10 (v7.0) — Canaries and contradictions
+- [ ] Canary task (GPO-deployable PowerShell) and DD-025 selective blinding
+- [ ] DD-026 Phantom isolation
+- [ ] DD-027 Healthy but unheard
+- **Gate:** a selectively blind EDR is caught while a powered-off host is not. Tag `v7.0.0`.
+
+### Phase 11 (v8.0) — Coverage map
+- [ ] `daredevil coverage` with an expected-host inventory and DD-028 never-heard host
+- [ ] Rule health (tables present and fresh)
+- [ ] ATT&CK Navigator layer export
+- **Gate:** the coverage report names every blind spot in a scenario with a missing host and a missing table. Tag `v8.0.0`.
+
+### Phase 12 (v9.0) — Agentic SOC
+- [ ] `daredevil mcp` read-only MCP server
+- [ ] Verdict evaluation harness and prompt-injection corpus
+- [ ] DD-029 Machine-speed blinding
+- **Gate:** the eval harness passes in CI with the scripted model; every injection case is contained. Tag `v9.0.0`.
+
+### Phase 13 (v10.0) — Platform
+- [ ] Vendor profiles for the major EDRs
+- [ ] Generic NDJSON source
+- [ ] Container image, SBOM and build provenance on release
+- [ ] Final build report v2 to v10
+- **Gate:** a non-Defender profile runs the Tripwire suite offline; the release carries an SBOM and attestation. Tag `v10.0.0`.
+
 ## 10. Testing strategy
 
 | Level | What | Where |

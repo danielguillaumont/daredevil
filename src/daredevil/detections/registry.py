@@ -129,6 +129,7 @@ class RegistryError(ValueError):
 
 
 TECHNIQUE_TAG = re.compile(r"attack\.t\d{4}(\.\d{3})?")
+D3FEND_TAG = re.compile(r"d3fend\.")
 
 
 def _sigma_tag_problems(folder: Path, raw: dict[str, Any]) -> list[str]:
@@ -141,9 +142,14 @@ def _sigma_tag_problems(folder: Path, raw: dict[str, Any]) -> list[str]:
     except yaml.YAMLError as exc:
         return [f"{folder.name}: {sigma_name}: invalid YAML: {exc}"]
     expected = set(raw["attack"])
-    problems = []
+    problems: list[str] = []
     for rule in rules:
         tags = rule.get("tags", []) if isinstance(rule, dict) else []
+        problems.extend(
+            f"{folder.name}: {sigma_name}: d3fend tags are not supported offline ({t})"
+            for t in tags
+            if D3FEND_TAG.match(str(t))
+        )
         tagged = {
             t.removeprefix("attack.").upper() for t in tags if TECHNIQUE_TAG.fullmatch(str(t))
         }

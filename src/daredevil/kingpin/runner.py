@@ -70,6 +70,12 @@ class Proof:
     alert_name: str
     timeout_s: int
     offline_scenario: str | None
+    entity: str | None = None
+
+    @property
+    def finding_host(self) -> str:
+        """The host a finding should name: the alert entity when it isn't an endpoint."""
+        return self.entity or self.host
 
 
 def proofs_by_technique(
@@ -89,6 +95,7 @@ def proofs_by_technique(
                 alert_name=test.expect.alert_name,
                 timeout_s=test.expect.timeout_s,
                 offline_scenario=test.offline.scenario if test.offline else None,
+                entity=test.expect.entity,
             )
         )
     return {k: sorted(v, key=lambda p: p.detection_id) for k, v in sorted(proofs.items())}
@@ -312,7 +319,7 @@ def simulate(
                 hits = {(f.detection_id, f.host_id) for f in result.findings}
                 hunts[proof.offline_scenario] = (end, hits)
             end, hits = hunts[proof.offline_scenario]
-            hit = (proof.detection_id, proof.host) in hits
+            hit = (proof.detection_id, proof.finding_host) in hits
             records.append(
                 EvidenceRecord(
                     run_id=f"sim-{proof.offline_scenario}",

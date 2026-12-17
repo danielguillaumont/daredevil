@@ -175,6 +175,60 @@ class MaintenanceWindow(BaseModel):
     reason: str = ""
 
 
+class Suppression(BaseModel):
+    """An operator's decision to stop alerting on a host, with an owner and an expiry.
+
+    Suppression only ever comes from config. A tag in telemetry can't suppress anything,
+    because a local administrator can set a Defender device tag from the device itself
+    (threat model T1, DD-014).
+    """
+
+    host_id: str = Field(description="Host ID. '*' is not allowed: suppress hosts one by one.")
+    owner: str = Field(min_length=1, description="Who decided this, for the audit trail.")
+    reason: str = Field(min_length=1)
+    expires: datetime = Field(description="After this the suppression stops working.")
+    detections: list[str] = Field(
+        default_factory=list, description="Only these detection IDs; empty means every one."
+    )
+
+    @field_validator("host_id")
+    @classmethod
+    def _no_wildcard(cls, value: str) -> str:
+        if value.strip() in ("", "*"):
+            raise ValueError("a suppression names one host; use maintenance_windows for '*'")
+        return value.strip().upper()
+
+
+class TamperConfig(BaseModel):
+    """DD-015: changes to Daredevil's own content and collection in Azure."""
+
+    content_prefix: str = Field(
+        "Daredevil", description="Analytics rules and watchlists whose name starts with this."
+    )
+    approved_callers: list[str] = Field(
+        default_factory=list,
+        description="UPNs or app IDs that deploy Daredevil (their changes are not alerts).",
+    )
+    dcr_names: list[str] = Field(
+        default_factory=lambda: ["dcr-daredevil-windows-events"],
+        description="Data collection rules that feed Daredevil.",
+    )
+
+
+class AuditConfig(BaseModel):
+    """Tamper-evident logs of what Daredevil did (Kingpin runs, KQL sent to the workspace)."""
+
+    query_log: Path = Path("audit/queries.jsonl")
+    log_queries: bool = True
+
+
+class ApiConfig(BaseModel):
+    """Radar API. The bearer token is read from DAREDEVIL_API_TOKEN, never from this file."""
+
+    token_env: str = "DAREDEVIL_API_TOKEN"  # noqa: S105 - a variable name, not a secret
+    min_token_chars: int = Field(32, ge=16)
+
+
 class KingpinConfig(BaseModel):
     allowed_hosts: list[str] = Field(default_factory=list)
     lab_marker: str = "daredevil-lab"
@@ -185,6 +239,13 @@ class KingpinConfig(BaseModel):
     poll_interval_s: int = Field(30, gt=0)
     hyperv_host: str | None = Field(
         default=None, description="Hyper-V host that owns the lab VMs (None = local)."
+    )
+    require_registry_marker: bool = Field(
+        True,
+        description=(
+            "Require the HKLM registry marker. A Defender device tag alone is not enough, "
+            "because a local admin can set one from the device itself."
+        ),
     )
 
 
@@ -237,10 +298,17 @@ class Settings(BaseSettings):
     live: LiveConfig = Field(default_factory=LiveConfig)
     verdict: VerdictConfig = Field(default_factory=VerdictConfig)
     paths: PathsConfig = Field(default_factory=PathsConfig)
+    tamper: TamperConfig = Field(default_factory=TamperConfig)
+    audit: AuditConfig = Field(default_factory=AuditConfig)
+    api: ApiConfig = Field(default_factory=ApiConfig)
     maintenance_windows: list[MaintenanceWindow] = Field(default_factory=list)
-    ignore_tag: str = "daredevil-ignore"
+    suppressions: list[Suppression] = Field(default_factory=list)
+    ignore_tag: str = Field(
+        "daredevil-ignore",
+        description="Watched for, not obeyed: a host carrying this tag raises DD-014.",
+    )
 
-    @field_validator("maintenance_windows", mode="before")
+    @field_validator("maintenance_windows", "suppressions", mode="before")
     @classmethod
     def _none_is_empty(cls, value: Any) -> Any:
         return [] if value is None else value

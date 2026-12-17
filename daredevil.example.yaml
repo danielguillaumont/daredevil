@@ -79,6 +79,7 @@ kingpin:
   timeout_s: 900
   poll_interval_s: 30
   hyperv_host: null
+  require_registry_marker: true   # a device tag alone is not a lab marker (a local admin can set one)
 
 live:
   workspace_id: null            # set via DAREDEVIL_WORKSPACE_ID, not in a committed file
@@ -98,5 +99,19 @@ paths:
   fixtures: null                # default: <repo>/tests/fixtures
   products: null                # default: packaged security_products.yaml
 
+tamper:                         # DD-015: Daredevil's own content and collection in Azure
+  content_prefix: Daredevil     # analytics rules and watchlists named Daredevil*
+  approved_callers: []          # UPNs or app IDs that deploy Daredevil; their changes don't alert
+  dcr_names: [dcr-daredevil-windows-events]
+
+audit:                          # hash-chained, tamper-evident logs (`daredevil audit verify`)
+  query_log: audit/queries.jsonl  # every KQL statement Daredevil sends to the workspace
+  log_queries: true
+
+api:                            # Radar API; the token itself only ever comes from the environment
+  token_env: DAREDEVIL_API_TOKEN  # required when `serve` binds off loopback
+  min_token_chars: 32
+
 maintenance_windows: []         # - {host_id: WIN11-LAB-01, start: ..., end: ..., reason: patching}
-ignore_tag: daredevil-ignore
+suppressions: []                # - {host_id: WIN11-LAB-01, owner: you, reason: ..., expires: 2027-01-31T00:00:00Z}
+ignore_tag: daredevil-ignore    # watched, not obeyed: a host carrying it raises DD-014

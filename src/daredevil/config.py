@@ -68,6 +68,30 @@ class HeartbeatConfig(BaseModel):
     min_other_channels: int = Field(
         2, ge=1, description="Other channels that must keep logging for a channel gap (DD-012)."
     )
+    long_horizon_days: int = Field(
+        28,
+        ge=0,
+        description="Reference period for the eligibility floor and DD-026 (0 turns both off).",
+    )
+    ingestion_lag_minutes: int = Field(
+        15,
+        ge=0,
+        description="Windows this recent are not judged yet: their events may still be arriving.",
+    )
+    peer_baseline: bool = Field(
+        True, description="Hosts with no baseline of their own borrow their host group's median."
+    )
+    min_peers: int = Field(2, ge=1, description="Peers needed for a peer baseline.")
+    fade_ratio: float = Field(
+        0.5, gt=0, lt=1, description="DD-026: last week's daily median below this share of before."
+    )
+    fade_recent_days: int = Field(7, ge=1)
+    fade_min_daily_events: float = Field(
+        200, ge=0, description="DD-026: streams quieter than this per day are not judged."
+    )
+    fade_other_ratio: float = Field(
+        0.8, gt=0, description="DD-026: another sense must hold at least this share (host busy)."
+    )
 
 
 class TripwireConfig(BaseModel):
@@ -393,7 +417,7 @@ class WatchConfig(BaseModel):
 
 class LiveConfig(BaseModel):
     workspace_id: str | None = None
-    timespan_hours: float = Field(24.0 * 8, gt=0)
+    timespan_hours: float = Field(24.0 * 30, gt=0, description="Covers the 28-day reference.")
     query_timeout_s: int = Field(120, gt=0)
 
 

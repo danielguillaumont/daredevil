@@ -19,6 +19,14 @@ heartbeat:                      # BUILD_PLAN §6.1
   min_other_active: 1           # DD-002: other senses still active (else host is just offline)
   senses: [edr, eventlog, sysmon]
   min_other_channels: 2         # DD-012: other channels on the host still logging
+  long_horizon_days: 28         # v6: reference period for the eligibility floor and DD-026 (0: off)
+  ingestion_lag_minutes: 15     # v6: newest windows are not judged; events may still be arriving
+  peer_baseline: true           # v6: a host with no baseline borrows its host group's median
+  min_peers: 2
+  fade_ratio: 0.5               # DD-026: last week below half of the three weeks before
+  fade_recent_days: 7
+  fade_min_daily_events: 200
+  fade_other_ratio: 0.8         # DD-026: another sense held 80% (the host is still busy)
 
 tripwire:                       # BUILD_PLAN §6.3
   burst_minutes: 10             # hits on one host closer than this become one finding
@@ -99,7 +107,7 @@ recorded:                       # v4: public attack recordings (RECORDED evidenc
 
 live:
   workspace_id: null            # set via DAREDEVIL_WORKSPACE_ID, not in a committed file
-  timespan_hours: 192.0
+  timespan_hours: 720.0         # 30 days: the 28-day reference period (heartbeat.long_horizon_days)
   query_timeout_s: 120
 
 verdict:                        # case files; read-only tools, recommendations only

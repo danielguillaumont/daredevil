@@ -23,7 +23,9 @@ def detect(ctx: DetectionContext) -> list[Finding]:
     readings = ctx.source.readings(
         ctx.history_start, ctx.end, senses=["eventlog", "sysmon"], by_channel=True
     )
-    gaps = hb.stream_gaps(readings, ctx.start, ctx.end, cfg, ctx.source.window_minutes)
+    gaps = hb.stream_gaps(
+        readings, ctx.start, ctx.end, cfg, ctx.source.window_minutes, ctx.host_groups()
+    )
     live: dict[tuple[str, datetime], set[str]] = {}
     for r in readings:
         if r.event_count > 0 and r.channel:

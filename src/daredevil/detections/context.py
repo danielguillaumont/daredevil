@@ -33,7 +33,15 @@ class DetectionContext:
 
     @property
     def history_start(self) -> datetime:
-        return self.start - timedelta(days=self.settings.heartbeat.baseline_days)
+        """Start of the history baselines read: the week, or the 28-day reference (v6)."""
+        cfg = self.settings.heartbeat
+        return self.start - timedelta(days=max(cfg.baseline_days, cfg.long_horizon_days))
+
+    def host_groups(self) -> dict[str, str]:
+        """Host ID -> host group, for peer baselines ("default" hosts have no peers)."""
+        from daredevil.detections.groups import assignments
+
+        return assignments(self.source, self.settings)
 
     def finding(
         self,

@@ -1,0 +1,10 @@
+id: KP-DECEIVE-CANARY
+name: EDR blind to one host's process starts (replay)
+emulates: The Daredevil canary keeps running and Sysmon and Windows auditing keep reporting it, but Defender for Endpoint stops reporting its process starts, the way a folder exclusion, a bind-link redirect or a tampered sensor configuration blinds an EDR without silencing it.
+kind: replay
+attack: [T1685]
+detections: [DD-027]
+requires:
+  - Offline - nothing (rows are injected into the fixture source)
+  - Live - a Logs Ingestion API data collection rule for the replay table (VERIFY-IN-LAB)
+revert: Nothing to revert; no sensor is touched, and replayed rows are labelled DaredevilReplay = true.

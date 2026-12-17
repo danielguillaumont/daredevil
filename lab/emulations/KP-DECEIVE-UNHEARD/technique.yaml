@@ -1,0 +1,10 @@
+id: KP-DECEIVE-UNHEARD
+name: Sensor healthy but its events silent (count replay)
+emulates: The EDR's event tables for one host go silent while the sensor keeps reporting SensorHealthState Active, the way a telemetry filter or a frozen event pipeline leaves the health beacon untouched.
+kind: replay
+attack: [T1685]
+detections: [DD-029]
+requires:
+  - Offline - nothing (per-window counts are overlaid on the fixture source)
+  - Live - a Logs Ingestion API data collection rule for the replay table (VERIFY-IN-LAB)
+revert: Nothing to revert; no sensor is touched, and replayed rows are labelled DaredevilReplay = true.

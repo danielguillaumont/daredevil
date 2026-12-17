@@ -194,7 +194,7 @@ def evtx_record(xml: str) -> TelemetryEvent | None:
 
 def _evtx_xml(path: Path) -> Iterable[str]:
     try:
-        from Evtx.Evtx import Evtx  # type: ignore[import-untyped]  # optional extra
+        from Evtx.Evtx import Evtx  # optional extra, untyped
     except ImportError as exc:  # pragma: no cover - depends on the extra
         raise RuntimeError("reading EVTX needs the evtx extra: uv sync --extra evtx") from exc
     with Evtx(str(path)) as log:

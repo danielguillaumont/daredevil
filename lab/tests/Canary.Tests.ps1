@@ -52,7 +52,8 @@ Describe 'Install-DaredevilCanary' {
         Mock New-ScheduledTaskTrigger { [pscustomobject]@{} }
         Mock New-ScheduledTaskPrincipal { [pscustomobject]@{ UserId = $UserId } }
         Mock New-ScheduledTaskSettingsSet { [pscustomobject]@{} }
-        Mock Register-ScheduledTask { }
+        # The real parameters are typed CimInstance[]: drop the types so the fakes above bind.
+        Mock Register-ScheduledTask { } -RemoveParameterType Action, Trigger, Principal, Settings
     }
 
     It 'registers one SYSTEM task under \Daredevil\ that runs the copied script' {

@@ -1,0 +1,10 @@
+id: KP-SILENCE-UPDATES
+name: Defender security intelligence frozen (replay)
+emulates: Defender's security intelligence is removed with MpCmdRun -RemoveDefinitions and an update setting is disabled.
+kind: replay
+attack: [T1685]
+detections: [DD-024]
+requires:
+  - Offline - nothing (rows are injected into the fixture source)
+  - Live - a Logs Ingestion API data collection rule for the replay table (VERIFY-IN-LAB)
+revert: Nothing to revert; no host is touched, and replayed rows are labelled DaredevilReplay = true.

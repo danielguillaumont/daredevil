@@ -1,0 +1,47 @@
+// DD-024 Defender security intelligence updates frozen
+// Sentinel scheduled rule: every hour over 1 hour. Mirrors reference.py.
+// An agent that cannot update still reports healthy.
+let FailuresMin = 3;  // blinding.update_failures_min
+let RuleWindow = 1h;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let FileOf = (path: string) { tolower(tostring(split(path, @"\")[-1])) };
+// Process starts from all three sources, one shape.
+let procs = (lookback: timespan) { union
+    (DeviceProcessEvents | where TimeGenerated > ago(lookback)
+        | project TimeGenerated, Host = ShortHost(DeviceName), Name = tolower(FileName),
+            CommandLine = ProcessCommandLine, Parent = tolower(InitiatingProcessFileName)),
+    (Event | where TimeGenerated > ago(lookback)
+        | where Source == "Microsoft-Windows-Sysmon" and EventID == 1
+        | extend Image = extract(@"<Data Name=""Image"">([^<]*)</Data>", 1, EventData),
+            CommandLine = extract(@"<Data Name=""CommandLine"">([^<]*)</Data>", 1, EventData),
+            ParentImage = extract(@"<Data Name=""ParentImage"">([^<]*)</Data>", 1, EventData)
+        | project TimeGenerated, Host = ShortHost(Computer), Name = FileOf(Image), CommandLine,
+            Parent = FileOf(ParentImage)),
+    (SecurityEvent | where TimeGenerated > ago(lookback) and EventID == 4688
+        | project TimeGenerated, Host = ShortHost(Computer), Name = FileOf(NewProcessName),
+            CommandLine, Parent = FileOf(ParentProcessName))
+};
+let removed = procs(RuleWindow)
+    | where (Name == "mpcmdrun.exe" or CommandLine has "MpCmdRun") and CommandLine has "-RemoveDefinitions"
+    | project TimeGenerated, Host, Signal = "removed";
+let defender = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where EventLog == "Microsoft-Windows-Windows Defender/Operational" and EventID in (5007, 2001)
+    | extend NewValue = extract(@"<Data Name=""New Value"">([^<]*)</Data>", 1, EventData)
+    // Only Disable* settings switched on; the interval and source order change for normal reasons.
+    // VERIFY-IN-LAB: which update settings Defender reports in 5007 (key spelling "Signature Updates").
+    | extend Signal = case(EventID == 5007
+            and NewValue matches regex @"(?i)\\Signature Updates\\\w*Disable\w*\s*=\s*0x0*1\b", "settings",
+        EventID == 2001, "failed", "")
+    | where isnotempty(Signal)
+    | project TimeGenerated, Host = ShortHost(Computer), Signal;
+union removed, defender
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+    Strong = make_set_if(Signal, Signal != "failed"), Failures = countif(Signal == "failed") by Host
+| where array_length(Strong) > 0 or Failures >= FailuresMin
+| extend Confidence = case(Strong has "removed", 0.9, array_length(Strong) > 0, 0.8, 0.6),
+    Severity = iff(array_length(Strong) > 0, "High", "Medium"),
+    Summary = iff(array_length(Strong) > 0,
+        strcat("Defender updates frozen (", strcat_array(Strong, ", "), ")"),
+        strcat("Defender security intelligence update failed ", Failures, " times"))
+| project FirstSeen, LastSeen, Host, Confidence, Severity, Summary

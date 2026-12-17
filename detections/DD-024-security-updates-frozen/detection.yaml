@@ -1,0 +1,40 @@
+id: DD-024
+name: Defender security intelligence updates frozen
+family: silence
+module: tripwire
+severity: high
+attack:
+- T1685
+status: experimental
+description: Defender's security intelligence was removed with MpCmdRun -RemoveDefinitions, its update
+  settings were changed, or updates kept failing. An agent that cannot update still reports healthy while
+  it falls behind on new malware; Anthropic's September 2026 threat report describes an operator freezing
+  security updates before acting.
+data_sources:
+- 'DeviceProcessEvents / Event (Sysmon 1) / SecurityEvent (4688): MpCmdRun'
+- Event (Microsoft-Windows-Windows Defender/Operational 5007, 2001)
+requires:
+- mde-av
+queries:
+  sentinel: sentinel.kql
+  defender: defender.kql
+  sigma: sigma.yml
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT1H
+  period: PT1H
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+- description: A laptop off the network fails one update
+  scenario: update_failure_offline
+- description: A week of normal activity
+  scenario: baseline
+tests:
+  true_positive:
+  - updates_frozen
+references:
+- https://anthropic.com/threat-intelligence-report-september-2026
+- https://learn.microsoft.com/en-us/defender-endpoint/command-line-arguments-microsoft-defender-antivirus
+- https://attack.mitre.org/techniques/T1685/

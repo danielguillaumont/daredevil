@@ -1,0 +1,8 @@
+technique: KP-SILENCE-UPDATES
+host: WIN11-LAB-02
+expect:
+  detection: DD-024
+  alert_name: "Daredevil DD-024 Defender security intelligence updates frozen"
+  timeout_s: 3600
+offline:
+  scenario: updates_frozen

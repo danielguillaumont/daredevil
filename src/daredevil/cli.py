@@ -18,8 +18,9 @@ from rich.markup import escape
 from rich.table import Table
 
 from daredevil import __version__
-from daredevil.config import Settings, detections_dir, load_settings, project_root
+from daredevil.config import Settings, detections_dir, load_settings, project_root, resolve_path
 from daredevil.correlate import correlate
+from daredevil.detections.groups import run_grouped
 from daredevil.detections.registry import load_detections, validate_directory
 from daredevil.detections.runner import HuntResult, hunt_window, run_detections
 from daredevil.models import SEVERITY_ORDER, Case
@@ -29,6 +30,10 @@ if TYPE_CHECKING:
     from daredevil.kingpin.guard import MarkerProbe
     from daredevil.kingpin.runner import Runner
     from daredevil.models import EvidenceRecord
+    from daredevil.sources.base import TelemetrySource
+    from daredevil.watch.loop import RunReport
+    from daredevil.watch.outputs import Sink
+    from daredevil.watch.state import StateStore
 
 
 def _ensure_utf8_output() -> None:
@@ -71,6 +76,11 @@ recorded_app = typer.Typer(
     no_args_is_help=True,
 )
 app.add_typer(recorded_app, name="recorded")
+watch_app = typer.Typer(
+    help="Watch: hunt on a schedule, keep incidents, alert once per incident.",
+    no_args_is_help=True,
+)
+app.add_typer(watch_app, name="watch")
 
 console = Console()
 err_console = Console(stderr=True)
@@ -595,6 +605,193 @@ def import_recording(
         raise typer.Exit(3)
 
 
+def _watch_parts(
+    settings: Settings, offline: Path | None, state: Path | None
+) -> tuple[TelemetrySource, StateStore, list[Sink]]:
+    from daredevil.watch.outputs import build_sinks
+    from daredevil.watch.state import StateStore
+
+    try:
+        source = open_source(settings, offline)
+    except ValueError as exc:
+        err_console.print(f"[red]{exc}[/]")
+        raise typer.Exit(2) from exc
+    store_path = state or resolve_path(settings.watch.state, "state/watch.sqlite")
+    store = StateStore(store_path)
+    sinks, problems = build_sinks(settings.watch.outputs, root=project_root())
+    for problem in problems:
+        err_console.print(f"[yellow]output skipped[/] {escape(problem)}")
+    return source, store, sinks
+
+
+def _print_run(report: RunReport) -> None:
+    stamp = report.now.strftime("%Y-%m-%d %H:%M")
+    for alert in report.alerts:
+        style = SEVERITY_STYLE.get(alert.severity, "")
+        if alert.kind == "heartbeat":
+            console.print(f"{stamp} [dim]heartbeat[/] {escape(alert.summary)}")
+            continue
+        console.print(
+            f"{stamp} [{style}]{alert.kind:<9}[/] {alert.host_id} {alert.severity:<8} "
+            f"{', '.join(alert.detections)}  {escape(alert.summary)[:120]}"
+        )
+    for line in report.delivery_failures:
+        err_console.print(f"[yellow]delivery failed[/] {escape(line)}")
+    for detection_id, error in report.errors.items():
+        err_console.print(f"[red]error[/] {detection_id}: {escape(error)}")
+
+
+StateOpt = Annotated[
+    Path | None, typer.Option("--state", help="SQLite state file (default: watch.state).")
+]
+
+
+@watch_app.command("run")
+def watch_run(
+    offline: OfflineOpt = None,
+    once: Annotated[
+        bool, typer.Option("--once", help="One run, then exit with a status code.")
+    ] = False,
+    state: StateOpt = None,
+) -> None:
+    """Hunt every interval, fold findings into incidents, send alerts to every output.
+
+    Exit codes with --once: 0 nothing open at watch.fail_on or above, 4 something is,
+    3 detection errors or an alert dropped after its retries, 2 bad setup.
+    """
+    from datetime import UTC, datetime
+
+    from daredevil.watch.loop import forever, run_once
+
+    settings = load_settings()
+    source, store, sinks = _watch_parts(settings, offline, state)
+    detections = load_detections(detections_dir(settings))
+    if source.simulated:
+        console.print(f"[yellow]{SIMULATED_LABEL}[/]")
+    try:
+        if once:
+            now = source.time_range()[1] if offline else datetime.now(UTC)
+            report = run_once(settings, source, detections, store, sinks, now)
+            _print_run(report)
+            raise typer.Exit(report.exit_code(settings.watch.fail_on))
+        console.print(
+            f"watching every {settings.watch.interval_minutes} min; "
+            f"{len(sinks)} output(s); Ctrl-C to stop"
+        )
+        with contextlib.suppress(KeyboardInterrupt):
+            forever(settings, source, detections, store, sinks, on_run=_print_run)
+    finally:
+        store.close()
+
+
+@watch_app.command("replay")
+def watch_replay(
+    offline: Annotated[Path, typer.Option("--offline", help="Fixture directory to replay.")],
+    step: Annotated[str, typer.Option(help="Simulated time between runs, e.g. 15m, 1h.")] = "1h",
+    hours: Annotated[
+        float | None,
+        typer.Option(help="Replay only the last N hours of the fixture (default: all of it)."),
+    ] = None,
+    state: StateOpt = None,
+    outputs: Annotated[
+        bool, typer.Option("--outputs", help="Also send to the configured outputs.")
+    ] = False,
+) -> None:
+    """Replay a fixture through watch on a simulated clock (SIMULATED; in-memory state)."""
+    from daredevil.watch.loop import replay
+    from daredevil.watch.outputs import build_sinks
+    from daredevil.watch.state import StateStore
+
+    settings = load_settings()
+    source = open_source(settings, offline)
+    first, last = source.time_range()
+    begin = last - timedelta(hours=hours) if hours else first + parse_duration(step)
+    store = StateStore(state or ":memory:")
+    sinks: list[Sink] = []
+    if outputs:
+        sinks, problems = build_sinks(settings.watch.outputs, root=project_root())
+        for problem in problems:
+            err_console.print(f"[yellow]output skipped[/] {escape(problem)}")
+    detections = load_detections(detections_dir(settings))
+    console.print(f"[yellow]{SIMULATED_LABEL}[/]")
+    try:
+        reports = replay(
+            settings, source, detections, store, sinks,
+            start=begin, end=last, step=parse_duration(step), on_run=_print_run,
+        )  # fmt: skip
+        kinds = [a.kind for r in reports for a in r.alerts if a.kind != "heartbeat"]
+        console.print(
+            f"{len(reports)} runs: {kinds.count('opened')} opened, "
+            f"{kinds.count('escalated')} escalated, {kinds.count('resolved')} resolved"
+        )
+    finally:
+        store.close()
+
+
+@watch_app.command("status")
+def watch_status(state: StateOpt = None) -> None:
+    """Open incidents, queued alerts and the last runs from the state store."""
+    from daredevil.watch.state import StateStore
+
+    settings = load_settings()
+    path = state or resolve_path(settings.watch.state, "state/watch.sqlite")
+    if not path.exists():
+        err_console.print(f"[red]no state at {path}[/] (run `daredevil watch run` first)")
+        raise typer.Exit(2)
+    store = StateStore(path)
+    try:
+        table = Table(title="Open incidents")
+        for column in ("Incident", "Host", "Severity", "Since", "Detections"):
+            table.add_column(column)
+        for inc in store.incidents("open"):
+            table.add_row(
+                inc.incident_id, inc.host_id, inc.severity,
+                inc.first_seen.strftime("%Y-%m-%d %H:%M"), ", ".join(inc.detections),
+            )  # fmt: skip
+        console.print(table)
+        console.print(f"{store.outbox_size()} alert(s) waiting to be delivered")
+        for run in store.runs(5):
+            console.print(
+                f"run {run['now']}: {run['findings']} findings, {len(run['alerts'])} alerts, "
+                f"{len(run['errors'])} errors"
+            )
+    finally:
+        store.close()
+
+
+@watch_app.command("test")
+def watch_test() -> None:
+    """Send one test alert to every configured output, and say which ones worked."""
+    from datetime import UTC, datetime
+
+    from daredevil.watch.incidents import Alert
+    from daredevil.watch.outputs import build_sinks
+
+    settings = load_settings()
+    sinks, problems = build_sinks(settings.watch.outputs, root=project_root())
+    for problem in problems:
+        err_console.print(f"[red]x[/] {escape(problem)}")
+    alert = Alert(
+        kind="heartbeat",
+        time=datetime.now(UTC),
+        title="Daredevil test alert",
+        summary="Sent by `daredevil watch test`. No action needed.",
+    )
+    failed = bool(problems)
+    for sink in sinks:
+        try:
+            sink.send(alert)
+        except Exception as exc:
+            err_console.print(f"[red]x[/] {sink.name}: {escape(str(exc))}")
+            failed = True
+        else:
+            console.print(f"[green]ok[/] {sink.name}")
+    if not sinks and not problems:
+        err_console.print("no outputs configured (watch.outputs)")
+    if failed:
+        raise typer.Exit(1)
+
+
 @detections_app.command("validate")
 def detections_validate(
     directory: Annotated[
@@ -988,7 +1185,7 @@ def hunt(
     window = parse_duration(since) if since else timedelta(hours=settings.hunt.since_hours)
     start, end = hunt_window(source, window)
     detections = load_detections(detections_dir(settings))
-    result = run_detections(source, settings, detections, start, end, host_id=host)
+    result = run_grouped(source, settings, detections, start, end, host_id=host)
     cases = correlate(result.findings, timedelta(minutes=settings.correlation.case_window_minutes))
     if as_json:
         payload = {

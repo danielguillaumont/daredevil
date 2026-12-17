@@ -89,6 +89,7 @@ links, BYOI, BYOEDR, BTR), because the project never ships EDR-killing tools.
 - Outputs: JSON lines, webhook (generic, Slack, Teams) and syslog/CEF, each tested offline.
 - Host groups with their own thresholds (servers stricter than laptops), from config.
 - Exit codes for CI and schedulers.
+- Shipped 2026-12-17: `daredevil watch run|replay|status|test`, see [docs/watch.md](docs/watch.md).
 
 ## v6.0 Stronger baselines
 

@@ -128,6 +128,26 @@ api:                            # Radar API; the token itself only ever comes fr
   token_env: DAREDEVIL_API_TOKEN  # required when `serve` binds off loopback
   min_token_chars: 32
 
+watch:                          # v5: `daredevil watch`, one alert per incident
+  interval_minutes: 15
+  lookback_hours: 24.0
+  max_lookback_days: 7            # open incidents keep the window back to their start
+  state: state/watch.sqlite
+  resolve_after_minutes: 60       # not seen for this long: resolved
+  escalate_after_minutes: [60, 240]  # each step raises severity one level
+  heartbeat_minutes: 60           # watch's own "I'm alive" alert
+  fail_on: high                   # `watch --once` exits 4 when an open incident is this severe
+  max_delivery_attempts: 5
+  outputs:
+    jsonl: null                   # e.g. state/alerts.jsonl
+    webhooks: []                  # - {name: soc, format: slack, url_env: DAREDEVIL_SLACK_URL}
+    syslog: []                    # - {name: siem, host: 10.0.0.5, port: 514, protocol: udp, format: cef}
+
+host_groups: []                 # first match wins; overrides heartbeat/tripwire/blinding/echolocation/scent
+#  - name: servers
+#    match: {kinds: [server], hosts: ["SRV-*"]}
+#    overrides: {heartbeat: {min_windows: 1}}   # servers: alert on the first quiet window
+
 maintenance_windows: []         # - {host_id: WIN11-LAB-01, start: ..., end: ..., reason: patching}
 suppressions: []                # - {host_id: WIN11-LAB-01, owner: you, reason: ..., expires: 2027-01-31T00:00:00Z}
 ignore_tag: daredevil-ignore    # watched, not obeyed: a host carrying it raises DD-014

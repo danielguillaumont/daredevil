@@ -1,0 +1,38 @@
+id: DD-023
+name: Safe mode boot configured
+family: kill
+module: tripwire
+severity: high
+attack:
+- T1688
+- T1112
+status: experimental
+description: The next boot was set to safe mode with bcdedit, or a service was registered to start in
+  safe mode. Most security agents do not run in safe mode, so ransomware sets safe boot, registers itself
+  under SafeBoot, and reboots into a host with no EDR.
+data_sources:
+- 'DeviceProcessEvents / Event (Sysmon 1) / SecurityEvent (4688): bcdedit'
+- 'DeviceRegistryEvents / Event (Sysmon 12, 13): HKLM\SYSTEM\CurrentControlSet\Control\SafeBoot'
+requires: []
+queries:
+  sentinel: sentinel.kql
+  defender: defender.kql
+  sigma: sigma.yml
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT1H
+  period: PT1H
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+- description: An admin clears a safe boot setting (bcdedit /deletevalue)
+  scenario: bcdedit_revert
+- description: A week of normal activity
+  scenario: baseline
+tests:
+  true_positive:
+  - safe_mode_boot
+references:
+- https://attack.mitre.org/techniques/T1688/
+- https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/bcdedit--set

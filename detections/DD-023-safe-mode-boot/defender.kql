@@ -1,0 +1,9 @@
+// DD-023 Safe mode boot configured
+// Defender XDR advanced hunting: bcdedit setting safeboot.
+DeviceProcessEvents
+| where Timestamp > ago(1h)
+| where FileName =~ "bcdedit.exe" or ProcessCommandLine has "bcdedit"
+| where ProcessCommandLine has "safeboot" and ProcessCommandLine has "/set"
+| where ProcessCommandLine !has "/deletevalue"
+| project Timestamp, DeviceId, DeviceName, ReportId, ProcessCommandLine,
+    InitiatingProcessFileName, AccountName

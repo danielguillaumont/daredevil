@@ -1,0 +1,10 @@
+id: KP-KILL-SAFEBOOT
+name: Next boot set to safe mode (no reboot)
+emulates: An intruder sets the next boot to safe mode with network using bcdedit, the first step of rebooting into a host where the EDR does not run. Kingpin never reboots.
+kind: script
+attack: [T1688, T1112]
+detections: [DD-023]
+requires:
+  - Local administrator on the lab VM
+  - No reboot between emulate and revert (Kingpin does not reboot; the Hyper-V checkpoint covers accidents)
+revert: Deletes the safeboot value with bcdedit /deletevalue unless it was already set before the run, and verifies bcdedit /enum no longer shows it.

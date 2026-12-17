@@ -164,7 +164,7 @@ def test_kql_builders_are_injection_safe() -> None:
     assert "datetime(2026-11-09T15:00:00+00:00)" in query
     for sense in ("edr", "eventlog", "sysmon", "network", "dns", "identity"):
         text = kql.sense_counts(sense, T, T + W, 15)  # type: ignore[arg-type]
-        assert text.endswith("| project HostKey, Channel, Window, Count")
+        assert text.endswith("| project HostKey, DeviceKey, Channel, Window, Count")
         assert "15m" in text
     presence = kql.table_presence_query(["SecurityEvent", "bad table"])
     assert "SecurityEvent" in presence

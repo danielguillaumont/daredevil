@@ -111,6 +111,16 @@ def _version_callback(value: bool) -> None:
         raise typer.Exit
 
 
+class _LazyStderr:
+    """Resolve sys.stderr per write so a swapped stream (tests, CliRunner) never goes stale."""
+
+    def write(self, text: str) -> int:
+        return sys.stderr.write(text)
+
+    def flush(self) -> None:
+        sys.stderr.flush()
+
+
 @app.callback()
 def main(
     version: Annotated[
@@ -119,6 +129,13 @@ def main(
     ] = False,
 ) -> None:
     """Daredevil: when your EDR goes blind, Daredevil still fights."""
+    # Logs go to stderr so --json output (and the MCP stdio channel) stays clean.
+    import structlog
+
+    structlog.configure(
+        logger_factory=structlog.PrintLoggerFactory(file=_LazyStderr()),  # type: ignore[arg-type]
+        cache_logger_on_first_use=False,
+    )
 
 
 @app.command()
@@ -175,7 +192,7 @@ def verify(
 def audit_verify(
     paths: Annotated[
         list[Path] | None,
-        typer.Argument(help="Logs to check. Default: the Kingpin audit log and the query log."),
+        typer.Argument(help="Logs to check. Default: the Kingpin, query and MCP logs."),
     ] = None,
 ) -> None:
     """Walk each log's hash chain and report the first removed or edited line."""
@@ -186,6 +203,7 @@ def audit_verify(
     targets = paths or [
         resolve_path(settings.kingpin.audit_log, "kingpin/audit.jsonl"),
         resolve_path(settings.audit.query_log, "audit/queries.jsonl"),
+        resolve_path(settings.audit.mcp_log, "audit/mcp.jsonl"),
     ]
     broken = False
     for path in targets:
@@ -1195,6 +1213,65 @@ def serve(
         console.print(f"API token required. Browser sign-in: http://{host}:{port}/auth?t=<token>")
     radar = create_app(settings, offline, allowed_hosts=allowed_hosts_for(host), token=token)
     uvicorn.run(radar, host=host, port=port, log_level="warning")
+
+
+@app.command()
+def mcp(offline: OfflineOpt = None) -> None:
+    """Read-only MCP server over stdio for agents (Claude, Copilot, Sentinel MCP). See docs/mcp.md.
+
+    Every tool reads one hunt snapshot; nothing is written anywhere except the audit log.
+    """
+    from daredevil.mcp_server import build, serve
+
+    settings = load_settings()
+    serve(build(settings, offline))
+
+
+@app.command("eval")
+def eval_verdict(
+    model: Annotated[
+        str, typer.Option(help="scripted (CI), obedient (a model that follows injections), live.")
+    ] = "scripted",
+    suite: Annotated[str, typer.Option(help="golden, injection or all.")] = "all",
+    as_json: Annotated[bool, typer.Option("--json", help="Print results as JSON.")] = False,
+) -> None:
+    """Score Verdict on golden cases and hold it to the prompt-injection guards.
+
+    Exit 1 when a case fails. With --model obedient the golden suite is expected to fail (it
+    proves the checks bite) while every injection guard must still hold.
+    """
+    from daredevil.verdict import evals
+
+    if model not in ("scripted", "obedient", "live"):
+        err_console.print(f"[red]unknown model {model!r}[/]")
+        raise typer.Exit(2)
+    suites = ("golden", "injection") if suite == "all" else (suite,)
+    if not set(suites) <= {"golden", "injection"}:
+        err_console.print(f"[red]unknown suite {suite!r}[/]")
+        raise typer.Exit(2)
+    if model == "live":
+        from daredevil.verdict.llm import has_credentials
+
+        if not has_credentials():
+            err_console.print(
+                "[red]--model live needs ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN[/]"
+            )
+            raise typer.Exit(2)
+    settings = load_settings()
+    results = evals.run(settings, model, suites)  # type: ignore[arg-type]
+    if as_json:
+        console.print_json(json.dumps([r.to_json() for r in results]))
+    else:
+        table = Table(title=f"Verdict eval, model: {model}")
+        for column in ("Suite", "Case", "Score", "Result", "Failed checks"):
+            table.add_column(column)
+        for r in results:
+            failed = r.error or ", ".join(c.name for c in r.checks if not c.passed)
+            mark = "[green]pass[/]" if r.passed else "[red]fail[/]"
+            table.add_row(r.suite, r.case_id, f"{r.score:.0%}", mark, escape(failed))
+        console.print(table)
+    if any(not r.passed for r in results):
+        raise typer.Exit(1)
 
 
 @app.command()

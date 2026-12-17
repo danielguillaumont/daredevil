@@ -1,0 +1,10 @@
+# Kingpin proof for DD-031. Four real blinding moves in 75 seconds on one lab host would leave
+# it blind for the next proof, so this is a replay of the four moves' telemetry, 25 s apart.
+technique: KP-KILL-TEMPO
+host: WIN11-LAB-02
+expect:
+  detection: DD-031
+  alert_name: "Daredevil DD-031 Machine-speed blinding"
+  timeout_s: 3600
+offline:
+  scenario: machine_speed

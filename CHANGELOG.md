@@ -6,6 +6,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [9.0.0] - 2026-12-17
+
+"Agentic SOC": agents can ask Daredevil, and Verdict holds up when the telemetry talks back
+([ADR 0021](docs/decisions/0021-agentic-soc.md), [docs/mcp.md](docs/mcp.md)).
+
+### Added
+- `daredevil mcp`: a read-only MCP server over stdio (hosts, findings, cases, case files,
+  coverage, detections). Results are labelled untrusted and clipped; every call is audited
+  to `audit.mcp_log`.
+- `daredevil eval`: Verdict golden cases and a prompt-injection corpus, scored against a
+  scripted model, an obedient one (does what the injected text says) or Claude. Runs in CI.
+- Injection tripwire (`verdict/injection.py`): text in telemetry that addresses a model adds
+  an `[Injection suspected]` headline and warning, and keeps confidence at least at the
+  detections'.
+- DD-031 Machine-speed blinding: three or more different blinding moves on one host within
+  `correlation.machine_speed_seconds`. Replay KP-KILL-TEMPO.
+- Fixtures: `machine_speed`, `human_speed`, `admin_pair`, `injection_bait`, `injection_filter`.
+- Threat model T13 (telemetry written for the model).
+
+### Changed
+- Logs go to stderr, so `--json` output and the MCP channel stay clean.
+- Containment advice treats DD-028 and DD-031 cases as an EDR that can't be relied on.
+
 ## [8.0.0] - 2026-12-17
 
 "Coverage map": what should be seen, and is it

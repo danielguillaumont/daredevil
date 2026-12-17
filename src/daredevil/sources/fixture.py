@@ -232,6 +232,8 @@ FIXTURE_TABLE_KEYS: dict[str, Callable[[str], bool]] = {
     "CommonSecurityLog": _key("network"),
     "SigninLogs": _key("identity"),
     "IdentityLogonEvents": _key("identity"),
+    # Daredevil's own alerts (DD-031 reads them) exist whenever anything they come from does.
+    "SecurityAlert": lambda k: True,
 }
 
 

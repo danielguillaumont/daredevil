@@ -24,7 +24,15 @@ from daredevil.detections.registry import Detection
 from daredevil.sources import kql
 
 KNOWN_TABLES = tuple(
-    sorted({*kql.HOST_COLUMN, "DeviceNetworkInfo", "DeviceImageLoadEvents", "Heartbeat"})
+    sorted(
+        {
+            *kql.HOST_COLUMN,
+            "DeviceNetworkInfo",
+            "DeviceImageLoadEvents",
+            "Heartbeat",
+            "SecurityAlert",
+        }
+    )
 )
 _COMMENT = re.compile(r"//.*$", re.MULTILINE)
 _TABLE = re.compile(r"\b(" + "|".join(KNOWN_TABLES) + r")\b")

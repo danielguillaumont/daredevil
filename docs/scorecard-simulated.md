@@ -2,7 +2,7 @@
 
 > **SIMULATED — fixture replay, not lab evidence.** Each detection's offline proof scenario was replayed through its reference implementation. Nothing ran on a lab host; the lab scorecard is [scorecard.md](scorecard.md).
 
-**30 of 30 detected in fixture replay**  
+**31 of 31 detected in fixture replay**  
 Time to detect: n/a (a fixture has no real clock)
 
 | Detection | Technique | Result | Time to detect | Run |
@@ -37,5 +37,6 @@ Time to detect: n/a (a fixture has no real clock)
 | DD-028 Phantom isolation | KP-DECEIVE-ISOLATION | ✅ detected | — | sim-phantom_isolation |
 | DD-029 Healthy but unheard | KP-DECEIVE-UNHEARD | ✅ detected | — | sim-healthy_unheard |
 | DD-030 Never-heard host | KP-SILENCE-NEVERHEARD | ✅ detected | — | sim-never_heard |
+| DD-031 Machine-speed blinding | KP-KILL-TEMPO | ✅ detected | — | sim-machine_speed |
 
 Regenerate with `uv run daredevil kingpin scorecard --simulated`.

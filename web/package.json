@@ -1,7 +1,7 @@
 {
   "name": "daredevil-radar",
   "private": true,
-  "version": "8.0.0",
+  "version": "9.0.0",
   "description": "Daredevil Radar: every host's senses, window by window.",
   "license": "Apache-2.0",
   "type": "module",

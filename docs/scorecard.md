@@ -2,7 +2,7 @@
 
 Built only from evidence that real Kingpin runs on the lab VMs wrote to [`docs/evidence/`](evidence/). A detection nobody has run in the lab is "not run", never assumed. The fixture replay is [scorecard-simulated.md](scorecard-simulated.md).
 
-**0 of 30 detected · 0 of 30 run in lab**  
+**0 of 31 detected · 0 of 31 run in lab**  
 Median time to detect: —  
 Last run: never
 
@@ -38,5 +38,6 @@ Last run: never
 | DD-028 Phantom isolation | KP-DECEIVE-ISOLATION | ⏳ not run | — | — |
 | DD-029 Healthy but unheard | KP-DECEIVE-UNHEARD | ⏳ not run | — | — |
 | DD-030 Never-heard host | KP-SILENCE-NEVERHEARD | ⏳ not run | — | — |
+| DD-031 Machine-speed blinding | KP-KILL-TEMPO | ⏳ not run | — | — |
 
 Regenerate with `uv run daredevil kingpin scorecard`.

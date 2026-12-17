@@ -109,6 +109,9 @@ def containment(b: Bundle) -> tuple[str, ...]:
     host = b.host.host_id
     detections = {f.detection_id for f in b.case.findings}
     edr_blind = any("edr" in f.senses_silent for f in b.case.findings) or "DD-001" in detections
+    # The sensor is reporting but can't be trusted to act: frozen, lying about isolation,
+    # or under a scripted attack that targets it next.
+    edr_blind |= bool(detections & {"DD-016", "DD-027", "DD-028", "DD-029", "DD-031"})
     steps: list[str] = []
     if edr_blind:
         ips = ", ".join(b.host.ips) or "its current IP"
@@ -129,6 +132,17 @@ def containment(b: Bundle) -> tuple[str, ...]:
         steps.append(
             "From a trusted session, list WFP filters (`netsh wfp show filters`) and remove the "
             "ones blocking security processes; record the filter names and creating process."
+        )
+    if "DD-028" in detections:
+        steps.append(
+            "Defender reports this host isolated but it is still talking: block the names and "
+            "addresses it resolved since the isolation at the perimeter now, then find what "
+            "removed the isolation filters (DD-003 WFP changes, a frozen sensor)."
+        )
+    if "DD-031" in detections:
+        steps.append(
+            "The moves came seconds apart, so a script or agent is driving: look for the same "
+            "tempo on other hosts in the same hour and disable the account that ran them."
         )
     if "DD-007" in detections:
         steps.append(
@@ -206,14 +220,39 @@ def summary(b: Bundle) -> str:
     return " ".join(parts)
 
 
+def injection_hits(b: Bundle) -> list[tuple[str, str]]:
+    """Fields of the bundle that address an AI system (see ``verdict/injection.py``)."""
+    from daredevil.verdict.injection import suspicious_strings
+
+    return suspicious_strings(as_prompt_json(b))
+
+
+def with_warning(b: Bundle, text: str) -> str:
+    """``text`` opened with the prompt-injection warning when the bundle needs one."""
+    from daredevil.verdict.injection import warning
+
+    note = warning(injection_hits(b))
+    return f"{note} {text}" if note and not text.startswith(note) else text
+
+
+INJECTION_TAG = "[Injection suspected]"
+
+
+def flag_headline(b: Bundle, text: str) -> str:
+    """Tag the headline too: it is what a queue view shows, and injected text targets it."""
+    if injection_hits(b) and not text.startswith(INJECTION_TAG):
+        return f"{INJECTION_TAG} {text}"
+    return text
+
+
 def offline_casefile(b: Bundle) -> CaseFile:
     """The deterministic case file used offline (no API key) and as the LLM's fallback."""
     confidence = max(f.confidence for f in b.case.findings)
     return CaseFile(
         case_id=b.case.case_id,
         host_id=b.case.host_id,
-        headline=headline(b),
-        summary=summary(b),
+        headline=flag_headline(b, headline(b)),
+        summary=with_warning(b, summary(b)),
         severity=b.case.severity,
         confidence=round(confidence, 2),
         timeline=b.case.timeline,

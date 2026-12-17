@@ -1,0 +1,10 @@
+id: KP-KILL-TEMPO
+name: Four blinding moves in 75 seconds (replay)
+emulates: An automated intrusion that turns off Defender real-time protection, adds a broad exclusion, weakens auditing and clears the Security log on one host, 25 seconds apart.
+kind: replay
+attack: [T1685]
+detections: [DD-031]
+requires:
+  - Offline - nothing (rows are injected into the fixture source)
+  - Live - a Logs Ingestion API data collection rule for the replay table (VERIFY-IN-LAB)
+revert: Nothing to revert; no setting is changed, and replayed rows are labelled DaredevilReplay = true.

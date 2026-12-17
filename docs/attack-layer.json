@@ -92,7 +92,7 @@
       "techniqueID": "T1685",
       "score": 3,
       "enabled": true,
-      "comment": "DD-001 (simulated), DD-002 (simulated), DD-003 (simulated), DD-004 (simulated), DD-005 (simulated), DD-006 (simulated), DD-007 (recorded), DD-008 (recorded), DD-011 (simulated), DD-012 (simulated), DD-013 (simulated), DD-014 (simulated), DD-015 (simulated), DD-016 (simulated), DD-017 (simulated), DD-018 (simulated), DD-019 (simulated), DD-020 (simulated), DD-022 (simulated), DD-024 (simulated), DD-026 (simulated), DD-027 (simulated), DD-028 (simulated), DD-029 (simulated), DD-030 (simulated)",
+      "comment": "DD-001 (simulated), DD-002 (simulated), DD-003 (simulated), DD-004 (simulated), DD-005 (simulated), DD-006 (simulated), DD-007 (recorded), DD-008 (recorded), DD-011 (simulated), DD-012 (simulated), DD-013 (simulated), DD-014 (simulated), DD-015 (simulated), DD-016 (simulated), DD-017 (simulated), DD-018 (simulated), DD-019 (simulated), DD-020 (simulated), DD-022 (simulated), DD-024 (simulated), DD-026 (simulated), DD-027 (simulated), DD-028 (simulated), DD-029 (simulated), DD-030 (simulated), DD-031 (simulated)",
       "metadata": [
         {
           "name": "best evidence",

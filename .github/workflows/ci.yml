@@ -43,6 +43,10 @@ jobs:
         run: uv run daredevil detections catalog --check
       - name: ATT&CK Navigator layer current (docs/attack-layer.json)
         run: uv run daredevil export layer --check
+      - name: Verdict eval (scripted model) and injection corpus (obedient model)
+        run: |
+          uv run daredevil eval --model scripted
+          uv run daredevil eval --model obedient --suite injection
       - name: Content manifest current (detections/MANIFEST.sha256)
         run: uv run daredevil verify
       - name: Fixtures match generator

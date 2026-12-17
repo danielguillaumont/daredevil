@@ -83,7 +83,7 @@ flowchart LR
 | Module | Question it answers | Status |
 |---|---|---|
 | **Heartbeat** | Has one of a host's sources gone quieter than its own baseline while the others carry on? | ✅ DD-002 (per sense), DD-012 (per channel) |
-| **Tripwire** | Did someone touch the controls used to blind sensors, or Daredevil itself? | ✅ DD-003, DD-004, DD-005, DD-006, DD-008, DD-009, DD-010, DD-011, DD-013, DD-014, DD-015 |
+| **Tripwire** | Did someone touch the controls used to blind sensors, or Daredevil itself? | ✅ DD-003, DD-004, DD-005, DD-006, DD-008, DD-009, DD-010, DD-011, DD-013 to DD-024 |
 | **Echolocation** | Is the host still active on network/DNS/identity while its EDR is silent? (flagship) | ✅ DD-001 |
 | **Scent** | Is a known EDR killer or vulnerable driver on the box? | ✅ DD-007 (LOLDrivers + Microsoft blocklist snapshot) |
 | **Kingpin** | Safe, reversible lab emulation that proves each detection | guard + 11 techniques (1 replay) |
@@ -176,6 +176,15 @@ pySigma.
 | [DD-013](detections/DD-013-edr-dns-tampering/README.md) | EDR cloud domains sinkholed, or vanishing from DNS after a hosts edit | silence | T1685 | ✅ | ✅ | ✅ (subset) |
 | [DD-014](detections/DD-014-control-tag-self-applied/README.md) | A host tags itself `daredevil-ignore` (or the lab marker) to slip out of Daredevil | deceive | T1685, T1112 | ✅ | ✅ | ✅ (subset) |
 | [DD-015](detections/DD-015-daredevil-content-tampered/README.md) | Daredevil's own analytics rules, DCR or watchlists disabled, deleted or rewritten | erase | T1685.002, T1685 | ✅ | — | n/a (Azure control plane) |
+| [DD-016](detections/DD-016-edr-freeze/README.md) | WerFaultSecure started against a process by something outside Error Reporting (EDR-Freeze) | kill | T1685 | ✅ | ✅ | ✅ |
+| [DD-017](detections/DD-017-bind-link-redirect/README.md) | Bind link API loaded outside System32 (EDR-Redir folder redirection) | deceive | T1685, T1574 | ✅ | ✅ | ✅ |
+| [DD-018](detections/DD-018-installer-interrupted/README.md) | Security agent stopped during an install and never came back (bring your own installer) | kill | T1685, T1489 | ✅ | — | — (sequence and absence) |
+| [DD-019](detections/DD-019-unapproved-security-agent/README.md) | A security product you don't run appears (bring your own EDR) | deceive | T1685, T1543.003 | ✅ | ✅ | ✅ (subset) |
+| [DD-020](detections/DD-020-defender-exclusion-added/README.md) | Defender exclusion added; broad ones graded high | deceive | T1685, T1112 | ✅ | ✅ | ✅ (subset) |
+| [DD-021](detections/DD-021-exclusion-recon/README.md) | Defender exclusions enumerated (`MpCmdRun -CheckExclusion`, reg query) | deceive | T1518.001 | ✅ | ✅ | ✅ |
+| [DD-022](detections/DD-022-btr-driver-repurposed/README.md) | Defender's boot-time removal list staged by something else (BTR.sys abuse) | kill | T1685, T1112 | ✅ | ✅ | ✅ (subset) |
+| [DD-023](detections/DD-023-safe-mode-boot/README.md) | Next boot set to safe mode, or a service registered to run there | kill | T1688, T1112 | ✅ | ✅ | ✅ (subset) |
+| [DD-024](detections/DD-024-security-updates-frozen/README.md) | Defender intelligence removed, update setting disabled, or updates failing | silence | T1685 | ✅ | ✅ | ✅ (subset) |
 
 Each detection folder has `detection.yaml`, KQL, a Python `reference.py` that runs the same
 logic over fixtures, scenario tests for the true positive and every listed false positive, a
@@ -227,20 +236,21 @@ path is tested with a scripted fake client only and has not called the real API 
 ## Kingpin: prove it, don't claim it
 
 Every detection has a lab emulation written for it. Each one saves state first, uses
-built-in Windows tooling and ships a `revert.ps1`. There are two exceptions: KP-DECEIVE-WSC
-replays recorded telemetry instead of registering a fake antivirus
-([ADR 0003](docs/decisions/0003-wsc-replay.md)), and KP-KILL-DRIVER needs a benign,
-self-built, test-signed driver, shipped as source only. No emulation or revert has run on a
+built-in Windows tooling and ships a `revert.ps1`. The exceptions: replays (KP-DECEIVE-WSC and,
+since v3, the EDR-Freeze, bind link, installer, rogue agent, BTR and update-freeze
+techniques) inject recorded-shape telemetry instead of running an EDR-breaking tool
+([ADR 0003](docs/decisions/0003-wsc-replay.md), [ADR 0015](docs/decisions/0015-new-blindings.md)),
+and KP-KILL-DRIVER needs a benign, self-built, test-signed driver, shipped as source only. No emulation or revert has run on a
 real host yet.
 
-**Lab evidence so far: 0 of 15 detections have been run in the lab.** The lab hasn't been
+**Lab evidence so far: 0 of 24 detections have been run in the lab.** The lab hasn't been
 built yet. Everything above is proven against fixtures only, which is why every offline
 result says *simulated*.
 
 | Scorecard | What it is | Result |
 |---|---|---|
-| [Lab](docs/scorecard.md) | Built only from evidence real runs wrote to [`docs/evidence/`](docs/evidence/README.md) | 0 of 15 run in lab |
-| [Simulated](docs/scorecard-simulated.md) | **SIMULATED — fixture replay, not lab evidence**: each detection's offline proof scenario | 15 of 15 detected |
+| [Lab](docs/scorecard.md) | Built only from evidence real runs wrote to [`docs/evidence/`](docs/evidence/README.md) | 0 of 24 run in lab |
+| [Simulated](docs/scorecard-simulated.md) | **SIMULATED — fixture replay, not lab evidence**: each detection's offline proof scenario | 24 of 24 detected |
 
 `daredevil kingpin all --host WIN11-LAB-02` is built to run the full loop for every
 technique: guard, Hyper-V checkpoint, `emulate.ps1` over PowerShell remoting, poll Sentinel
@@ -282,7 +292,7 @@ docs/            architecture, detection catalog, threat model, demo script, ADR
 | Doc | What |
 |---|---|
 | [Architecture](docs/architecture.md) | Senses, data flow, the four forms of a detection, the Kingpin loop |
-| [Detection catalog](docs/detections.md) | All 15 detections, generated from the detection folders |
+| [Detection catalog](docs/detections.md) | All 24 detections, generated from the detection folders |
 | [Threat model](docs/threat-model.md) | How an attacker would evade Daredevil, turn it against you, and the risks it adds |
 | [Roadmap](ROADMAP.md) | v2 to v10, and the [hostile review of v1](docs/critique-v1.md) it answers |
 | [Demo script](docs/demo.md) | The 3-minute interview walkthrough |

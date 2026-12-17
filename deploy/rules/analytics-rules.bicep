@@ -1684,4 +1684,868 @@ union rules, collection
   }
 }
 
-output ruleCount int = 15
+resource rule_DD_016 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: '20090b22-74db-5088-ab39-2077ca1a2bae'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-016 Security process frozen through WerFaultSecure (EDR-Freeze)'
+    description: 'WerFaultSecure.exe, the Windows Error Reporting helper for protected processes, was started with a target process ID and an encryption handle by a parent that is not part of Windows Error Reporting. EDR-Freeze (2025) abuses this to dump a protected security process, then suspends the dumper so the security process stays frozen: the agent looks installed and healthy but does nothing, and no driver or kill is needed.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-016 Security process frozen through WerFaultSecure (EDR-Freeze)
+// Sentinel scheduled rule: every hour over 1 hour. Mirrors reference.py.
+// WerFaultSecure.exe dumps protected processes for Windows Error Reporting. Started by
+// anything else with /pid and /encfile, it can leave the target (the EDR) suspended.
+let WerParents = dynamic(["svchost.exe", "wermgr.exe", "werfault.exe", "werfaultsecure.exe"]); // blinding.werfault_parents
+let RuleWindow = 1h;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let FileOf = (path: string) { tolower(tostring(split(path, @"\")[-1])) };
+// (a) Defender for Endpoint process events.
+let mde = DeviceProcessEvents
+    | where TimeGenerated > ago(RuleWindow)
+    | where FileName =~ "WerFaultSecure.exe"
+    | project TimeGenerated, Host = ShortHost(DeviceName), CommandLine = ProcessCommandLine,
+        Parent = tolower(InitiatingProcessFileName), ParentPath = InitiatingProcessFolderPath;
+// (b) Sysmon 1 through AMA.
+let sysmon = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where Source == "Microsoft-Windows-Sysmon" and EventID == 1
+    | extend Image = extract(@"<Data Name=""Image"">([^<]*)</Data>", 1, EventData),
+        CommandLine = extract(@"<Data Name=""CommandLine"">([^<]*)</Data>", 1, EventData),
+        ParentPath = extract(@"<Data Name=""ParentImage"">([^<]*)</Data>", 1, EventData)
+    | where FileOf(Image) == "werfaultsecure.exe"
+    | project TimeGenerated, Host = ShortHost(Computer), CommandLine,
+        Parent = FileOf(ParentPath), ParentPath;
+// (c) Security 4688 (needs "Include command line in process creation events").
+let security = SecurityEvent
+    | where TimeGenerated > ago(RuleWindow)
+    | where EventID == 4688 and FileOf(NewProcessName) == "werfaultsecure.exe"
+    | project TimeGenerated, Host = ShortHost(Computer), CommandLine,
+        Parent = FileOf(ParentProcessName), ParentPath = ParentProcessName;
+union mde, sysmon, security
+// VERIFY-IN-LAB: exact argument spelling of the EDR-Freeze command line (case, - or /).
+| where CommandLine has "/pid" and CommandLine has "/encfile"
+| where Parent !in~ (WerParents)
+| extend Outside = not(tolower(ParentPath) startswith @"c:\windows\")
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+    Parents = make_set(Parent), CommandLines = make_set(CommandLine, 5),
+    Outside = max(toint(Outside)) by Host
+| extend Confidence = iff(Outside == 1, 0.95, 0.85),
+    Summary = strcat(strcat_array(Parents, ", "),
+        " started WerFaultSecure.exe with /pid and /encfile (EDR-Freeze pattern)")
+| project FirstSeen, LastSeen, Host, Confidence, Summary, CommandLines
+'''
+    queryFrequency: 'PT1H'
+    queryPeriod: 'PT1H'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+    ]
+    techniques: [
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+resource rule_DD_017 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: '1b134c16-b274-5f4d-9246-6890abbca24b'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-017 Bind link API loaded by a non-system process'
+    description: 'A process outside the Windows system folders loaded the bind link API (bindfltapi.dll or bindlink.dll). Bind links let an administrator make one folder appear at another path. In 2025 public tools (EDR-Redir) used them to redirect a security product\'s install or data folder, so the product starts against attacker-controlled files or cannot start at all, without touching its files, service or driver.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-017 Bind link API loaded by a non-system process
+// Sentinel scheduled rule: every hour over 1 hour. Mirrors reference.py.
+// Bind links (bindflt.sys) make a folder appear at another path. Tools such as EDR-Redir use
+// them to redirect a security product's folders. Windows components that use bind links live
+// in System32; anything else loading the API deserves a look.
+let BindLinkDlls = dynamic(["bindfltapi.dll", "bindlink.dll"]);           // blinding.bindlink_dlls
+let AllowedDirs = dynamic([@"c:\windows\system32\", @"c:\windows\syswow64\"]); // blinding.bindlink_allowed_dirs
+let RuleWindow = 1h;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let FileOf = (path: string) { tolower(tostring(split(path, @"\")[-1])) };
+// (a) Defender for Endpoint image loads.
+// VERIFY-IN-LAB: DeviceImageLoadEvents samples loads; confirm bindfltapi.dll loads are recorded.
+let mde = DeviceImageLoadEvents
+    | where TimeGenerated > ago(RuleWindow)
+    | where tolower(FileName) in (BindLinkDlls)
+    | project TimeGenerated, Host = ShortHost(DeviceName), Module = tolower(FileName),
+        Process = tolower(InitiatingProcessFolderPath);
+// (b) Sysmon 7 through AMA (needs an ImageLoad rule that includes these DLLs).
+let sysmon = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where Source == "Microsoft-Windows-Sysmon" and EventID == 7
+    | extend ImageLoaded = extract(@"<Data Name=""ImageLoaded"">([^<]*)</Data>", 1, EventData),
+        Image = extract(@"<Data Name=""Image"">([^<]*)</Data>", 1, EventData)
+    | where FileOf(ImageLoaded) in (BindLinkDlls)
+    | project TimeGenerated, Host = ShortHost(Computer), Module = FileOf(ImageLoaded),
+        Process = tolower(Image);
+union mde, sysmon
+| where not(Process startswith tostring(AllowedDirs[0]) or Process startswith tostring(AllowedDirs[1]))
+| extend Writable = Process has_any (@"\users\", @"\programdata\", @"\temp\", @"\appdata\")
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+    Processes = make_set(Process), Modules = make_set(Module), Writable = max(toint(Writable))
+    by Host
+| extend Confidence = iff(Writable == 1, 0.9, 0.85),
+    Summary = strcat(strcat_array(Processes, ", "), " loaded the bind link API (",
+        strcat_array(Modules, ", "), ")")
+| project FirstSeen, LastSeen, Host, Confidence, Summary
+'''
+    queryFrequency: 'PT1H'
+    queryPeriod: 'PT1H'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+      'Execution'
+    ]
+    techniques: [
+      'T1562'
+      'T1574'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+resource rule_DD_018 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: '7c563f6f-f06b-5dd8-a1da-012fda9c5e4b'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-018 Security agent left stopped by an interrupted installer'
+    description: 'A security product\'s service stopped while an installer was running on the host, and did not come back. "Bring your own installer" (2025) runs a signed installer of the security agent, lets it stop the running agent for the upgrade, then kills the installer: the old agent is gone and the new one never starts. No tamper protection is bypassed because the vendor\'s own installer did the stopping.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-018 Security agent left stopped by an interrupted installer
+// Sentinel scheduled rule: every hour over 2 hours. Mirrors reference.py.
+// Bring-your-own-installer: the vendor's own installer stops the agent for an upgrade, the
+// attacker kills the installer, and the agent never comes back.
+let SecurityServices = dynamic(["Sense", "WinDefend", "WdNisSvc", "MDCoreSvc", "Sysmon64", "Sysmon"]); // security_products.yaml services (VERIFY-IN-LAB)
+let Installers = dynamic(["msiexec.exe"]);  // blinding.installer_names
+let Lookback = 15m;                          // blinding.install_lookback_minutes
+let ReturnWithin = 20m;                      // blinding.install_return_minutes
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let FileOf = (path: string) { tolower(tostring(split(path, @"\")[-1])) };
+// 7036 for security services. VERIFY-IN-LAB: param1 is the display name, the service name is
+// only in EventData's binary blob; match the display names from security_products.yaml too.
+let states = Event
+    | where TimeGenerated > ago(2h)
+    | where EventLog == "System" and EventID == 7036
+    | extend Service = extract(@"<Data Name=""param1"">([^<]*)</Data>", 1, EventData),
+        State = tolower(extract(@"<Data Name=""param2"">([^<]*)</Data>", 1, EventData))
+    | where Service in~ (SecurityServices)
+        or Service has_any ("Defender", "Advanced Threat Protection", "Sysmon")
+    | project TimeGenerated, Host = ShortHost(Computer), Service, State;
+let stops = states | where State == "stopped" and TimeGenerated between (ago(2h) .. ago(ReturnWithin));
+let running = states | where State == "running";
+let procs = union
+    (DeviceProcessEvents | where TimeGenerated > ago(2h)
+        | project TimeGenerated, Host = ShortHost(DeviceName), Name = tolower(FileName),
+            CommandLine = ProcessCommandLine),
+    (SecurityEvent | where TimeGenerated > ago(2h) and EventID == 4688
+        | project TimeGenerated, Host = ShortHost(Computer), Name = FileOf(NewProcessName),
+            CommandLine);
+let installs = procs | where Name in (Installers) | project InstallTime = TimeGenerated, Host, Installer = Name;
+let kills = procs
+    | where Name == "taskkill.exe" or (Name in ("powershell.exe", "pwsh.exe") and CommandLine has "Stop-Process")
+    | where CommandLine has "msiexec"
+    | project KillTime = TimeGenerated, Host;
+stops
+| join kind=inner installs on Host
+| where InstallTime between ((TimeGenerated - Lookback) .. TimeGenerated)
+| project StopTime = TimeGenerated, Host, Service, InstallTime, Installer
+| join kind=leftouter (running | project RunTime = TimeGenerated, Host, Service) on Host, Service
+| summarize Returned = countif(RunTime between (StopTime .. (StopTime + ReturnWithin)))
+    by Host, Service, StopTime, InstallTime
+| where Returned == 0
+| join kind=leftouter kills on Host
+| extend Killed = isnotempty(KillTime) and KillTime between (InstallTime .. (StopTime + ReturnWithin))
+| summarize FirstSeen = min(InstallTime), LastSeen = max(StopTime),
+    Services = make_set(Service), Killed = max(toint(Killed)) by Host
+| extend Confidence = iff(Killed == 1, 0.9, 0.8),
+    Summary = strcat(strcat_array(Services, ", "), " stopped during an install and did not come back")
+| project FirstSeen, LastSeen, Host, Confidence, Summary
+'''
+    queryFrequency: 'PT1H'
+    queryPeriod: 'PT2H'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+      'Impact'
+    ]
+    techniques: [
+      'T1489'
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+resource rule_DD_019 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: '78c50298-2241-54c3-84b9-c40816bca4a9'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-019 Unapproved security agent appeared'
+    description: 'A process or service of a security product that is not on the approved list (blinding.approved_products) appeared on a host. \'Bring your own EDR\' (2026) installs a second, attacker-controlled agent: signed, trusted by allow-lists, and able to block, quarantine or remove the approved one while the portal still shows a healthy sensor.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-019 Unapproved security agent appeared
+// Sentinel scheduled rule: every hour over 1 hour. Mirrors reference.py.
+// A second security agent nobody approved is how "bring your own EDR" starts: signed,
+// allow-listed, and able to block or remove the real one.
+// UnapprovedBinaries: security_products.yaml binaries minus blinding.approved_products.
+let UnapprovedBinaries = dynamic(["winlogbeat.exe", "elastic-agent.exe", "elastic-endpoint.exe",
+    "filebeat.exe", "xagt.exe", "sentinelagent.exe", "sentinelagentworker.exe",
+    "sentinelservicehost.exe", "sentinelstaticengine.exe", "logprocessorservice.exe",
+    "sentinelstaticenginescanner.exe", "sentinelhelperservice.exe",
+    "sentinelbrowsernativehost.exe"]); // VERIFY-IN-LAB: keep in step with security_products.yaml
+let RuleWindow = 1h;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let FileOf = (path: string) { tolower(tostring(split(path, @"\")[-1])) };
+// Process starts from all three sources, one shape.
+let procs = (lookback: timespan) { union
+    (DeviceProcessEvents | where TimeGenerated > ago(lookback)
+        | project TimeGenerated, Host = ShortHost(DeviceName), Name = tolower(FileName),
+            CommandLine = ProcessCommandLine, Parent = tolower(InitiatingProcessFileName)),
+    (Event | where TimeGenerated > ago(lookback)
+        | where Source == "Microsoft-Windows-Sysmon" and EventID == 1
+        | extend Image = extract(@"<Data Name=""Image"">([^<]*)</Data>", 1, EventData),
+            CommandLine = extract(@"<Data Name=""CommandLine"">([^<]*)</Data>", 1, EventData),
+            ParentImage = extract(@"<Data Name=""ParentImage"">([^<]*)</Data>", 1, EventData)
+        | project TimeGenerated, Host = ShortHost(Computer), Name = FileOf(Image), CommandLine,
+            Parent = FileOf(ParentImage)),
+    (SecurityEvent | where TimeGenerated > ago(lookback) and EventID == 4688
+        | project TimeGenerated, Host = ShortHost(Computer), Name = FileOf(NewProcessName),
+            CommandLine, Parent = FileOf(ParentProcessName))
+};
+let started = procs(RuleWindow)
+    | where Name in (UnapprovedBinaries)
+    | project TimeGenerated, Host, How = strcat("process ", Name);
+let installed = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where EventLog == "System" and EventID == 7045
+    | extend Service = extract(@"<Data Name=""ServiceName"">([^<]*)</Data>", 1, EventData),
+        ImagePath = tolower(extract(@"<Data Name=""ImagePath"">([^<]*)</Data>", 1, EventData))
+    | where ImagePath has_any (UnapprovedBinaries)
+    | project TimeGenerated, Host = ShortHost(Computer), How = strcat("service ", Service, " installed");
+union started, installed
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), How = make_set(How),
+    Kinds = dcount(tostring(split(How, " ")[0])) by Host
+| extend Confidence = iff(Kinds > 1, 0.9, 0.8),
+    Summary = strcat("Unapproved security product appeared (", strcat_array(How, "; "), ")")
+| project FirstSeen, LastSeen, Host, Confidence, Summary
+'''
+    queryFrequency: 'PT1H'
+    queryPeriod: 'PT1H'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+      'Persistence'
+      'PrivilegeEscalation'
+    ]
+    techniques: [
+      'T1050'
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+resource rule_DD_020 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: 'ce514fd3-c8b5-55bc-99ca-e2d5f2e8d009'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-020 Defender exclusion added'
+    description: 'A path, extension, process or address was added to Microsoft Defender Antivirus exclusions outside the approved list (blinding.exclusion_allowed). An exclusion is a blind spot the agent reports as healthy; intruders add one, then drop their tools into it. Broad exclusions (drive roots, user and temp folders, executable extensions) are high severity.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-020 Defender exclusion added
+// Sentinel scheduled rule: every hour over 1 hour. Mirrors reference.py.
+// An exclusion is a blind spot the agent reports as healthy.
+let Allowed = dynamic([]);  // blinding.exclusion_allowed (path prefixes, extensions, processes)
+let RuleWindow = 1h;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let FileOf = (path: string) { tolower(tostring(split(path, @"\")[-1])) };
+// Process starts from all three sources, one shape.
+let procs = (lookback: timespan) { union
+    (DeviceProcessEvents | where TimeGenerated > ago(lookback)
+        | project TimeGenerated, Host = ShortHost(DeviceName), Name = tolower(FileName),
+            CommandLine = ProcessCommandLine, Parent = tolower(InitiatingProcessFileName)),
+    (Event | where TimeGenerated > ago(lookback)
+        | where Source == "Microsoft-Windows-Sysmon" and EventID == 1
+        | extend Image = extract(@"<Data Name=""Image"">([^<]*)</Data>", 1, EventData),
+            CommandLine = extract(@"<Data Name=""CommandLine"">([^<]*)</Data>", 1, EventData),
+            ParentImage = extract(@"<Data Name=""ParentImage"">([^<]*)</Data>", 1, EventData)
+        | project TimeGenerated, Host = ShortHost(Computer), Name = FileOf(Image), CommandLine,
+            Parent = FileOf(ParentImage)),
+    (SecurityEvent | where TimeGenerated > ago(lookback) and EventID == 4688
+        | project TimeGenerated, Host = ShortHost(Computer), Name = FileOf(NewProcessName),
+            CommandLine, Parent = FileOf(ParentProcessName))
+};
+// (a) Defender 5007: configuration changed. New Value: HKLM\...\Exclusions\Paths\C:\x = 0x0
+let config = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where EventLog == "Microsoft-Windows-Windows Defender/Operational" and EventID == 5007
+    | extend NewValue = extract(@"<Data Name=""New Value"">([^<]*)</Data>", 1, EventData)
+    | extend Kind = tolower(extract(@"\\Exclusions\\(Paths|Extensions|Processes|IpAddresses)\\", 1, NewValue)),
+        Value = trim(@"\s+", extract(@"\\Exclusions\\[A-Za-z]+\\(.+?)\s*=", 1, NewValue))
+    | where isnotempty(Kind)
+    | project TimeGenerated, Host = ShortHost(Computer), Kind, Value;
+// (b) The cmdlet on a command line.
+let cmdlet = procs(RuleWindow)
+    | where CommandLine has_any ("Add-MpPreference", "Set-MpPreference") and CommandLine has "-Exclusion"
+    | extend Kind = tolower(extract(@"(?i)-Exclusion(Path|Extension|Process|IpAddress)", 1, CommandLine)),
+        Value = trim(@"[""' ]+", extract(@"(?i)-Exclusion[A-Za-z]+\s+(""[^""]+""|'[^']+'|\S+)", 1, CommandLine))
+    | project TimeGenerated, Host, Kind, Value;
+union config, cmdlet
+| where not(Value has_any (Allowed))
+| extend Broad = (Kind startswith "path" and Value matches regex @"(?i)^[a-z]:\\?$|\\users|\\temp|\\programdata\\?$|\\appdata|^%")
+    or (Kind startswith "extension" and trim_start(@"\.", tolower(Value)) in ("exe", "dll", "ps1", "bat", "cmd", "vbs", "js", "hta", "sys", "scr"))
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+    Added = make_set(strcat(Kind, " ", Value)), Broad = max(toint(Broad)) by Host
+| extend Confidence = iff(Broad == 1, 0.9, 0.75), Severity = iff(Broad == 1, "High", "Medium"),
+    Summary = strcat("Defender exclusion added: ", strcat_array(Added, ", "))
+| project FirstSeen, LastSeen, Host, Confidence, Severity, Summary
+'''
+    queryFrequency: 'PT1H'
+    queryPeriod: 'PT1H'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+      'Persistence'
+    ]
+    techniques: [
+      'T1112'
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+resource rule_DD_021 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: 'f7294dbd-fc66-5eaf-92db-2d2d30cfae57'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-021 Defender exclusions enumerated'
+    description: 'A process read Microsoft Defender\'s exclusion list: MpCmdRun -CheckExclusion (works without admin rights), reg query of the Exclusions key, or Get-MpPreference selecting Exclusion properties. Intruders list exclusions to find a folder the agent never scans. Medium severity: discovery, not blinding, but it usually comes right before a payload lands in an excluded folder.'
+    severity: 'Medium'
+    enabled: enabled
+    query: '''
+// DD-021 Defender exclusions enumerated
+// Sentinel scheduled rule: every hour over 1 hour. Mirrors reference.py.
+// Listing the exclusions comes right before a payload lands in an excluded folder.
+let RuleWindow = 1h;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let FileOf = (path: string) { tolower(tostring(split(path, @"\")[-1])) };
+// Process starts from all three sources, one shape.
+let procs = (lookback: timespan) { union
+    (DeviceProcessEvents | where TimeGenerated > ago(lookback)
+        | project TimeGenerated, Host = ShortHost(DeviceName), Name = tolower(FileName),
+            CommandLine = ProcessCommandLine, Parent = tolower(InitiatingProcessFileName)),
+    (Event | where TimeGenerated > ago(lookback)
+        | where Source == "Microsoft-Windows-Sysmon" and EventID == 1
+        | extend Image = extract(@"<Data Name=""Image"">([^<]*)</Data>", 1, EventData),
+            CommandLine = extract(@"<Data Name=""CommandLine"">([^<]*)</Data>", 1, EventData),
+            ParentImage = extract(@"<Data Name=""ParentImage"">([^<]*)</Data>", 1, EventData)
+        | project TimeGenerated, Host = ShortHost(Computer), Name = FileOf(Image), CommandLine,
+            Parent = FileOf(ParentImage)),
+    (SecurityEvent | where TimeGenerated > ago(lookback) and EventID == 4688
+        | project TimeGenerated, Host = ShortHost(Computer), Name = FileOf(NewProcessName),
+            CommandLine, Parent = FileOf(ParentProcessName))
+};
+procs(RuleWindow)
+| extend Cmd = tolower(CommandLine)
+| extend What = case(
+    (Name == "mpcmdrun.exe" or Cmd has "mpcmdrun") and Cmd has "-checkexclusion", "MpCmdRun -CheckExclusion",
+    Name has "reg" and Cmd has " query" and Cmd has @"windows defender\exclusions", @"reg query Windows Defender\Exclusions",
+    Cmd has "get-mppreference" and Cmd has "exclusion", "Get-MpPreference Exclusion*",
+    ""),
+    Score = case(Cmd has "-checkexclusion", 0.85, Cmd has @"defender\exclusions", 0.8, 0.7)
+| where isnotempty(What)
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), What = make_set(What),
+    Confidence = max(Score) by Host
+| extend Summary = strcat("Defender exclusions enumerated: ", strcat_array(What, ", "))
+| project FirstSeen, LastSeen, Host, Confidence, Summary
+'''
+    queryFrequency: 'PT1H'
+    queryPeriod: 'PT1H'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'Discovery'
+    ]
+    techniques: [
+      'T1063'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+resource rule_DD_022 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: '78c47455-8021-5a12-ada1-65228f40afeb'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-022 Defender boot-time removal list staged outside Defender'
+    description: 'A :changelist alternate data stream, or a service Args value pointing at one, was written by something other than Defender or the Malicious Software Removal Tool. Defender\'s signed boot-time removal driver (BTR.sys) deletes whatever that list names at the next boot. Check Point (2026) showed an administrator can stage the list and have Microsoft\'s own driver delete another security product before it starts.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-022 Defender boot-time removal list staged outside Defender
+// Sentinel scheduled rule: every hour over 1 hour. Mirrors reference.py; follows Elastic's
+// "Potential Evasion via Boot Time Removal Tool".
+// BTR.sys deletes what a :changelist stream lists at the next boot. Anyone but Defender or MRT
+// writing that list can make Microsoft's own driver delete a security product.
+let RuleWindow = 1h;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let FileOf = (path: string) { tolower(tostring(split(path, @"\")[-1])) };
+// Removal tools count only from their own folders.
+let IsRemovalTool = (path: string) {
+    (FileOf(path) == "mrt.exe" and tolower(path) has @"\windows\system32\")
+    or (FileOf(path) == "msmpeng.exe" and tolower(path) has @"\windows defender\") };
+let sysmon = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where Source == "Microsoft-Windows-Sysmon" and EventID in (13, 15)
+    | extend Image = extract(@"<Data Name=""Image"">([^<]*)</Data>", 1, EventData),
+        ProcessId = extract(@"<Data Name=""ProcessId"">([^<]*)</Data>", 1, EventData),
+        Target = tolower(coalesce(extract(@"<Data Name=""TargetFilename"">([^<]*)</Data>", 1, EventData),
+            extract(@"<Data Name=""TargetObject"">([^<]*)</Data>", 1, EventData))),
+        Details = tolower(extract(@"<Data Name=""Details"">([^<]*)</Data>", 1, EventData))
+    | where ProcessId != "4"
+    | extend Signal = case(
+        EventID == 15 and Target endswith ":changelist" and not(IsRemovalTool(Image)), "stream",
+        EventID == 13 and Target has @"\services\" and Target endswith @"\args" and Details endswith ":changelist", "args",
+        "")
+    | where isnotempty(Signal)
+    | project TimeGenerated, Host = ShortHost(Computer), Signal;
+// VERIFY-IN-LAB: whether DeviceFileEvents reports the stream name in FileName.
+let mde_files = DeviceFileEvents
+    | where TimeGenerated > ago(RuleWindow)
+    | where tolower(FileName) endswith ":changelist"
+    | where not(IsRemovalTool(InitiatingProcessFolderPath)) and InitiatingProcessId != 4
+    | project TimeGenerated, Host = ShortHost(DeviceName), Signal = "stream";
+let mde_reg = DeviceRegistryEvents
+    | where TimeGenerated > ago(RuleWindow)
+    | where RegistryKey has @"\Services\" and RegistryValueName =~ "Args"
+        and tolower(RegistryValueData) endswith ":changelist"
+    | project TimeGenerated, Host = ShortHost(DeviceName), Signal = "args";
+union sysmon, mde_files, mde_reg
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Signals = make_set(Signal) by Host
+| extend Confidence = iff(array_length(Signals) > 1, 0.95, iff(Signals has "stream", 0.9, 0.85)),
+    Summary = strcat("Boot-time removal list staged outside Defender (", strcat_array(Signals, ", "), ")")
+| project FirstSeen, LastSeen, Host, Confidence, Summary
+'''
+    queryFrequency: 'PT1H'
+    queryPeriod: 'PT1H'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+      'Persistence'
+    ]
+    techniques: [
+      'T1112'
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+resource rule_DD_023 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: '45a716d2-f420-509b-9fe5-7943f2da14b0'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-023 Safe mode boot configured'
+    description: 'The next boot was set to safe mode with bcdedit, or a service was registered to start in safe mode. Most security agents do not run in safe mode, so ransomware sets safe boot, registers itself under SafeBoot, and reboots into a host with no EDR.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-023 Safe mode boot configured
+// Sentinel scheduled rule: every hour over 1 hour. Mirrors reference.py.
+// Most security agents do not run in safe mode.
+let Installers = dynamic(["trustedinstaller.exe", "tiworker.exe", "msiexec.exe", "services.exe"]);
+let RuleWindow = 1h;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let FileOf = (path: string) { tolower(tostring(split(path, @"\")[-1])) };
+// Process starts from all three sources, one shape.
+let procs = (lookback: timespan) { union
+    (DeviceProcessEvents | where TimeGenerated > ago(lookback)
+        | project TimeGenerated, Host = ShortHost(DeviceName), Name = tolower(FileName),
+            CommandLine = ProcessCommandLine, Parent = tolower(InitiatingProcessFileName)),
+    (Event | where TimeGenerated > ago(lookback)
+        | where Source == "Microsoft-Windows-Sysmon" and EventID == 1
+        | extend Image = extract(@"<Data Name=""Image"">([^<]*)</Data>", 1, EventData),
+            CommandLine = extract(@"<Data Name=""CommandLine"">([^<]*)</Data>", 1, EventData),
+            ParentImage = extract(@"<Data Name=""ParentImage"">([^<]*)</Data>", 1, EventData)
+        | project TimeGenerated, Host = ShortHost(Computer), Name = FileOf(Image), CommandLine,
+            Parent = FileOf(ParentImage)),
+    (SecurityEvent | where TimeGenerated > ago(lookback) and EventID == 4688
+        | project TimeGenerated, Host = ShortHost(Computer), Name = FileOf(NewProcessName),
+            CommandLine, Parent = FileOf(ParentProcessName))
+};
+let bcd = procs(RuleWindow)
+    | where (Name == "bcdedit.exe" or CommandLine has "bcdedit") and CommandLine has "safeboot"
+        and CommandLine has "/set" and CommandLine !has "/deletevalue"
+    | project TimeGenerated, Host, Signal = "bcdedit";
+let sysmon_reg = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where Source == "Microsoft-Windows-Sysmon" and EventID in (12, 13)
+    | extend Target = tolower(extract(@"<Data Name=""TargetObject"">([^<]*)</Data>", 1, EventData)),
+        Image = extract(@"<Data Name=""Image"">([^<]*)</Data>", 1, EventData),
+        EventType = extract(@"<Data Name=""EventType"">([^<]*)</Data>", 1, EventData)
+    | where EventID == 13 or EventType =~ "CreateKey"
+    | where Target has_any (@"\control\safeboot\minimal\", @"\control\safeboot\network\")
+    | where FileOf(Image) !in (Installers)
+    | project TimeGenerated, Host = ShortHost(Computer), Signal = "registry";
+let mde_reg = DeviceRegistryEvents
+    | where TimeGenerated > ago(RuleWindow)
+    | where ActionType in ("RegistryKeyCreated", "RegistryValueSet")
+    | where RegistryKey has_any (@"\Control\SafeBoot\Minimal\", @"\Control\SafeBoot\Network\")
+    | where tolower(InitiatingProcessFileName) !in (Installers)
+    | project TimeGenerated, Host = ShortHost(DeviceName), Signal = "registry";
+union bcd, sysmon_reg, mde_reg
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Signals = make_set(Signal) by Host
+| extend Confidence = iff(array_length(Signals) > 1, 0.95, iff(Signals has "bcdedit", 0.9, 0.75)),
+    Summary = strcat("Safe mode boot prepared (", strcat_array(Signals, ", "), ")")
+| project FirstSeen, LastSeen, Host, Confidence, Summary
+'''
+    queryFrequency: 'PT1H'
+    queryPeriod: 'PT1H'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+      'Persistence'
+    ]
+    techniques: [
+      'T1112'
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+resource rule_DD_024 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: '70c933ef-5b50-5aa3-a82c-fd47115a620b'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-024 Defender security intelligence updates frozen'
+    description: 'Defender\'s security intelligence was removed with MpCmdRun -RemoveDefinitions, its update settings were changed, or updates kept failing. An agent that cannot update still reports healthy while it falls behind on new malware; Anthropic\'s September 2026 threat report describes an operator freezing security updates before acting.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-024 Defender security intelligence updates frozen
+// Sentinel scheduled rule: every hour over 1 hour. Mirrors reference.py.
+// An agent that cannot update still reports healthy.
+let FailuresMin = 3;  // blinding.update_failures_min
+let RuleWindow = 1h;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let FileOf = (path: string) { tolower(tostring(split(path, @"\")[-1])) };
+// Process starts from all three sources, one shape.
+let procs = (lookback: timespan) { union
+    (DeviceProcessEvents | where TimeGenerated > ago(lookback)
+        | project TimeGenerated, Host = ShortHost(DeviceName), Name = tolower(FileName),
+            CommandLine = ProcessCommandLine, Parent = tolower(InitiatingProcessFileName)),
+    (Event | where TimeGenerated > ago(lookback)
+        | where Source == "Microsoft-Windows-Sysmon" and EventID == 1
+        | extend Image = extract(@"<Data Name=""Image"">([^<]*)</Data>", 1, EventData),
+            CommandLine = extract(@"<Data Name=""CommandLine"">([^<]*)</Data>", 1, EventData),
+            ParentImage = extract(@"<Data Name=""ParentImage"">([^<]*)</Data>", 1, EventData)
+        | project TimeGenerated, Host = ShortHost(Computer), Name = FileOf(Image), CommandLine,
+            Parent = FileOf(ParentImage)),
+    (SecurityEvent | where TimeGenerated > ago(lookback) and EventID == 4688
+        | project TimeGenerated, Host = ShortHost(Computer), Name = FileOf(NewProcessName),
+            CommandLine, Parent = FileOf(ParentProcessName))
+};
+let removed = procs(RuleWindow)
+    | where (Name == "mpcmdrun.exe" or CommandLine has "MpCmdRun") and CommandLine has "-RemoveDefinitions"
+    | project TimeGenerated, Host, Signal = "removed";
+let defender = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where EventLog == "Microsoft-Windows-Windows Defender/Operational" and EventID in (5007, 2001)
+    | extend NewValue = extract(@"<Data Name=""New Value"">([^<]*)</Data>", 1, EventData)
+    // Only Disable* settings switched on; the interval and source order change for normal reasons.
+    // VERIFY-IN-LAB: which update settings Defender reports in 5007 (key spelling "Signature Updates").
+    | extend Signal = case(EventID == 5007
+            and NewValue matches regex @"(?i)\\Signature Updates\\\w*Disable\w*\s*=\s*0x0*1\b", "settings",
+        EventID == 2001, "failed", "")
+    | where isnotempty(Signal)
+    | project TimeGenerated, Host = ShortHost(Computer), Signal;
+union removed, defender
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+    Strong = make_set_if(Signal, Signal != "failed"), Failures = countif(Signal == "failed") by Host
+| where array_length(Strong) > 0 or Failures >= FailuresMin
+| extend Confidence = case(Strong has "removed", 0.9, array_length(Strong) > 0, 0.8, 0.6),
+    Severity = iff(array_length(Strong) > 0, "High", "Medium"),
+    Summary = iff(array_length(Strong) > 0,
+        strcat("Defender updates frozen (", strcat_array(Strong, ", "), ")"),
+        strcat("Defender security intelligence update failed ", Failures, " times"))
+| project FirstSeen, LastSeen, Host, Confidence, Severity, Summary
+'''
+    queryFrequency: 'PT1H'
+    queryPeriod: 'PT1H'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+    ]
+    techniques: [
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+output ruleCount int = 24

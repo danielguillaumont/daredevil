@@ -2,7 +2,7 @@
 
 Built only from evidence that real Kingpin runs on the lab VMs wrote to [`docs/evidence/`](evidence/). A detection nobody has run in the lab is "not run", never assumed. The fixture replay is [scorecard-simulated.md](scorecard-simulated.md).
 
-**0 of 15 detected · 0 of 15 run in lab**  
+**0 of 24 detected · 0 of 24 run in lab**  
 Median time to detect: —  
 Last run: never
 
@@ -23,5 +23,14 @@ Last run: never
 | DD-013 EDR cloud domains sinkholed | KP-SILENCE-DNS | ⏳ not run | — | — |
 | DD-014 Daredevil control tag set on a host | KP-DECEIVE-TAG | ⏳ not run | — | — |
 | DD-015 Daredevil content or collection tampered | KP-ERASE-CONTENT | ⏳ not run | — | — |
+| DD-016 Security process frozen through WerFaultSecure (EDR-Freeze) | KP-KILL-FREEZE | ⏳ not run | — | — |
+| DD-017 Bind link API loaded by a non-system process | KP-DECEIVE-BINDLINK | ⏳ not run | — | — |
+| DD-018 Security agent left stopped by an interrupted installer | KP-KILL-INSTALLER | ⏳ not run | — | — |
+| DD-019 Unapproved security agent appeared | KP-DECEIVE-ROGUEEDR | ⏳ not run | — | — |
+| DD-020 Defender exclusion added | KP-DECEIVE-EXCLUSION | ⏳ not run | — | — |
+| DD-021 Defender exclusions enumerated | KP-DECEIVE-RECON | ⏳ not run | — | — |
+| DD-022 Defender boot-time removal list staged outside Defender | KP-KILL-BTR | ⏳ not run | — | — |
+| DD-023 Safe mode boot configured | KP-KILL-SAFEBOOT | ⏳ not run | — | — |
+| DD-024 Defender security intelligence updates frozen | KP-SILENCE-UPDATES | ⏳ not run | — | — |
 
 Regenerate with `uv run daredevil kingpin scorecard`.

@@ -6,6 +6,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-17
+
+"New blindings": the 2025–26 techniques that blind an EDR without a vulnerable driver
+([ADR 0015](docs/decisions/0015-new-blindings.md)).
+
+### Added
+- DD-016 Security process frozen through WerFaultSecure (EDR-Freeze). Replay KP-KILL-FREEZE.
+- DD-017 Bind link API loaded by a non-system process (EDR-Redir). Replay KP-DECEIVE-BINDLINK.
+- DD-018 Security agent left stopped by an interrupted installer (bring your own installer).
+  Replay KP-KILL-INSTALLER.
+- DD-019 Unapproved security agent appeared (bring your own EDR). Replay KP-DECEIVE-ROGUEEDR.
+- DD-020 Defender exclusion added, graded high for broad paths and executable extensions.
+  Script KP-DECEIVE-EXCLUSION (an empty folder under `C:\DaredevilLab`, reverted).
+- DD-021 Defender exclusions enumerated. Script KP-DECEIVE-RECON (read-only `reg query`).
+- DD-022 Defender boot-time removal list staged outside Defender (`BTR.sys` abuse). Replay
+  KP-KILL-BTR.
+- DD-023 Safe mode boot configured. Script KP-KILL-SAFEBOOT (`bcdedit`, no reboot, reverted).
+- DD-024 Defender security intelligence updates frozen. Replay KP-SILENCE-UPDATES.
+- `senses/process.py`: one process-start and image-load shape across `DeviceProcessEvents`,
+  Sysmon 1/7 and Security 4688; `DeviceImageLoadEvents` in live queries.
+- `blinding:` config section (WER parents, bind link DLLs and allowed folders, installers and
+  timings, approved products, approved exclusions, update failure threshold).
+- 18 scenarios (a true positive and a false positive per detection) and Pester tests for the
+  three script emulations.
+
+### Changed
+- The Kingpin runner test derives the replay set from the `replay.jsonl` files instead of a
+  fixed list.
+
 ## [2.0.0] - 2026-12-17
 
 "Watch the watcher": what happens if someone turns Daredevil against its owner

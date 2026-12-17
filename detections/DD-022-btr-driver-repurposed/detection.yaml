@@ -1,0 +1,41 @@
+id: DD-022
+name: Defender boot-time removal list staged outside Defender
+family: kill
+module: tripwire
+severity: high
+attack:
+- T1685
+- T1112
+status: experimental
+description: A :changelist alternate data stream, or a service Args value pointing at one, was written
+  by something other than Defender or the Malicious Software Removal Tool. Defender's signed boot-time
+  removal driver (BTR.sys) deletes whatever that list names at the next boot. Check Point (2026) showed
+  an administrator can stage the list and have Microsoft's own driver delete another security product
+  before it starts.
+data_sources:
+- Event (Sysmon 15 FileCreateStreamHash, Sysmon 13 registry value set)
+- DeviceFileEvents / DeviceRegistryEvents (MDE P2)
+requires: []
+queries:
+  sentinel: sentinel.kql
+  defender: defender.kql
+  sigma: sigma.yml
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT1H
+  period: PT1H
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+- description: Defender writes its own removal list during a real remediation
+  scenario: btr_defender_remediation
+- description: A week of normal activity
+  scenario: baseline
+tests:
+  true_positive:
+  - btr_staged
+references:
+- https://research.checkpoint.com/2026/btr-reforged-weaponizing-defenders-remediation-driver-as-a-kernel-operation-primitive/
+- https://www.elastic.co/guide/en/security/current/potential-evasion-via-boot-time-removal-tool.html
+- https://attack.mitre.org/techniques/T1685/

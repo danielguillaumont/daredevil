@@ -101,22 +101,24 @@ links, BYOI, BYOEDR, BTR), because the project never ships EDR-killing tools.
 - Ingestion lag: windows judged on `ingestion_time()` with a configurable offset;
   `daredevil lag` measures it per table.
 - Identity keyed on device ID (Entra and Defender) when present, name only as fallback.
+- Shipped 2026-12-17, with **DD-026 Telemetry fading** for the slow-poisoning check (later
+  DD numbers shift by one).
 
 ## v7.0 Canaries and contradictions
 
 - **Canaries**: a benign scheduled task (GPO-deployable PowerShell, no Daredevil agent)
-  writes a marker process and file every N minutes. **DD-026**: Sysmon or Security saw the
+  writes a marker process and file every N minutes. **DD-027**: Sysmon or Security saw the
   canary and the EDR did not, so the EDR is selectively blind. Missing everywhere means the
   host is off, and that is not an alert.
-- **DD-027 Phantom isolation**: Defender reports the device as isolated, but the network
+- **DD-028 Phantom isolation**: Defender reports the device as isolated, but the network
   sense keeps seeing it talk to non-Defender destinations.
-- **DD-028 Healthy but unheard**: the sensor reports `Active` while its event volume has
+- **DD-029 Healthy but unheard**: the sensor reports `Active` while its event volume has
   collapsed against every other sense.
 
 ## v8.0 Coverage map
 
 - `daredevil coverage`: an expected-host inventory (CSV or Entra export) against what each
-  sense actually sees. **DD-029** flags hosts that are expected but have never reported on
+  sense actually sees. **DD-030** flags hosts that are expected but have never reported on
   the EDR sense.
 - Rule health: for each detection, are its tables present and fresh (inspired by deadair)?
 - Exports: JSON, Markdown, and an ATT&CK Navigator layer of what is detected and proven at
@@ -129,7 +131,7 @@ links, BYOI, BYOEDR, BTR), because the project never ships EDR-killing tools.
 - Verdict evaluation harness: golden cases scored for facts, ATT&CK and containment, and an
   injection corpus of attacker-controlled telemetry; runs in CI with a scripted model and on
   demand against a real one.
-- **DD-030 Machine-speed blinding**: three or more different blinding moves on one host
+- **DD-031 Machine-speed blinding**: three or more different blinding moves on one host
   within two minutes, the tempo of an automated or agent-driven intrusion.
 
 ## v10.0 Platform

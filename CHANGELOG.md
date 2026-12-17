@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [6.0.0] - 2026-12-17
+
+"Stronger baselines": slow poisoning, new hosts and late data no longer get past Heartbeat
+([ADR 0018](docs/decisions/0018-stronger-baselines.md)).
+
+### Added
+- DD-026 Telemetry fading: last week's median day under half of the three weeks before on
+  EDR, event log or Sysmon, while another sense held. Count replay KP-SILENCE-FADE.
+- A 28-day reference floor for every heartbeat baseline (`heartbeat.long_horizon_days`).
+- Peer baselines inside host groups for hosts with no history (`heartbeat.peer_baseline`).
+- `heartbeat.ingestion_lag_minutes` (15): the newest windows are not judged yet.
+- `daredevil lag`: per-table ingestion delay from the workspace, checked against the setting.
+- Fixtures: `long_quiet` (five weeks), `slow_fade`, `quiet_fortnight`, `late_ingest`.
+
+### Changed
+- Live per-window counts resolve hosts by device ID (MDE, Entra) before name.
+- `live.timespan_hours` defaults to 720 (30 days) to cover the reference period.
+
 ## [5.0.0] - 2026-12-17
 
 "Always on": Daredevil runs as a service and alerts once per incident

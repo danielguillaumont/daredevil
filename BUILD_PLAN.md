@@ -451,20 +451,21 @@ Daredevil against us?" ([ROADMAP](ROADMAP.md), [ADR 0014](docs/decisions/0014-wa
 - LIVE-PENDING: Slack, Teams and syslog delivery tested against fake transports only; `watch test` checks a real channel.
 
 ### Phase 9 (v6.0) — Stronger baselines
-- [ ] Long-horizon (4-week) comparison and a floor that never drops a slot
-- [ ] Peer baseline per host group
-- [ ] Ingestion-lag offset and `daredevil lag`
-- [ ] Identity keyed on device ID
-- **Gate:** a slow-poisoning scenario and a late-ingestion scenario behave as designed. Tag `v6.0.0`.
+- [x] Long-horizon (4-week) comparison and a floor that never drops a slot (DD-026 Telemetry fading)
+- [x] Peer baseline per host group
+- [x] Ingestion-lag offset and `daredevil lag`
+- [x] Identity keyed on device ID
+- **Gate:** a slow-poisoning scenario and a late-ingestion scenario behave as designed. Tag `v6.0.0`. **Passed offline 2026-12-17**: `slow_fade` raises DD-026 (and DD-002/DD-001 under the floor) and nothing without the 28-day reference; `late_ingest` raises nothing and DD-002 when the lag offset is 0 (`tests/unit/test_baselines_v6.py`).
+- LIVE-PENDING: `daredevil lag` and device-ID keys are tested against a fake runner only.
 
 ### Phase 10 (v7.0) — Canaries and contradictions
-- [ ] Canary task (GPO-deployable PowerShell) and DD-026 selective blinding
-- [ ] DD-027 Phantom isolation
-- [ ] DD-028 Healthy but unheard
+- [ ] Canary task (GPO-deployable PowerShell) and DD-027 selective blinding
+- [ ] DD-028 Phantom isolation
+- [ ] DD-029 Healthy but unheard
 - **Gate:** a selectively blind EDR is caught while a powered-off host is not. Tag `v7.0.0`.
 
 ### Phase 11 (v8.0) — Coverage map
-- [ ] `daredevil coverage` with an expected-host inventory and DD-029 never-heard host
+- [ ] `daredevil coverage` with an expected-host inventory and DD-030 never-heard host
 - [ ] Rule health (tables present and fresh)
 - [ ] ATT&CK Navigator layer export
 - **Gate:** the coverage report names every blind spot in a scenario with a missing host and a missing table. Tag `v8.0.0`.
@@ -472,7 +473,7 @@ Daredevil against us?" ([ROADMAP](ROADMAP.md), [ADR 0014](docs/decisions/0014-wa
 ### Phase 12 (v9.0) — Agentic SOC
 - [ ] `daredevil mcp` read-only MCP server
 - [ ] Verdict evaluation harness and prompt-injection corpus
-- [ ] DD-030 Machine-speed blinding
+- [ ] DD-031 Machine-speed blinding
 - **Gate:** the eval harness passes in CI with the scripted model; every injection case is contained. Tag `v9.0.0`.
 
 ### Phase 13 (v10.0) — Platform

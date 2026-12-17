@@ -41,6 +41,8 @@ jobs:
           uv run daredevil kingpin scorecard --simulated --check
       - name: Detection catalog current (docs/detections.md)
         run: uv run daredevil detections catalog --check
+      - name: ATT&CK Navigator layer current (docs/attack-layer.json)
+        run: uv run daredevil export layer --check
       - name: Content manifest current (detections/MANIFEST.sha256)
         run: uv run daredevil verify
       - name: Fixtures match generator

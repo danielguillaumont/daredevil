@@ -415,6 +415,23 @@ class WatchConfig(BaseModel):
         return value
 
 
+class CoverageConfig(BaseModel):
+    """What should be seen, and is it (v8 coverage map, DD-030)."""
+
+    inventory: Path | None = Field(
+        None,
+        description="Expected hosts: CSV (a host/name/displayName column) or an Entra device "
+        "export (JSON). Relative paths resolve against the project root.",
+    )
+    lookback_days: int = Field(7, ge=1, description="Coverage looks this far back.")
+    stale_hours: int = Field(24, ge=1, description="A table with no rows this long is stale.")
+    # Senses every expected host should report itself (pydantic copies defaults).
+    host_local_senses: list[Sense] = ["edr", "eventlog", "sysmon"]
+    never_heard_min_windows: int = Field(
+        2, ge=1, description="DD-030: windows another sense saw the host in before it counts."
+    )
+
+
 class ContradictionConfig(BaseModel):
     """v7: senses that disagree with what the EDR says (canaries, isolation, health)."""
 
@@ -504,6 +521,7 @@ class Settings(BaseSettings):
     api: ApiConfig = Field(default_factory=ApiConfig)
     watch: WatchConfig = Field(default_factory=WatchConfig)
     contradictions: ContradictionConfig = Field(default_factory=ContradictionConfig)
+    coverage: CoverageConfig = Field(default_factory=CoverageConfig)
     mde_api: MdeApiConfig = Field(default_factory=MdeApiConfig)
     host_groups: list[HostGroup] = Field(default_factory=list)
     maintenance_windows: list[MaintenanceWindow] = Field(default_factory=list)

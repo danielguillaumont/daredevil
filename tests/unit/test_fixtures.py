@@ -29,6 +29,8 @@ def test_every_fixture_loads(name: str) -> None:
         if name == gen.LONG_BASE or manifest.base == f"../{gen.LONG_BASE}"
         else ["SRV22-LAB-DC", "WIN11-LAB-01", "WIN11-LAB-02"]
     )
+    if name in ("never_heard", "coverage_gaps"):  # v8: a domain-joined host with no EDR
+        hosts = sorted([*hosts, gen.UNMANAGED])
     assert [h.host_id for h in source.hosts()] == hosts
     manifest = load_manifest(FIXTURES / name)
     assert manifest.simulated is True

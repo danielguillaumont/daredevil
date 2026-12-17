@@ -26,7 +26,7 @@ from __future__ import annotations
 import gzip
 import json
 from collections import defaultdict
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -125,6 +125,7 @@ class _Layer:
     events: list[TelemetryEvent] = field(default_factory=list)
     facts: list[IdentityFact] = field(default_factory=list)
     observations: list[Observation] = field(default_factory=list)
+    inventory: Path | None = None
 
 
 class Observation(BaseModel):
@@ -204,11 +205,34 @@ def _load_layer(directory: Path, seen: frozenset[Path] = frozenset()) -> _Layer:
     layer.events.extend(
         TelemetryEvent.model_validate(row) for row in _open_jsonl(directory, "events")
     )
+    if (directory / "inventory.csv").is_file():
+        layer.inventory = directory / "inventory.csv"
     layer.facts.extend(IdentityFact.model_validate(r) for r in _open_jsonl(directory, "identities"))
     layer.observations.extend(
         Observation.model_validate(r) for r in _open_jsonl(directory, "observations")
     )
     return layer
+
+
+def _key(*names: str) -> Callable[[str], bool]:
+    return lambda key: key in names
+
+
+FIXTURE_EDR_TABLES = (
+    "DeviceInfo", "DeviceEvents", "DeviceProcessEvents", "DeviceNetworkEvents",
+    "DeviceRegistryEvents", "DeviceFileEvents", "DeviceImageLoadEvents", "DeviceNetworkInfo",
+)  # fmt: skip
+# Table -> which count keys (sense or "ch:<channel>") stand for it in a fixture.
+FIXTURE_TABLE_KEYS: dict[str, Callable[[str], bool]] = {
+    **{t: _key("edr") for t in FIXTURE_EDR_TABLES},
+    "SecurityEvent": _key("ch:Security"),
+    "Event": lambda k: k.startswith("ch:") and k != "ch:Security",
+    "Heartbeat": lambda k: k.startswith("ch:"),  # the AMA agent's own heartbeat
+    "DnsEvents": _key("dns"),
+    "CommonSecurityLog": _key("network"),
+    "SigninLogs": _key("identity"),
+    "IdentityLogonEvents": _key("identity"),
+}
 
 
 class FixtureSource:
@@ -220,6 +244,7 @@ class FixtureSource:
             raise FixtureError(f"fixture directory not found: {self.directory}")
         layer = _load_layer(self.directory)
         self.manifest = layer.manifest
+        self.inventory_path = layer.inventory
         self._hosts = layer.hosts
         self._counts = layer.counts
         self._events = sorted(layer.events, key=lambda e: e.time)
@@ -327,6 +352,33 @@ class FixtureSource:
             and (table_set is None or e.table in table_set)
             and (id_set is None or e.event_id in id_set)
         ]
+
+    def table_freshness(
+        self, tables: Iterable[str], start: datetime, end: datetime
+    ) -> dict[str, datetime | None]:
+        """When each table last had a row in ``[start, end)`` (None: no rows).
+
+        Fixtures hold per-window counts per sense and channel rather than per table, so a table
+        also counts as seen in a window where the sense or channel it feeds had events
+        (``FIXTURE_TABLE_KEYS``): an approximation of the table, good enough for coverage.
+        """
+        step = timedelta(minutes=self.window_minutes)
+        wanted = list(tables)
+        last: dict[str, datetime | None] = dict.fromkeys(wanted)
+        for event in self._events:
+            if event.table in last and start <= event.time < end:
+                seen = last[event.table]
+                last[event.table] = max(seen, event.time) if seen else event.time
+        for (_, window), bucket in self._counts.items():
+            if not start <= window < end:
+                continue
+            for table in wanted:
+                keys = FIXTURE_TABLE_KEYS.get(table)
+                if keys is None or not any(n > 0 and keys(k) for k, n in bucket.items()):
+                    continue
+                seen, done = last[table], window + step
+                last[table] = max(seen, done) if seen else done
+        return last
 
     def inject(self, events: Iterable[TelemetryEvent]) -> int:
         """Add replayed events (Kingpin ``replay`` emulations). Returns how many were added."""

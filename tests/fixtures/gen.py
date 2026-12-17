@@ -753,6 +753,7 @@ class Scenario:
     hosts: list[dict[str, Any]] = field(default_factory=list)
     identities: list[dict[str, Any]] = field(default_factory=list)
     observations: list[dict[str, Any]] = field(default_factory=list)
+    inventory: list[str] = field(default_factory=list)  # expected host names (inventory.csv)
     hunt_hours: float | None = None
     notes: str = ""
     base: str = "../baseline"
@@ -2657,6 +2658,80 @@ def healthy_unheard(world: World) -> Scenario:
     )
 
 
+# --------------------------------------------------------------------------- v8: coverage
+LAB_HOSTS = ("WIN11-LAB-01", "WIN11-LAB-02", "SRV22-LAB-DC")
+UNMANAGED = "WIN11-LAB-03"  # joined to the domain, never onboarded to Defender
+RETIRED = "SRV19-OLD"  # still in the inventory, long gone
+NO_4688 = "process creation auditing never collected"
+
+
+def unmanaged_host() -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """A domain-joined workstation the DNS server and DC see on weekdays, with no EDR."""
+    host = {
+        "host_id": UNMANAGED,
+        "fqdn": f"{UNMANAGED.lower()}.lab.daredevil.local",
+        "aad_device_id": aad_id(UNMANAGED),
+        "ips": ["10.20.0.23"],
+        "kind": "workstation",
+        "tags": [],
+    }
+    rows = []
+    for window in windows():
+        if window.weekday() < 5 and 8 <= window.hour < 18:
+            senses = {"dns": 25 + window.minute // 15, "identity": 3}
+            rows.append({"host_id": UNMANAGED, "window_start": iso(window), "senses": senses})
+    return host, rows
+
+
+@scenario
+def never_heard(world: World) -> Scenario:
+    host, rows = unmanaged_host()
+    return Scenario(
+        name="never_heard",
+        description=f"{UNMANAGED} is in the inventory and the DNS server and domain controller see "
+        "it every weekday, but it has never sent a single EDR event: it was never onboarded, "
+        "so no other detection can see it (DD-030).",
+        expect=[{"detection": "DD-030", "host": UNMANAGED}],
+        inventory=[*LAB_HOSTS, UNMANAGED],
+        hosts=[host],
+        telemetry=rows,
+    )
+
+
+@scenario
+def inventory_stale(world: World) -> Scenario:
+    return Scenario(
+        name="inventory_stale",
+        description=f"The inventory still lists {RETIRED}, retired months ago: no sense sees it "
+        "at all. That is a stale inventory for the coverage report, not an unmonitored host.",
+        expect_absent=["*"],
+        inventory=[*LAB_HOSTS, RETIRED],
+    )
+
+
+@scenario
+def coverage_gaps(world: World) -> Scenario:
+    host, rows = unmanaged_host()
+    return Scenario(
+        name="coverage_gaps",
+        description="Phase 11 gate: every kind of blind spot at once. "
+        f"{UNMANAGED} has no EDR (DD-030), {RETIRED} is in the inventory but seen nowhere, "
+        "WIN11-LAB-01 never had Sysmon, and the Security channel (SecurityEvent) was never "
+        "collected from any host. `daredevil coverage` must name all four.",
+        expect=[{"detection": "DD-030", "host": UNMANAGED}],
+        inventory=[*LAB_HOSTS, UNMANAGED, RETIRED],
+        hosts=[host],
+        telemetry=rows,
+        mask=[
+            mask("WIN11-LAB-01", START, senses=["sysmon"], reason="Sysmon never installed"),
+            *(
+                mask(h, START, channels=["Security"], tables=["SecurityEvent"], reason=NO_4688)
+                for h in LAB_HOSTS
+            ),
+        ],
+    )
+
+
 # --------------------------------------------------------------------------- v4: from recordings
 
 
@@ -2789,6 +2864,9 @@ def write_scenario(out: Path, sc: Scenario) -> None:
         _dump_jsonl(target / "events.jsonl", sorted(sc.events, key=lambda e: e["time"]))
     if sc.telemetry:
         _dump_jsonl(target / "telemetry.jsonl", sc.telemetry)
+    if sc.inventory:
+        lines = ["host,owner,os", *(f"{name},it-ops,Windows" for name in sc.inventory)]
+        (target / "inventory.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
     for stem, rows in (
         ("hosts", sc.hosts),
         ("identities", sc.identities),
@@ -2828,7 +2906,11 @@ def replay_rows(sc: Scenario) -> list[dict[str, Any]]:
 
 
 # Count replays: per-window volumes instead of events, for detections that read readings.
-COUNT_REPLAYS = {"KP-SILENCE-FADE": "slow_fade", "KP-DECEIVE-UNHEARD": "healthy_unheard"}
+COUNT_REPLAYS = {
+    "KP-SILENCE-FADE": "slow_fade",
+    "KP-DECEIVE-UNHEARD": "healthy_unheard",
+    "KP-SILENCE-NEVERHEARD": "never_heard",
+}
 
 
 def count_replay_rows(sc: Scenario) -> list[dict[str, Any]]:

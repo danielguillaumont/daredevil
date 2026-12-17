@@ -1,0 +1,5 @@
+host,owner,os
+WIN11-LAB-01,it-ops,Windows
+WIN11-LAB-02,it-ops,Windows
+SRV22-LAB-DC,it-ops,Windows
+SRV19-OLD,it-ops,Windows

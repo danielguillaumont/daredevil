@@ -160,6 +160,13 @@ contradictions:                 # v7: senses that disagree with the EDR
   isolation_min_queries: 3      # DD-028: non-Defender lookups after isolation
   unheard_min_health_reports: 1 # DD-029: "healthy" reports inside the EDR gap
 
+coverage:                       # v8: what should be seen, and is it
+  inventory: null               # expected hosts: CSV (host column) or Entra device export (JSON)
+  lookback_days: 7
+  stale_hours: 24               # a table with no rows this long is stale (rule health)
+  host_local_senses: [edr, eventlog, sysmon]
+  never_heard_min_windows: 2    # DD-030: windows another sense saw the host in
+
 mde_api:                        # read-only Defender for Endpoint API (Machine.Read.All)
   enabled: false                # machine actions (isolation) are in no Log Analytics table
   base_url: https://api.security.microsoft.com

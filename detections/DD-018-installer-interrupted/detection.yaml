@@ -1,0 +1,38 @@
+id: DD-018
+name: Security agent left stopped by an interrupted installer
+family: kill
+module: tripwire
+severity: high
+attack: [T1685, T1489]
+status: experimental
+description: >
+  A security product's service stopped while an installer was running on the host, and did
+  not come back. "Bring your own installer" (2025) runs a signed installer of the security
+  agent, lets it stop the running agent for the upgrade, then kills the installer: the old
+  agent is gone and the new one never starts. No tamper protection is bypassed because the
+  vendor's own installer did the stopping.
+data_sources:
+  - Event (System 7036 for services in security_products.yaml)
+  - DeviceProcessEvents / Sysmon 1 / SecurityEvent 4688 (installer and taskkill starts)
+requires: []
+queries:
+  sentinel: sentinel.kql
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT1H
+  period: PT2H
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: A normal agent upgrade (the service is running again within minutes)
+    scenario: agent_upgrade
+  - description: A week of normal activity
+    scenario: baseline
+tests:
+  true_positive: [byoi]
+references:
+  - https://www.bleepingcomputer.com/news/security/new-bring-your-own-installer-edr-bypass-used-in-ransomware-attack
+  - https://www.sentinelone.com/blog/protection-against-local-upgrade-technique-described-in-aon-research/
+  - https://attack.mitre.org/techniques/T1685/
+  - https://attack.mitre.org/techniques/T1489/

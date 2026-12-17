@@ -1,0 +1,40 @@
+id: DD-016
+name: Security process frozen through WerFaultSecure (EDR-Freeze)
+family: kill
+module: tripwire
+severity: high
+attack: [T1685]
+status: experimental
+description: >
+  WerFaultSecure.exe, the Windows Error Reporting helper for protected processes, was started
+  with a target process ID and an encryption handle by a parent that is not part of Windows
+  Error Reporting. EDR-Freeze (2025) abuses this to dump a protected security process, then
+  suspends the dumper so the security process stays frozen: the agent looks installed and
+  healthy but does nothing, and no driver or kill is needed.
+data_sources:
+  - DeviceProcessEvents (FileName, ProcessCommandLine, InitiatingProcessFileName; MDE P2)
+  - Event (Microsoft-Windows-Sysmon/Operational 1)
+  - SecurityEvent (4688, with command line auditing)
+requires: [mde-p2]
+queries:
+  sentinel: sentinel.kql
+  defender: defender.kql
+  sigma: sigma.yml
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT1H
+  period: PT1H
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: A real crash report for a protected process (started by wermgr.exe or svchost.exe)
+    scenario: wer_protected_crash
+  - description: A week of normal activity
+    scenario: baseline
+tests:
+  true_positive: [edr_freeze]
+references:
+  - https://www.zerosalarium.com/2025/09/EDR-Freeze-Puts-EDRs-Antivirus-Into-Coma.html
+  - https://github.com/TwoSevenOneT/EDR-Freeze
+  - https://attack.mitre.org/techniques/T1685/

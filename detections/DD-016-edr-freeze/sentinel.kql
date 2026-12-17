@@ -1,0 +1,42 @@
+// DD-016 Security process frozen through WerFaultSecure (EDR-Freeze)
+// Sentinel scheduled rule: every hour over 1 hour. Mirrors reference.py.
+// WerFaultSecure.exe dumps protected processes for Windows Error Reporting. Started by
+// anything else with /pid and /encfile, it can leave the target (the EDR) suspended.
+let WerParents = dynamic(["svchost.exe", "wermgr.exe", "werfault.exe", "werfaultsecure.exe"]); // blinding.werfault_parents
+let RuleWindow = 1h;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let FileOf = (path: string) { tolower(tostring(split(path, @"\")[-1])) };
+// (a) Defender for Endpoint process events.
+let mde = DeviceProcessEvents
+    | where TimeGenerated > ago(RuleWindow)
+    | where FileName =~ "WerFaultSecure.exe"
+    | project TimeGenerated, Host = ShortHost(DeviceName), CommandLine = ProcessCommandLine,
+        Parent = tolower(InitiatingProcessFileName), ParentPath = InitiatingProcessFolderPath;
+// (b) Sysmon 1 through AMA.
+let sysmon = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where Source == "Microsoft-Windows-Sysmon" and EventID == 1
+    | extend Image = extract(@"<Data Name=""Image"">([^<]*)</Data>", 1, EventData),
+        CommandLine = extract(@"<Data Name=""CommandLine"">([^<]*)</Data>", 1, EventData),
+        ParentPath = extract(@"<Data Name=""ParentImage"">([^<]*)</Data>", 1, EventData)
+    | where FileOf(Image) == "werfaultsecure.exe"
+    | project TimeGenerated, Host = ShortHost(Computer), CommandLine,
+        Parent = FileOf(ParentPath), ParentPath;
+// (c) Security 4688 (needs "Include command line in process creation events").
+let security = SecurityEvent
+    | where TimeGenerated > ago(RuleWindow)
+    | where EventID == 4688 and FileOf(NewProcessName) == "werfaultsecure.exe"
+    | project TimeGenerated, Host = ShortHost(Computer), CommandLine,
+        Parent = FileOf(ParentProcessName), ParentPath = ParentProcessName;
+union mde, sysmon, security
+// VERIFY-IN-LAB: exact argument spelling of the EDR-Freeze command line (case, - or /).
+| where CommandLine has "/pid" and CommandLine has "/encfile"
+| where Parent !in~ (WerParents)
+| extend Outside = not(tolower(ParentPath) startswith @"c:\windows\")
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+    Parents = make_set(Parent), CommandLines = make_set(CommandLine, 5),
+    Outside = max(toint(Outside)) by Host
+| extend Confidence = iff(Outside == 1, 0.95, 0.85),
+    Summary = strcat(strcat_array(Parents, ", "),
+        " started WerFaultSecure.exe with /pid and /encfile (EDR-Freeze pattern)")
+| project FirstSeen, LastSeen, Host, Confidence, Summary, CommandLines

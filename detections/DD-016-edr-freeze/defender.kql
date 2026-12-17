@@ -1,0 +1,11 @@
+// DD-016 Security process frozen through WerFaultSecure (EDR-Freeze)
+// Defender XDR advanced hunting / custom detection. Mirrors sentinel.kql branch (a).
+let WerParents = dynamic(["svchost.exe", "wermgr.exe", "werfault.exe", "werfaultsecure.exe"]);
+DeviceProcessEvents
+| where Timestamp > ago(1h)
+| where FileName =~ "WerFaultSecure.exe"
+// VERIFY-IN-LAB: exact argument spelling of the EDR-Freeze command line.
+| where ProcessCommandLine has "/pid" and ProcessCommandLine has "/encfile"
+| where InitiatingProcessFileName !in~ (WerParents)
+| project Timestamp, DeviceId, DeviceName, ReportId, ProcessCommandLine,
+    InitiatingProcessFileName, InitiatingProcessFolderPath, InitiatingProcessAccountName

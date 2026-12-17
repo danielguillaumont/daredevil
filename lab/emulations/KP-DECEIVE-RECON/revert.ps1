@@ -9,7 +9,7 @@
 .EXAMPLE
     .\revert.ps1
 #>
-[CmdletBinding(SupportsShouldProcess)]
+[CmdletBinding()]
 param()
 
 Set-StrictMode -Version Latest
@@ -19,7 +19,7 @@ if (-not (Get-Command Assert-LabHost -ErrorAction SilentlyContinue)) {
 }
 
 function Invoke-KpDeceiveReconRevert {
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding()]
     param()
     Assert-LabHost
     Write-LabLog 'KP-DECEIVE-RECON changed nothing; nothing to revert'

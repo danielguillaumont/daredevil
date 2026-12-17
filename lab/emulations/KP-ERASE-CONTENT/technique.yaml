@@ -1,0 +1,10 @@
+id: KP-ERASE-CONTENT
+name: Daredevil content switched off in Sentinel (replay)
+emulates: An intruder with workspace rights disables a Daredevil analytics rule, deletes the Daredevil data collection rule and rewrites a Daredevil watchlist.
+kind: replay
+attack: [T1685.002, T1685]
+detections: [DD-015]
+requires:
+  - Offline - nothing (rows are injected into the fixture source)
+  - Live - a Logs Ingestion API data collection rule for the replay table (VERIFY-IN-LAB)
+revert: Nothing to revert; replayed rows are labelled DaredevilReplay = true and no Azure resource is touched.

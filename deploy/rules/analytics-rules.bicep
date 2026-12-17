@@ -1488,4 +1488,200 @@ union sinkholed, vanished
   }
 }
 
-output ruleCount int = 13
+resource rule_DD_014 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: '00463762-f2df-5a83-b1e6-471812370b74'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-014 Daredevil control tag set on a host'
+    description: 'A host gained a Daredevil control tag (daredevil-ignore, or the Kingpin lab marker) in its Defender device tags, or a process on the host wrote that tag through the DeviceTagging registry value. A local administrator can tag a device from the device itself, so a tag must never decide what Daredevil watches. Since v2 the tag suppresses nothing; this detection reports it instead.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-014 Daredevil control tag set on a host
+// Sentinel scheduled rule: every hour over 1 day. Mirrors reference.py.
+// A local admin can tag a Defender device from the device itself, through the DeviceTagging
+// registry value. Daredevil v2 never obeys a tag; this rule reports one.
+let IgnoreTag = "daredevil-ignore";   // ignore_tag
+let LabMarker = "daredevil-lab";      // kingpin.lab_marker
+let ControlTags = dynamic(["daredevil-ignore", "daredevil-lab"]);
+let RuleWindow = 1h;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+// (a) The device writes a control tag to DeviceTagging\Group (MDE).
+let mde_writes = DeviceRegistryEvents
+    | where TimeGenerated > ago(RuleWindow)
+    | where ActionType == "RegistryValueSet"
+    | where RegistryKey has @"Windows Advanced Threat Protection\DeviceTagging"
+        and RegistryValueName =~ "Group"
+    | where RegistryValueData has_any (ControlTags)
+    | project TimeGenerated, Host = ShortHost(DeviceName), Process = InitiatingProcessFileName,
+        Tag = RegistryValueData;
+// (b) The same write seen by Sysmon 13 via AMA.
+// VERIFY-IN-LAB: Sysmon 13 TargetObject spelling for the policy key under AMA.
+let sysmon_writes = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where Source == "Microsoft-Windows-Sysmon" and EventID == 13
+    | extend TargetObject = extract(@"<Data Name=""TargetObject"">([^<]*)</Data>", 1, EventData),
+        Details = extract(@"<Data Name=""Details"">([^<]*)</Data>", 1, EventData),
+        Image = extract(@"<Data Name=""Image"">([^<]*)</Data>", 1, EventData)
+    | where TargetObject has @"Windows Advanced Threat Protection\DeviceTagging\Group"
+    | where Details has_any (ControlTags)
+    | project TimeGenerated, Host = ShortHost(Computer), Process = tostring(split(Image, @"\")[-1]),
+        Tag = Details;
+let registry = union mde_writes, sysmon_writes
+    | summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+        Processes = make_set(Process), Tags = make_set(Tag) by Host
+    | extend Signal = "registry", Confidence = 0.9,
+        Summary = strcat(strcat_array(Processes, ", "), " wrote device tag ",
+            strcat_array(Tags, ", "), " (the device tagged itself)");
+// (c) The ignore tag appears in the inventory for a host that did not carry it before.
+// VERIFY-IN-LAB: which DeviceInfo column carries registry-set tags (manual or dynamic).
+let inventory = DeviceInfo
+    | where TimeGenerated > ago(1d)
+    | extend Tags = strcat(tostring(column_ifexists("DeviceManualTags", "")), ",",
+        tostring(column_ifexists("DeviceDynamicTags", "")))
+    | extend Tagged = Tags has IgnoreTag
+    | summarize FirstTagged = minif(TimeGenerated, Tagged), LastTagged = maxif(TimeGenerated, Tagged),
+        FirstUntagged = minif(TimeGenerated, not(Tagged)) by Host = ShortHost(DeviceName)
+    | where isnotempty(FirstTagged) and FirstTagged > ago(RuleWindow)
+    | extend Newly = isnotempty(FirstUntagged) and FirstUntagged < FirstTagged
+    | project Host, FirstSeen = FirstTagged, LastSeen = LastTagged, Signal = "inventory",
+        Confidence = iff(Newly, 0.8, 0.6),
+        Summary = iff(Newly, strcat("Device tag ", IgnoreTag, " newly applied"),
+            strcat("Host carries device tag ", IgnoreTag));
+union registry, (inventory | join kind=leftanti registry on Host)
+| project FirstSeen, LastSeen, Host, Signal, Confidence, Summary
+'''
+    queryFrequency: 'PT1H'
+    queryPeriod: 'P1D'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+      'Persistence'
+    ]
+    techniques: [
+      'T1112'
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+resource rule_DD_015 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: '456e67f0-58dc-52b9-85ae-7d547f7e8b5f'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-015 Daredevil content or collection tampered'
+    description: 'Someone disabled or deleted a Daredevil analytics rule, deleted or rewrote a data collection rule that feeds Daredevil, or changed or deleted a Daredevil watchlist. After a host has been blinded, the next move of a mature intruder is to blind the detection pipeline itself; this is the rule that watches the watcher.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-015 Daredevil content or collection tampered
+// Sentinel scheduled rule: every 15 minutes over 1 hour. Mirrors reference.py.
+// Needs Sentinel auditing and health monitoring turned on (SentinelAudit) and the Azure
+// Activity connector (AzureActivity).
+let Prefix = "Daredevil";                                  // tamper.content_prefix
+let Dcrs = dynamic(["dcr-daredevil-windows-events"]);      // tamper.dcr_names
+let Approved = dynamic([]);                                // tamper.approved_callers
+// (a) A Daredevil analytics rule deleted or switched off.
+// VERIFY-IN-LAB: OperationName wording and the UpdatedResourceState layout.
+let rules = SentinelAudit
+    | where TimeGenerated > ago(1h)
+    | where SentinelResourceType in~ ("Analytic Rule", "Analytics Rule")
+    | where SentinelResourceName startswith Prefix and Status =~ "Success"
+    | extend Caller = tostring(ExtendedProperties.CallerName),
+        Enabled = tobool(parse_json(tostring(ExtendedProperties.UpdatedResourceState)).properties.enabled)
+    | where Caller !in~ (Approved)
+    | extend What = case(OperationName has "delete", "analytics rule deleted",
+        Enabled == false, "analytics rule disabled", "")
+    | where isnotempty(What)
+    | project TimeGenerated, Resource = SentinelResourceName, What, Caller,
+        Severity = "High", Confidence = 0.9;
+// (b) A Daredevil DCR or watchlist written or deleted.
+let collection = AzureActivity
+    | where TimeGenerated > ago(1h)
+    | where ActivityStatusValue in~ ("Success", "Succeeded")
+    | extend Op = toupper(OperationNameValue), Name = tostring(split(_ResourceId, "/")[-1])
+    | where (Op has "MICROSOFT.INSIGHTS/DATACOLLECTIONRULES/" and Name in~ (Dcrs))
+        or (Op has "/WATCHLISTS/" and Name startswith Prefix)
+    | where Caller !in~ (Approved)
+    | extend Kind = iff(Op has "DATACOLLECTIONRULES", "data collection rule", "watchlist"),
+        Deleted = Op endswith "/DELETE"
+    | where Deleted or Op endswith "/WRITE"
+    | project TimeGenerated, Resource = Name,
+        What = strcat(Kind, iff(Deleted, " deleted", " rewritten")), Caller,
+        Severity = iff(Deleted, "High", "Medium"), Confidence = iff(Deleted, 0.9, 0.7);
+union rules, collection
+| extend Resource = strcat("AZURE:", Resource),
+    Summary = strcat(What, ": ", Resource, " by ", iff(isempty(Caller), "unknown caller", Caller))
+| project TimeGenerated, Resource, Severity, Confidence, Caller, Summary
+'''
+    queryFrequency: 'PT15M'
+    queryPeriod: 'PT1H'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+    ]
+    techniques: [
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Resource'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+output ruleCount int = 15

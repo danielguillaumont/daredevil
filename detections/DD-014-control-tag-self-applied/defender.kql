@@ -1,0 +1,12 @@
+// DD-014 Daredevil control tag set on a host (Defender XDR custom detection rule)
+// Run every hour. The device writes a Daredevil control tag into its own Defender device tag.
+// Custom detections need Timestamp, DeviceId and ReportId.
+DeviceRegistryEvents
+| where Timestamp > ago(1h)
+| where ActionType == "RegistryValueSet"
+| where RegistryKey has @"Windows Advanced Threat Protection\DeviceTagging"
+    and RegistryValueName =~ "Group"
+| where RegistryValueData has_any ("daredevil-ignore", "daredevil-lab")
+| project Timestamp, DeviceId, DeviceName, ReportId, RegistryValueData,
+    PreviousRegistryValueData, InitiatingProcessFileName, InitiatingProcessCommandLine,
+    InitiatingProcessAccountName

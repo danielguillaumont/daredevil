@@ -26,6 +26,8 @@ Families: **kill** (stop the sensor), **silence** (cut it off), **deceive** (fee
 | [DD-011](#dd-011) | [Sysmon tampering](../detections/DD-011-sysmon-tampering/README.md) | erase | tripwire | high | T1685 | Sentinel, Sigma | KP-ERASE-SYSMON | 2 |
 | [DD-012](#dd-012) | [Event channel or ETW provider went quiet](../detections/DD-012-channel-silenced/README.md) | erase | heartbeat | medium | T1685, T1685.001 | Sentinel | KP-ERASE-ETW | 1 |
 | [DD-013](#dd-013) | [EDR cloud domains sinkholed](../detections/DD-013-edr-dns-tampering/README.md) | silence | tripwire | high | T1685 | Sentinel, Defender, Sigma | KP-SILENCE-DNS | 3 |
+| [DD-014](#dd-014) | [Daredevil control tag set on a host](../detections/DD-014-control-tag-self-applied/README.md) | deceive | tripwire | high | T1685, T1112 | Sentinel, Defender, Sigma | KP-DECEIVE-TAG | 2 |
+| [DD-015](#dd-015) | [Daredevil content or collection tampered](../detections/DD-015-daredevil-content-tampered/README.md) | erase | tripwire | high | T1685.002, T1685 | Sentinel | KP-ERASE-CONTENT | 1 |
 
 ## DD-001
 
@@ -253,3 +255,35 @@ The EDR's cloud domains resolve to a sinkhole address on a host (hosts file, loc
 - **False positives tested:**
   - EDR cloud lookups resolving normally all week (`baseline`)
   - An administrator adding an intranet entry to the hosts file (`hosts_admin_entry`)
+
+## DD-014
+
+**Daredevil control tag set on a host** · deceive · tripwire · high · status experimental · [folder](../detections/DD-014-control-tag-self-applied/)
+
+A host gained a Daredevil control tag (daredevil-ignore, or the Kingpin lab marker) in its Defender device tags, or a process on the host wrote that tag through the DeviceTagging registry value. A local administrator can tag a device from the device itself, so a tag must never decide what Daredevil watches. Since v2 the tag suppresses nothing; this detection reports it instead.
+
+- **ATT&CK:** T1685 Disable or Modify Tools, T1112 Modify Registry
+- **Requires:** mde-p2
+- **Data sources:**
+  - DeviceRegistryEvents (HKLM\SOFTWARE\Policies\Microsoft\Windows Advanced Threat Protection\DeviceTagging, value Group; MDE P2)
+  - Event (Microsoft-Windows-Sysmon/Operational 13, same key)
+  - DeviceInfo (DeviceManualTags, DeviceDynamicTags)
+- **Proved by:** Kingpin `KP-DECEIVE-TAG`; offline true positives `ignore_tag_self`
+- **False positives tested:**
+  - Intune or GPO sets an ordinary device tag (not a Daredevil control tag) (`device_tag_routine`)
+  - Lab hosts that carried the lab marker all week (set from the portal) (`baseline`)
+
+## DD-015
+
+**Daredevil content or collection tampered** · erase · tripwire · high · status experimental · [folder](../detections/DD-015-daredevil-content-tampered/)
+
+Someone disabled or deleted a Daredevil analytics rule, deleted or rewrote a data collection rule that feeds Daredevil, or changed or deleted a Daredevil watchlist. After a host has been blinded, the next move of a mature intruder is to blind the detection pipeline itself; this is the rule that watches the watcher.
+
+- **ATT&CK:** T1685.002 Disable or Modify Cloud Log, T1685 Disable or Modify Tools
+- **Requires:** nothing beyond the listed tables
+- **Data sources:**
+  - SentinelAudit (analytics rule create, update and delete; Sentinel health and audit enabled)
+  - AzureActivity (Microsoft.Insights/dataCollectionRules and Microsoft.SecurityInsights/watchlists write and delete)
+- **Proved by:** Kingpin `KP-ERASE-CONTENT`; offline true positives `content_tamper`
+- **False positives tested:**
+  - Analytics rules re-deployed or edited while staying enabled, and changes to other rules (`content_redeploy`)

@@ -1,7 +1,7 @@
 {
   "mode": "lab",
   "label": "Lab evidence (Kingpin runs)",
-  "total": 13,
+  "total": 15,
   "run": 0,
   "detected": 0,
   "median_time_to_detect_s": null,
@@ -143,6 +143,28 @@
       "detection_id": "DD-013",
       "title": "EDR cloud domains sinkholed",
       "technique_id": "KP-SILENCE-DNS",
+      "status": "not run",
+      "time_to_detect_s": null,
+      "run_id": null,
+      "host": null,
+      "last_run": null,
+      "reverted": null
+    },
+    {
+      "detection_id": "DD-014",
+      "title": "Daredevil control tag set on a host",
+      "technique_id": "KP-DECEIVE-TAG",
+      "status": "not run",
+      "time_to_detect_s": null,
+      "run_id": null,
+      "host": null,
+      "last_run": null,
+      "reverted": null
+    },
+    {
+      "detection_id": "DD-015",
+      "title": "Daredevil content or collection tampered",
+      "technique_id": "KP-ERASE-CONTENT",
       "status": "not run",
       "time_to_detect_s": null,
       "run_id": null,

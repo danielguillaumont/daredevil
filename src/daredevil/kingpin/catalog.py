@@ -56,6 +56,10 @@ class Expectation(_Strict):
     detection: str = Field(pattern=r"^DD-\d{3}$")
     alert_name: str
     timeout_s: int = Field(gt=0)
+    entity: str | None = Field(
+        default=None,
+        description="Entity the alert names when it is not the host (DD-015: an Azure resource).",
+    )
 
 
 class OfflineProof(_Strict):

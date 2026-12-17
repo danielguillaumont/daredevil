@@ -1,0 +1,36 @@
+id: DD-015
+name: Daredevil content or collection tampered
+family: erase
+module: tripwire
+severity: high
+attack: [T1685.002, T1685]
+status: experimental
+description: >
+  Someone disabled or deleted a Daredevil analytics rule, deleted or rewrote a data collection
+  rule that feeds Daredevil, or changed or deleted a Daredevil watchlist. After a host has been
+  blinded, the next move of a mature intruder is to blind the detection pipeline itself; this
+  is the rule that watches the watcher.
+data_sources:
+  - SentinelAudit (analytics rule create, update and delete; Sentinel health and audit enabled)
+  - AzureActivity (Microsoft.Insights/dataCollectionRules and Microsoft.SecurityInsights/watchlists write and delete)
+requires: []
+queries:
+  sentinel: sentinel.kql
+  defender: null
+  sigma: null
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT15M
+  period: PT1H
+  entity_host_column: Resource
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: Analytics rules re-deployed or edited while staying enabled, and changes to other rules
+    scenario: content_redeploy
+tests:
+  true_positive: [content_tamper]
+references:
+  - https://learn.microsoft.com/en-us/azure/sentinel/audit-sentinel-data
+  - https://learn.microsoft.com/en-us/azure/azure-monitor/essentials/activity-log-schema
+  - https://attack.mitre.org/techniques/T1685/002/

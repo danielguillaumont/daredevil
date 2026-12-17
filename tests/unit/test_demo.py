@@ -9,13 +9,15 @@ from typer.testing import CliRunner
 
 from daredevil import demo
 from daredevil.cli import app
-from daredevil.config import Settings
+from daredevil.config import Settings, detections_dir
 from daredevil.radar.api import default_offline, load_snapshot
 from daredevil.radar.state import RadarSnapshot
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 SIMULATED = "SIMULATED — fixture replay, not lab evidence"
 runner = CliRunner()
+
+N = len(list((detections_dir(Settings())).glob("DD-*")))
 
 
 @pytest.fixture(autouse=True)
@@ -66,8 +68,8 @@ def test_demo_command_tells_the_whole_story() -> None:
         "Verdict case file",
         "recommendations only",
         "network layer",
-        "13 of 13 detected in fixture replay",
-        "0 of 13 run in the lab",
+        f"{N} of {N} detected in fixture replay",
+        f"0 of {N} run in the lab",
     ]
     at = 0
     for text in order:  # each beat appears, in this order

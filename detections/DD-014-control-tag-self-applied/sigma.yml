@@ -1,0 +1,30 @@
+title: Defender Device Tag Set to a Daredevil Control Tag from the Device
+id: 4f7a2c1e-8d3b-4e6a-9b0c-2a1d5e7f9c31
+status: experimental
+description: >
+  Detects a registry write that sets the Microsoft Defender for Endpoint device tag
+  (DeviceTagging\Group) to a Daredevil control tag. A local administrator can tag the device
+  from the device itself; Daredevil never obeys such a tag, and this rule reports it. The
+  inventory signal (the tag appearing in DeviceInfo) needs aggregation and is not in Sigma.
+references:
+  - https://learn.microsoft.com/en-us/defender-endpoint/machine-tags
+  - https://github.com/danielguillaumont/daredevil/tree/main/detections/DD-014-control-tag-self-applied
+author: Daniel Guillaumont
+date: 2026-12-17
+tags:
+  - attack.defense-impairment
+  - attack.t1685
+  - attack.t1112
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|endswith: '\Windows Advanced Threat Protection\DeviceTagging\Group'
+    Details|contains:
+      - 'daredevil-ignore'
+      - 'daredevil-lab'
+  condition: selection
+falsepositives:
+  - A lab build script that marks Daredevil lab VMs from the device (expected on lab hosts only)
+level: high

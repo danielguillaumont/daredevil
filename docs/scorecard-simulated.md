@@ -2,7 +2,7 @@
 
 > **SIMULATED — fixture replay, not lab evidence.** Each detection's offline proof scenario was replayed through its reference implementation. Nothing ran on a lab host; the lab scorecard is [scorecard.md](scorecard.md).
 
-**13 of 13 detected in fixture replay**  
+**15 of 15 detected in fixture replay**  
 Time to detect: n/a (a fixture has no real clock)
 
 | Detection | Technique | Result | Time to detect | Run |
@@ -20,5 +20,7 @@ Time to detect: n/a (a fixture has no real clock)
 | DD-011 Sysmon tampering | KP-ERASE-SYSMON | ✅ detected | — | sim-sysmon_config |
 | DD-012 Event channel or ETW provider went quiet | KP-ERASE-ETW | ✅ detected | — | sim-etw_quiet |
 | DD-013 EDR cloud domains sinkholed | KP-SILENCE-DNS | ✅ detected | — | sim-dns_sinkhole |
+| DD-014 Daredevil control tag set on a host | KP-DECEIVE-TAG | ✅ detected | — | sim-ignore_tag_self |
+| DD-015 Daredevil content or collection tampered | KP-ERASE-CONTENT | ✅ detected | — | sim-content_tamper |
 
 Regenerate with `uv run daredevil kingpin scorecard --simulated`.

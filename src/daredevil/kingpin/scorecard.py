@@ -3,7 +3,7 @@
 Two scorecards, never mixed:
 
 * **lab** (``docs/scorecard.*``) is built only from ``EvidenceRecord`` files that real lab runs
-  wrote to ``kingpin.evidence_dir``. With no runs it honestly says "0 of 13 run in lab".
+  wrote to ``kingpin.evidence_dir``. With no runs it honestly says "0 of N run in lab".
 * **simulated** (``docs/scorecard-simulated.*``) replays each detection's offline proof
   fixture. Every artifact it writes is labelled "SIMULATED — fixture replay, not lab evidence".
 

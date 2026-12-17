@@ -1,0 +1,10 @@
+id: KP-DECEIVE-TAG
+name: Device tags itself daredevil-ignore
+emulates: A local administrator writes the Defender device tag daredevil-ignore into the DeviceTagging registry value, the way an intruder would try to exempt a host from Daredevil.
+kind: script
+attack: [T1685, T1112]
+detections: [DD-014]
+requires:
+  - Local administrator on the lab VM
+  - Defender for Endpoint onboarded (the tag reaches DeviceInfo within about an hour)
+revert: Restores the saved DeviceTagging Group value, or removes it when there was none, and verifies it.

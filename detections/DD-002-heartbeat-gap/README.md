@@ -54,8 +54,9 @@ as *witnesses* instead.
 | One event channel disabled | The event log total barely moves; DD-012 covers channels | `etw_quiet` |
 
 Known residual false positives: a sensor upgrade that restarts the agent for longer than 30
-minutes, and hosts in planned maintenance (use `maintenance_windows` or the
-`daredevil-ignore` tag).
+minutes, and hosts in planned maintenance (use `maintenance_windows`, or a per-host entry
+under `suppressions` with an owner, a reason and an expiry; a `daredevil-ignore` device tag
+no longer suppresses anything and raises DD-014 instead).
 
 ## Triage
 

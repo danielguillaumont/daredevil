@@ -2,7 +2,7 @@
 
 Built only from evidence that real Kingpin runs on the lab VMs wrote to [`docs/evidence/`](evidence/). A detection nobody has run in the lab is "not run", never assumed. The fixture replay is [scorecard-simulated.md](scorecard-simulated.md).
 
-**0 of 24 detected · 0 of 24 run in lab**  
+**0 of 25 detected · 0 of 25 run in lab**  
 Median time to detect: —  
 Last run: never
 
@@ -32,5 +32,6 @@ Last run: never
 | DD-022 Defender boot-time removal list staged outside Defender | KP-KILL-BTR | ⏳ not run | — | — |
 | DD-023 Safe mode boot configured | KP-KILL-SAFEBOOT | ⏳ not run | — | — |
 | DD-024 Defender security intelligence updates frozen | KP-SILENCE-UPDATES | ⏳ not run | — | — |
+| DD-025 Event logging switched off through the registry | KP-ERASE-CMDLINE | ⏳ not run | — | — |
 
 Regenerate with `uv run daredevil kingpin scorecard`.

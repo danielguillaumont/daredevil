@@ -2548,4 +2548,110 @@ union removed, defender
   }
 }
 
-output ruleCount int = 24
+resource rule_DD_025 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
+  scope: workspace
+  name: '71b9da92-5ffb-5316-af80-d7ff4b96e9ec'
+  kind: 'Scheduled'
+  properties: {
+    displayName: 'Daredevil DD-025 Event logging switched off through the registry'
+    description: 'Windows event logging was switched off or emptied with registry writes: the Control\\MiniNt key created (the Event Log service then stops writing), a logging or security service set to disabled directly in its Start value (no System 7040), an event log redirected to another file, or command lines removed from process creation events. Found by running Daredevil over public OTRF recordings in v4: no earlier rule read these keys.'
+    severity: 'High'
+    enabled: enabled
+    query: '''
+// DD-025 Event logging switched off through the registry
+// Sentinel scheduled rule: every hour over 1 hour. Mirrors reference.py.
+// Found by running Daredevil over public OTRF recordings (v4): MiniNt, a disabled EventLog
+// Start value, a redirected log file, or command lines dropped from 4688.
+let LoggingServices = dynamic(["eventlog", "sense", "windefend", "wdnissvc", "mdcoresvc",
+    "sysmon64", "sysmon", "sysmondrv", "wscsvc", "azuremonitoragent"]); // security_products.yaml services
+let RuleWindow = 1h;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let FileOf = (path: string) { tolower(tostring(split(path, @"\")[-1])) };
+let Dword = (d: string) { toint(iff(d matches regex @"^\d+$", d, tostring(toint(strcat("0x", extract(@"0x([0-9a-fA-F]+)", 1, d)))))) };
+let sysmon = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where Source == "Microsoft-Windows-Sysmon" and EventID in (12, 13)
+    | extend Key = tolower(extract(@"<Data Name=""TargetObject"">([^<]*)</Data>", 1, EventData)),
+        Data = extract(@"<Data Name=""Details"">([^<]*)</Data>", 1, EventData),
+        Writer = FileOf(extract(@"<Data Name=""Image"">([^<]*)</Data>", 1, EventData))
+    | project TimeGenerated, Host = ShortHost(Computer), Key, Data, Writer;
+let mde = DeviceRegistryEvents
+    | where TimeGenerated > ago(RuleWindow)
+    | where ActionType in ("RegistryKeyCreated", "RegistryValueSet")
+    | project TimeGenerated, Host = ShortHost(DeviceName),
+        Key = tolower(iff(ActionType == "RegistryValueSet", strcat(RegistryKey, @"\", RegistryValueName), RegistryKey)),
+        Data = RegistryValueData, Writer = tolower(InitiatingProcessFileName);
+let registry = union sysmon, mde
+    | extend Svc = extract(@"\\services\\([^\\]+)\\start$", 1, Key)
+    | extend Signal = case(
+        Key endswith @"\control\minint" or Key has @"\control\minint\", "minint",
+        isnotempty(Svc) and Svc in (LoggingServices) and Dword(Data) == 4 and Writer != "services.exe", "service",
+        Key matches regex @"\\services\\eventlog\\[^\\]+\\file$" and isnotempty(Data) and Data !has @"\winevt\logs\", "redirect",
+        Key endswith @"\processcreationincludecmdline_enabled" and Dword(Data) == 0, "cmdline",
+        "")
+    | where isnotempty(Signal)
+    | project TimeGenerated, Host, Signal;
+// Command lines, for hosts with process auditing but no registry telemetry.
+let commands = union
+    (SecurityEvent | where TimeGenerated > ago(RuleWindow) and EventID == 4688
+        | project TimeGenerated, Host = ShortHost(Computer), Cmd = tolower(CommandLine)),
+    (DeviceProcessEvents | where TimeGenerated > ago(RuleWindow)
+        | project TimeGenerated, Host = ShortHost(DeviceName), Cmd = tolower(ProcessCommandLine))
+    | extend Signal = case(
+        Cmd has " add" and Cmd has @"\control\minint", "minint",
+        Cmd has "processcreationincludecmdline_enabled" and Cmd matches regex @"/d\s+0\b", "cmdline",
+        Cmd matches regex @"\b(set-log|sl)\b.*/(logfilename|lfn):" and Cmd !has @"\winevt\logs\", "redirect",
+        "")
+    | where isnotempty(Signal)
+    | project TimeGenerated, Host, Signal;
+union registry, commands
+| extend Score = case(Signal == "minint", 0.95, Signal == "service", 0.9, Signal == "redirect", 0.8, 0.75)
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Signals = make_set(Signal),
+    Confidence = max(Score) by Host
+| extend Severity = iff(Confidence >= 0.8, "High", "Medium"),
+    Summary = strcat("Event logging switched off through the registry (", strcat_array(Signals, ", "), ")")
+| project FirstSeen, LastSeen, Host, Confidence, Severity, Summary
+'''
+    queryFrequency: 'PT1H'
+    queryPeriod: 'PT1H'
+    triggerOperator: 'GreaterThan'
+    triggerThreshold: 0
+    suppressionDuration: 'PT1H'
+    suppressionEnabled: false
+    tactics: [
+      'DefenseEvasion'
+      'Persistence'
+    ]
+    techniques: [
+      'T1112'
+      'T1562'
+    ]
+    entityMappings: [
+      {
+        entityType: 'Host'
+        fieldMappings: [
+          {
+            identifier: 'HostName'
+            columnName: 'Host'
+          }
+        ]
+      }
+    ]
+    incidentConfiguration: {
+      createIncident: true
+      groupingConfiguration: {
+        enabled: true
+        reopenClosedIncident: false
+        lookbackDuration: 'PT5H'
+        matchingMethod: 'Selected'
+        groupByEntities: [
+          'Host'
+        ]
+        groupByAlertDetails: []
+        groupByCustomDetails: []
+      }
+    }
+  }
+}
+
+output ruleCount int = 25

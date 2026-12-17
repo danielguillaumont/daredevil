@@ -5,6 +5,9 @@ checked by pySigma's validators. Two validators are swapped out (ADR 0010):
 
 * ``attacktag`` downloads the full ATT&CK bundle; ``detections validate`` already checks tags
   against the offline snapshot.
+* ``d3_fendtag`` downloads MITRE D3FEND data on first use, which breaks offline and
+  sandboxed runs. No Daredevil rule carries a ``d3fend.`` tag; ``detections validate``
+  refuses one (``registry.D3FEND_TAG``), so the check is kept without the download.
 * ``filename_length`` / ``duplicate_filename`` judge the repository file name, which is always
   ``sigma.yml``; exported files are named ``DD-XXX-<slug>.yml``.
 """
@@ -24,7 +27,7 @@ from sigma.validators.core import validators
 
 from daredevil.detections.registry import Detection
 
-SKIPPED_VALIDATORS = frozenset({"attacktag", "filename_length", "duplicate_filename"})
+SKIPPED_VALIDATORS = frozenset({"attacktag", "d3_fendtag", "filename_length", "duplicate_filename"})
 
 
 @dataclass

@@ -153,3 +153,11 @@ def test_sigma_attack_tags_must_match_detection(tmp_path: Path) -> None:
 
     (folder / "sigma.yml").write_text("title: [unclosed\n")
     assert "invalid YAML" in validate_directory(tmp_path)[1][0]
+
+
+def test_sigma_d3fend_tags_are_refused(tmp_path: Path) -> None:
+    folder = make_detection(tmp_path, queries={"sentinel": "sentinel.kql", "sigma": "sigma.yml"})
+    rule = "title: A\ntags: [attack.t1685.005, d3fend.d3-pa]\n"
+    (folder / "sigma.yml").write_text(rule, encoding="utf-8")
+    problems = validate_directory(tmp_path)[1]
+    assert any("d3fend tags are not supported offline (d3fend.d3-pa)" in p for p in problems)

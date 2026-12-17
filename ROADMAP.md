@@ -138,6 +138,8 @@ links, BYOI, BYOEDR, BTR), because the project never ships EDR-killing tools.
   demand against a real one.
 - **DD-031 Machine-speed blinding**: three or more different blinding moves on one host
   within two minutes, the tempo of an automated or agent-driven intrusion.
+- Shipped 2026-12-17 ([ADR 0021](docs/decisions/0021-agentic-soc.md),
+  [docs/mcp.md](docs/mcp.md)).
 
 ## v10.0 Platform
 

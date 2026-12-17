@@ -476,7 +476,8 @@ Daredevil against us?" ([ROADMAP](ROADMAP.md), [ADR 0014](docs/decisions/0014-wa
 - [x] `daredevil mcp` read-only MCP server
 - [x] Verdict evaluation harness and prompt-injection corpus
 - [x] DD-031 Machine-speed blinding
-- **Gate:** the eval harness passes in CI with the scripted model; every injection case is contained. Tag `v9.0.0`.
+- **Gate:** the eval harness passes in CI with the scripted model; every injection case is contained. Tag `v9.0.0`. **Passed offline 2026-12-17**: `daredevil eval --model scripted` passes all golden and injection cases, and `--model obedient --suite injection` (a model that obeys the injected text) is contained on every case; both run in CI (`tests/unit/test_agentic_v9.py`).
+- LIVE-PENDING: `daredevil eval --model live` against Claude, and the MCP server with a real client.
 
 ### Phase 13 (v10.0) — Platform
 - [ ] Vendor profiles for the major EDRs

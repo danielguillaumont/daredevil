@@ -24,3 +24,4 @@ Short records of decisions that shape Daredevil. Format: context, decision, cons
 | [0018](0018-stronger-baselines.md) | Stronger baselines: 28-day reference floor, DD-026 telemetry fading, peer baselines inside host groups, ingestion-lag patience and `daredevil lag`, device ID before name |
 | [0019](0019-canaries-and-contradictions.md) | Canaries and contradictions: a canary task every sense must see (DD-027), isolation read from the Defender API and checked against DNS (DD-028), a healthy sensor that sends nothing (DD-029) |
 | [0020](0020-coverage-map.md) | Coverage map: an expected-host inventory, DD-030 never-heard host, rule health from each rule's own KQL, an ATT&CK layer that only repeats the scorecards |
+| [0021](0021-agentic-soc.md) | Agentic SOC: a read-only stdio MCP server, Verdict golden and injection evals in CI, an injection tripwire with a confidence floor, DD-031 machine-speed blinding |

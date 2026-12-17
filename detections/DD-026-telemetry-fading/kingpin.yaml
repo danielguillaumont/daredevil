@@ -1,0 +1,10 @@
+# Kingpin proof for DD-026. A slow fade takes weeks, so it is a count replay: per-window EDR
+# volumes walked down over 14 days, ingested as labelled rows (see the technique README).
+technique: KP-SILENCE-FADE
+host: WIN11-LAB-02
+expect:
+  detection: DD-026
+  alert_name: "Daredevil DD-026 Telemetry fading (slow poisoning)"
+  timeout_s: 90000         # the rule runs once a day
+offline:
+  scenario: slow_fade

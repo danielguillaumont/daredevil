@@ -1,0 +1,10 @@
+id: KP-SILENCE-FADE
+name: EDR telemetry walked down over two weeks (count replay)
+emulates: The EDR's event volume on one host is reduced a little every day for two weeks until it is 15% of normal, the way a widened filter or a trimmed sensor configuration fades a sensor without ever stopping it.
+kind: replay
+attack: [T1685]
+detections: [DD-026]
+requires:
+  - Offline - nothing (per-window counts are overlaid on the fixture source)
+  - Live - a Logs Ingestion API data collection rule for the replay table, and a workspace with four weeks of history for the host (VERIFY-IN-LAB)
+revert: Nothing to revert; no sensor is touched, and replayed rows are labelled DaredevilReplay = true.

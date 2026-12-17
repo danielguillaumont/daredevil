@@ -1,0 +1,40 @@
+id: DD-025
+name: Event logging switched off through the registry
+family: erase
+module: tripwire
+severity: high
+attack: [T1685.001, T1112]
+status: experimental
+description: >
+  Windows event logging was switched off or emptied with registry writes: the Control\MiniNt
+  key created (the Event Log service then stops writing), a logging or security service set
+  to disabled directly in its Start value (no System 7040), an event log redirected to
+  another file, or command lines removed from process creation events. Found by running
+  Daredevil over public OTRF recordings in v4: no earlier rule read these keys.
+data_sources:
+  - Event (Microsoft-Windows-Sysmon/Operational 12, 13)
+  - DeviceRegistryEvents (MDE P2)
+  - DeviceProcessEvents / Sysmon 1 / SecurityEvent 4688 (reg.exe and wevtutil command lines)
+requires: []
+queries:
+  sentinel: sentinel.kql
+  defender: defender.kql
+  sigma: sigma.yml
+sentinel_rule:
+  kind: Scheduled
+  frequency: PT1H
+  period: PT1H
+  entity_host_column: Host
+reference: reference.py
+kingpin: kingpin.yaml
+false_positives:
+  - description: Windows writes the default log file path and services.exe sets a normal start type
+    scenario: eventlog_registry_routine
+  - description: A week of normal activity
+    scenario: baseline
+tests:
+  true_positive: [eventlog_registry_off]
+references:
+  - https://github.com/OTRF/Security-Datasets/tree/master/datasets/atomic/windows/defense_evasion/host
+  - https://attack.mitre.org/techniques/T1685/001/
+  - https://attack.mitre.org/techniques/T1112/

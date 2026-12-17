@@ -2303,6 +2303,78 @@ def update_failure_offline(world: World) -> Scenario:
     )
 
 
+# --------------------------------------------------------------------------- v4: from recordings
+
+
+def sysmon_registry(
+    host_id: str, t: datetime, event_id: int, image: str, target: str, details: str | None = None
+) -> dict[str, Any]:
+    fields: dict[str, Any] = {
+        "EventType": "CreateKey" if event_id == 12 else "SetValue",
+        "Image": image,
+        "TargetObject": target,
+    }
+    if details is not None:
+        fields["Details"] = details
+    return sysmon_event(host_id, t, event_id, **fields)
+
+
+@scenario
+def eventlog_registry_off(world: World) -> Scenario:
+    host = "WIN11-LAB-02"
+    t0 = at(DAY, "18:05", 3)
+    payload = r"C:\Users\Public\payload.exe"
+    return Scenario(
+        name="eventlog_registry_off",
+        description="A payload on WIN11-LAB-02 creates the MiniNt key and disables the EventLog "
+        "service through its Start value, as in the OTRF recordings "
+        "psh_stop_event_logging_controlset_minint_key and "
+        "reg_disable_eventlog_service_startuptype_modification_via_registry.",
+        expect=[{"detection": "DD-025", "host": host}],
+        events=[
+            sysmon_registry(host, t0, 12, payload, r"HKLM\System\CurrentControlSet\Control\MiniNt"),
+            sysmon_registry(
+                host,
+                t0 + timedelta(seconds=4),
+                13,
+                payload,
+                r"HKLM\System\CurrentControlSet\Services\EventLog\Start",
+                "DWORD (0x00000004)",
+            ),
+        ],
+    )
+
+
+@scenario
+def eventlog_registry_routine(world: World) -> Scenario:
+    host = "WIN11-LAB-01"
+    t0 = at(DAY, "08:01", 12)
+    return Scenario(
+        name="eventlog_registry_routine",
+        description="Windows on WIN11-LAB-01 writes the Security log's default file path and "
+        "services.exe sets the EventLog service to automatic start.",
+        expect_absent=["*"],
+        events=[
+            sysmon_registry(
+                host,
+                t0,
+                13,
+                r"C:\Windows\System32\svchost.exe",
+                r"HKLM\System\CurrentControlSet\Services\EventLog\Security\File",
+                r"%SystemRoot%\System32\Winevt\Logs\Security.evtx",
+            ),
+            sysmon_registry(
+                host,
+                t0 + timedelta(seconds=2),
+                13,
+                SERVICES_EXE,
+                r"HKLM\System\CurrentControlSet\Services\EventLog\Start",
+                "DWORD (0x00000002)",
+            ),
+        ],
+    )
+
+
 # --------------------------------------------------------------------------- writer
 
 

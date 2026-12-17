@@ -1,0 +1,8 @@
+technique: KP-ERASE-CMDLINE
+host: WIN11-LAB-02
+expect:
+  detection: DD-025
+  alert_name: "Daredevil DD-025 Event logging switched off through the registry"
+  timeout_s: 3600
+offline:
+  scenario: eventlog_registry_off

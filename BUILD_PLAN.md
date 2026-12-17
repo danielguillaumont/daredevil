@@ -480,11 +480,13 @@ Daredevil against us?" ([ROADMAP](ROADMAP.md), [ADR 0014](docs/decisions/0014-wa
 - LIVE-PENDING: `daredevil eval --model live` against Claude, and the MCP server with a real client.
 
 ### Phase 13 (v10.0) — Platform
-- [ ] Vendor profiles for the major EDRs
-- [ ] Generic NDJSON source
-- [ ] Container image, SBOM and build provenance on release
-- [ ] Final build report v2 to v10
-- **Gate:** a non-Defender profile runs the Tripwire suite offline; the release carries an SBOM and attestation. Tag `v10.0.0`.
+- [x] Vendor profiles for the major EDRs
+- [x] Generic NDJSON source
+- [x] Container image, SBOM and build provenance on release
+- [x] Final build report v2 to v10
+- **Gate:** a non-Defender profile runs the Tripwire suite offline; the release carries an SBOM and attestation. Tag `v10.0.0`. **Passed offline 2026-12-17** for the profile half: the Falcon export `tests/fixtures/ndjson/falcon_blinded` under `--profile crowdstrike` raises DD-003, DD-008, DD-009, DD-010, DD-001 and DD-002 and runs no Defender-only rule (`tests/unit/test_platform_v10.py`). The SBOM is built in CI; the attestations run on the first `v10.0.0` tag push.
+- RELEASE-PENDING: the `v10.0.0` tag (pushed by the repository owner) runs the image push, SBOM attachment and attestations for the first time.
+- LAB-PENDING: Falcon and Sophos catalog entries and the vendor event names in the mappings.
 
 ## 10. Testing strategy
 

@@ -25,3 +25,4 @@ Short records of decisions that shape Daredevil. Format: context, decision, cons
 | [0019](0019-canaries-and-contradictions.md) | Canaries and contradictions: a canary task every sense must see (DD-027), isolation read from the Defender API and checked against DNS (DD-028), a healthy sensor that sends nothing (DD-029) |
 | [0020](0020-coverage-map.md) | Coverage map: an expected-host inventory, DD-030 never-heard host, rule health from each rule's own KQL, an ATT&CK layer that only repeats the scorecards |
 | [0021](0021-agentic-soc.md) | Agentic SOC: a read-only stdio MCP server, Verdict golden and injection evals in CI, an injection tripwire with a confidence floor, DD-031 machine-speed blinding |
+| [0022](0022-platform.md) | Platform: EDR vendor profiles with `edr_scope`, a generic NDJSON source (mappings plus summary rows), a container image, SBOM and provenance attestations on release |

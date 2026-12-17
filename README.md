@@ -87,6 +87,7 @@ flowchart LR
 | **Tripwire** | Did someone touch the controls used to blind sensors, or Daredevil itself? | ✅ DD-003, DD-004, DD-005, DD-006, DD-008, DD-009, DD-010, DD-011, DD-013 to DD-025; DD-031 machine-speed blinding (v9) |
 | **Echolocation** | Is the host still active on network/DNS/identity while its EDR is silent? (flagship) | ✅ DD-001; DD-030 never-heard host (v8, with `daredevil coverage`); contradictions (v7): DD-027 canary unseen by the EDR, DD-028 phantom isolation, DD-029 healthy but unheard |
 | **Scent** | Is a known EDR killer or vulnerable driver on the box? | ✅ DD-007 (LOLDrivers + Microsoft blocklist snapshot) |
+| **Platform** (v10) | Other EDRs and SIEMs | ✅ vendor profiles (CrowdStrike, SentinelOne, Sophos, Elastic) with Defender-only rules skipped; any NDJSON export (ECS, Splunk) via `--offline`; container image, SBOM and provenance ([docs/platform.md](docs/platform.md)) |
 | **Kingpin** | Safe, reversible lab emulation that proves each detection | guard + 29 techniques (14 replays) |
 | **Radar** | Live map of every host and the state of each sense | ✅ web UI (`serve`), text view (`hosts`) |
 | **Verdict** | Case file: timeline, senses that disagreed, ATT&CK, containment advice | ✅ rule-based offline; injection tripwire and eval harness (v9, `daredevil eval`); read-only MCP server (`daredevil mcp`); Claude with read-only tools ⏳ LIVE-PENDING (tested with scripted models only) |
@@ -116,6 +117,8 @@ uv run daredevil audit verify                               # Kingpin and query 
 uv run daredevil coverage --offline tests/fixtures/coverage_gaps  # blind spots: unmanaged host, no Sysmon, dead rules
 uv run daredevil eval --model obedient --suite injection           # Verdict stays contained when telemetry talks to it
 uv run daredevil mcp --offline tests/fixtures/demo                # read-only MCP server for agents (stdio)
+uv run daredevil hunt --offline tests/fixtures/ndjson/falcon_blinded --profile crowdstrike  # a Falcon estate's Elastic export
+docker build -t daredevil . && docker run --rm daredevil demo     # the same, in a container
 uv run daredevil import otrf dataset.zip                    # hunt a public recording (OTRF JSON or, with --extra evtx, EVTX)
 
 npm.cmd --prefix web ci                                      # once: build the Radar view
@@ -327,6 +330,8 @@ docs/            architecture, detection catalog, threat model, demo script, ADR
 | [Watch](docs/watch.md) | Always-on mode: incidents, escalation, outputs, exit codes, host groups, running it as a service |
 | [Coverage map](docs/coverage.md) | Expected-host inventory, per-host sense coverage, rule health, the ATT&CK Navigator layer |
 | [Agents and evals](docs/mcp.md) | The read-only MCP server, the Verdict eval harness and the prompt-injection corpus |
+| [Platform](docs/platform.md) | EDR vendor profiles, the NDJSON source and mappings, the container image, SBOM and provenance |
+| [Build report](docs/BUILD_REPORT.md) | How v2 to v10 were built and checked, and what is still pending |
 | [Demo script](docs/demo.md) | The 3-minute interview walkthrough |
 | [Decisions](docs/decisions/README.md) | Architecture decision records |
 | [Build report](docs/BUILD_REPORT.md) | What was built, test numbers, and what is still lab-pending |

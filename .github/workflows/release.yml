@@ -1,8 +1,14 @@
 name: Release
 
-# On a v* tag: build the Sentinel deploy package and the scorecards (scripts/release_assets.py)
-# and attach them to the GitHub release. If the release doesn't exist yet, it is created with
-# that version's CHANGELOG section as its notes; if it does, the assets are replaced.
+# On a v* tag: build the Sentinel deploy package and the scorecards (scripts/release_assets.py),
+# the Python wheel and sdist, and a CycloneDX SBOM, attest their build provenance, and attach
+# them to the GitHub release. If the release doesn't exist yet, it is created with that
+# version's CHANGELOG section as its notes; if it does, the assets are replaced.
+# The `image` job (v10) builds the container image, pushes it to GHCR and attests it.
+#
+# Verify:  gh attestation verify dist-release/<file> --repo danielguillaumont/daredevil
+#          gh attestation verify oci://ghcr.io/danielguillaumont/daredevil:<version> \
+#            --repo danielguillaumont/daredevil
 on:
   push:
     tags: ["v*"]
@@ -25,6 +31,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
@@ -42,6 +51,23 @@ jobs:
         run: az bicep install
       - name: Build assets
         run: uv run python scripts/release_assets.py "$TAG" dist-release
+      - name: Wheel and sdist
+        run: uv build --out-dir dist-release
+      - name: SBOM (CycloneDX, the locked runtime dependencies)
+        run: |
+          uv sync --locked --no-dev --no-editable
+          uvx --from cyclonedx-bom==9.0.2 cyclonedx-py environment \
+            --pyproject pyproject.toml --of JSON --output-reproducible \
+            -o "dist-release/daredevil-${TAG#v}.cdx.json" .venv
+      - name: Build provenance for every asset
+        uses: actions/attest@v4
+        with:
+          subject-path: dist-release/*
+      - name: SBOM attestation for the wheel
+        uses: actions/attest@v4
+        with:
+          subject-path: dist-release/*.whl
+          sbom-path: dist-release/daredevil-*.cdx.json
       - name: Release notes from the CHANGELOG
         run: |
           version="${TAG#v}"
@@ -59,3 +85,60 @@ jobs:
           else
             gh release create "$TAG" dist-release/* --title "Daredevil $TAG" --notes-file release-notes.md --verify-tag
           fi
+
+  image:
+    name: Container image (GHCR, provenance, SBOM)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Build
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          docker build \
+            --label "org.opencontainers.image.version=${TAG#v}" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$image:${TAG#v}" -t "$image:latest" .
+      - name: Smoke test
+        run: |
+          docker run --rm "$IMAGE:${TAG#v}" --version
+          docker run --rm "$IMAGE:${TAG#v}" hunt --offline tests/fixtures/ndjson/falcon_blinded \
+            --profile crowdstrike --json > /dev/null
+      - name: Push
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:${TAG#v}"
+          docker push "$IMAGE:latest"
+          digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:${TAG#v}")"
+          echo "DIGEST=${digest#*@}" >> "$GITHUB_ENV"
+      - name: SBOM (CycloneDX, the image's Python environment)
+        run: |
+          uv sync --locked --no-dev --no-editable
+          uvx --from cyclonedx-bom==9.0.2 cyclonedx-py environment \
+            --pyproject pyproject.toml --of JSON --output-reproducible -o image.cdx.json .venv
+      - name: Build provenance
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ env.DIGEST }}
+          push-to-registry: true
+      - name: SBOM attestation
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ env.DIGEST }}
+          sbom-path: image.cdx.json
+          push-to-registry: true

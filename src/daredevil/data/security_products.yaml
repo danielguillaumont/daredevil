@@ -13,6 +13,13 @@
 #                 Windows Update, CRLs, *.blob.core.windows.net) are deliberately excluded: privacy
 #                 tools block them for reasons unrelated to EDR.
 #   [sysmon]      https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
+#   [duke-cs]     Duke OIT, "Troubleshooting the CrowdStrike Falcon Sensor for Windows",
+#                 https://oit.duke.edu/help/articles/kb0035354/ (read 2026-12-17): `sc query csagent`.
+#   [sophos-svc]  Secureworks Taegis, "Sophos Endpoint Agent Technical Details",
+#                 https://docs.taegis.secureworks.com/sophos_agent/sophos_tech_details/
+#                 (read 2026-12-17): service display names and their executables.
+#   CrowdStrike Falcon is absent from EDRSilencer's list (it protects its own processes); its
+#   entries below are for the v10 vendor profile and are VERIFY-IN-LAB unless sourced.
 #   VERIFY-IN-LAB entries are believed correct but not confirmed on a primary source yet.
 #
 # Domain patterns: "*.example.com" matches example.com and any subdomain; anything else is an
@@ -94,6 +101,37 @@ products:
       - SentinelStaticEngineScanner.exe
       - SentinelHelperService.exe
       - SentinelBrowserNativeHost.exe
+  - id: crowdstrike
+    name: CrowdStrike Falcon
+    vendor: CrowdStrike
+    binaries: [CSFalconService.exe, CSFalconContainer.exe]  # VERIFY-IN-LAB
+    services: [CSFalconService]             # VERIFY-IN-LAB
+    drivers: [CSAgent]                      # [duke-cs] (csagent, a file system driver service)
+    service_display_names: [CrowdStrike Falcon Sensor Service]  # VERIFY-IN-LAB
+    cloud_domains: ["*.cloudsink.net"]      # VERIFY-IN-LAB (Falcon cloud, region-specific hosts)
+  - id: sophos
+    name: Sophos Endpoint / Intercept X
+    vendor: Sophos
+    binaries:                               # [sophos-svc]
+      - SophosHealth.exe
+      - SophosFS.exe
+      - SEDService.exe
+      - SSPService.exe
+      - SntpService.exe
+      - mcsagent.exe
+      - mcsclient.exe
+      - hmpalert.exe
+      - SophosMTR.exe
+    service_display_names:                  # [sophos-svc]
+      - Sophos Health Service
+      - Sophos File Scanner Service
+      - Sophos Endpoint Defense Service
+      - Sophos System Protection Service
+      - Sophos Network Threat Protection
+      - Sophos MCS Agent
+      - Sophos MCS Client
+      - HitmanPro.Alert Service
+    cloud_domains: ["*.sophos.com"]         # VERIFY-IN-LAB (Sophos Central endpoints vary by region)
   - id: cylance
     name: Cylance
     vendor: BlackBerry

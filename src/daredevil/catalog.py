@@ -82,6 +82,12 @@ def render(detections: list[Detection], root: Path) -> str:
             "",
             f"- **ATT&CK:** {_attack(d.attack)}",
             f"- **Requires:** {', '.join(d.requires) or 'nothing beyond the listed tables'}",
+            "- **EDR vendors:** "
+            + (
+                "Defender only (skipped under other `edr.profile`s)"
+                if d.edr_scope == "defender"
+                else "any (`edr.profile`)"
+            ),
             "- **Data sources:**",
             *[f"  - {s}" for s in d.data_sources],
             f"- **Proved by:** Kingpin `{technique(d)}`; offline true positives "

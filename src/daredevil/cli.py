@@ -91,7 +91,9 @@ SIMULATED_LABEL = "SIMULATED — fixture replay, not lab evidence"
 
 OfflineOpt = Annotated[
     Path | None,
-    typer.Option("--offline", help="Fixture directory to read instead of a live workspace."),
+    typer.Option(
+        "--offline", help="Fixture dir or NDJSON SIEM export to read instead of a live workspace."
+    ),
 ]
 
 
@@ -877,6 +879,23 @@ def export_layer(
     console.print(f"wrote {target}")
 
 
+@export_app.command("ndjson")
+def export_ndjson(
+    fixture: Annotated[Path, typer.Argument(help="Fixture directory to export.")],
+    out: Annotated[Path, typer.Argument(help="Folder to write the export to.")],
+) -> None:
+    """A fixture as an ECS NDJSON export: what the generic NDJSON source reads (v10)."""
+    from daredevil.ndjson_export import export
+    from daredevil.sources import FixtureSource
+
+    source = FixtureSource(fixture)
+    files = export(source, name=source.manifest.name, description=source.manifest.description)
+    out.mkdir(parents=True, exist_ok=True)
+    for name, text in files.items():
+        (out / name).write_text(text, encoding="utf-8", newline="\n")
+    console.print(f"wrote {len(files)} files to {out}: hunt it with --offline {out}")
+
+
 @export_app.command("sigma")
 def export_sigma(
     out: Annotated[
@@ -1398,14 +1417,49 @@ def lag(
 
 
 @app.command()
+def profiles() -> None:
+    """EDR vendor profiles: which product is the EDR, and which detections each one runs."""
+    from daredevil.products import load_catalog
+    from daredevil.profiles import active_profile, load_profiles, split
+
+    settings = load_settings()
+    detections = load_detections(detections_dir(settings))
+    current = active_profile(settings).id
+    catalog = load_catalog(settings)
+    table = Table(title="EDR vendor profiles")
+    for column in ("Profile", "EDR", "Binaries", "Detections", "Skipped (Defender only)"):
+        table.add_column(column)
+    for prof in load_profiles().values():
+        run, skipped = split(detections, prof)
+        binaries = sorted({b for p in prof.edr_products(catalog) for b in p.binaries})
+        table.add_row(
+            prof.id + (" *" if prof.id == current else ""),
+            prof.name,
+            ", ".join(binaries[:3]) + (" ..." if len(binaries) > 3 else ""),
+            str(len(run)),
+            ", ".join(d.id for d in skipped) or "-",
+        )
+    console.print(table)
+    console.print("* active (edr.profile). Use hunt --profile ID to try another.")
+
+
+@app.command()
 def hunt(
     offline: OfflineOpt = None,
     since: Annotated[str | None, typer.Option(help="Look-back window, e.g. 24h, 90m, 7d.")] = None,
     host: Annotated[str | None, typer.Option(help="Only report this host.")] = None,
     as_json: Annotated[bool, typer.Option("--json", help="Print findings as JSON.")] = False,
+    profile: Annotated[
+        str | None,
+        typer.Option(help="EDR vendor profile (default: edr.profile). See `daredevil profiles`."),
+    ] = None,
 ) -> None:
     """Run every detection and print findings."""
     settings = load_settings()
+    if profile:
+        settings = settings.model_copy(
+            update={"edr": settings.edr.model_copy(update={"profile": profile})}
+        )
     try:
         source = open_source(settings, offline)
     except ValueError as exc:
@@ -1414,6 +1468,13 @@ def hunt(
     window = parse_duration(since) if since else timedelta(hours=settings.hunt.since_hours)
     start, end = hunt_window(source, window)
     detections = load_detections(detections_dir(settings))
+    from daredevil.profiles import UnknownProfileError, active_profile
+
+    try:
+        active_profile(settings)
+    except UnknownProfileError as exc:
+        err_console.print(f"[red]{exc}[/]")
+        raise typer.Exit(2) from exc
     result = run_grouped(source, settings, detections, start, end, host_id=host)
     cases = correlate(result.findings, timedelta(minutes=settings.correlation.case_window_minutes))
     if as_json:
@@ -1427,11 +1488,18 @@ def hunt(
             "errors": result.errors,
             "suppressed": [f.model_dump(mode="json") for f in result.suppressed],
             "expired_suppressions": result.expired_suppressions,
+            "profile": settings.edr.profile,
+            "not_applicable": result.not_applicable,
         }
         console.print_json(json.dumps(payload))
     else:
         render_hunt(result)
         render_cases(cases)
+        if result.not_applicable:
+            console.print(
+                f"Profile {settings.edr.profile}: {len(result.not_applicable)} Defender-only "
+                f"detections not run ({', '.join(result.not_applicable)})."
+            )
     if result.errors:
         raise typer.Exit(3)
     worst = max((SEVERITY_ORDER[f.severity] for f in result.findings), default=-1)

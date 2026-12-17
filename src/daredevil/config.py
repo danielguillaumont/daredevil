@@ -463,6 +463,26 @@ class ContradictionConfig(BaseModel):
     )
 
 
+class EdrConfig(BaseModel):
+    """Which EDR this estate runs (v10). Picks the vendor profile in ``data/profiles.yaml``."""
+
+    profile: str = Field(
+        "mde",
+        description="Vendor profile id: mde, crowdstrike, sentinelone, sophos, elastic, ... "
+        "Detections scoped to Defender are skipped under any other profile.",
+    )
+
+
+class NdjsonConfig(BaseModel):
+    """Generic NDJSON source (v10): any SIEM export, mapped to Daredevil's tables."""
+
+    mapping: str = Field(
+        "ecs",
+        description="Built-in mapping (ecs, splunk) or a path to a mapping YAML file.",
+    )
+    window_minutes: int = Field(15, gt=0, description="Bucket size for event counts.")
+
+
 class MdeApiConfig(BaseModel):
     """Read-only Defender for Endpoint API: machine actions (isolation) are in no table."""
 
@@ -530,6 +550,8 @@ class Settings(BaseSettings):
     contradictions: ContradictionConfig = Field(default_factory=ContradictionConfig)
     coverage: CoverageConfig = Field(default_factory=CoverageConfig)
     mde_api: MdeApiConfig = Field(default_factory=MdeApiConfig)
+    edr: EdrConfig = Field(default_factory=EdrConfig)
+    ndjson: NdjsonConfig = Field(default_factory=NdjsonConfig)
     host_groups: list[HostGroup] = Field(default_factory=list)
     maintenance_windows: list[MaintenanceWindow] = Field(default_factory=list)
     suppressions: list[Suppression] = Field(default_factory=list)

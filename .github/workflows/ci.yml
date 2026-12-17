@@ -99,6 +99,28 @@ jobs:
           name: coverage-xml
           path: coverage.xml
 
+  image:
+    name: Container image (build, smoke test, SBOM)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Build
+        run: docker build -t daredevil:ci .
+      - name: Smoke test (offline demo, a CrowdStrike NDJSON export, the eval harness)
+        run: |
+          docker run --rm daredevil:ci --version
+          docker run --rm daredevil:ci demo > /dev/null
+          docker run --rm daredevil:ci hunt --offline tests/fixtures/ndjson/falcon_blinded \
+            --profile crowdstrike --json > /dev/null
+          docker run --rm daredevil:ci eval --model scripted > /dev/null
+      - name: SBOM (what the release attaches and attests)
+        run: |
+          uv sync --locked --no-dev --no-editable
+          uvx --from cyclonedx-bom==9.0.2 cyclonedx-py environment \
+            --pyproject pyproject.toml --of JSON --output-reproducible -o sbom.cdx.json .venv
+          python3 -c "import json; d = json.load(open('sbom.cdx.json')); assert d['components'], d"
+
   powershell:
     name: PowerShell static analysis and Pester (mocked)
     runs-on: windows-latest

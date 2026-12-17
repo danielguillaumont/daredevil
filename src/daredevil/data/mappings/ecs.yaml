@@ -1,0 +1,21 @@
+# Elastic Common Schema: Winlogbeat / Elastic Agent Windows integration for the Windows event
+# log and Sysmon, plus EDR events from Elastic's vendor integrations.
+#
+# winlog.* field names: https://www.elastic.co/guide/en/beats/winlogbeat/current/exported-fields-winlog.html
+# EDR event.module values are VERIFY-IN-LAB: check what your integration version writes.
+name: ecs
+description: Elastic (Winlogbeat / Elastic Agent), ECS field names
+time: "@timestamp"
+host: host.name
+event_id: winlog.event_id
+channel: winlog.channel
+provider: winlog.provider_name
+event_data: [winlog.event_data]
+rules:
+  # The EDR sense: whatever the vendor integration ships.
+  - when: {event.module: [crowdstrike, sentinel_one, sophos, endpoint]}  # VERIFY-IN-LAB
+    sense: edr
+  - when: {winlog.channel: Security}
+    table: SecurityEvent
+  - when: {winlog.channel: "*"}
+    table: Event

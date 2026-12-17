@@ -1,0 +1,8 @@
+name: falcon_blinded
+description: A CrowdStrike Falcon estate, exported from Elastic. On WIN11-LAB-01 an operator stops the
+  Falcon service, then weakens auditing and clears the Security and System logs, hours apart. On WIN11-LAB-02
+  a WFP filter cuts Falcon off from its cloud at 14:02 and the EDR goes silent while the host carries
+  on. Hunted with --profile crowdstrike, the Defender-only detections are not run.
+mapping: ecs
+simulated: true
+window_minutes: 15

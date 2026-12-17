@@ -1,0 +1,21 @@
+# Splunk: events exported as JSON (search | outputlookup, or the REST export with
+# output_mode=json_rows flattened to objects). Splunk Add-on for Microsoft Windows field names:
+# LogName, EventCode, SourceName; extracted fields sit at the top level, so the whole row is the
+# event data.
+#
+# EDR sourcetypes are VERIFY-IN-LAB: check what your add-on version writes.
+name: splunk
+description: Splunk JSON export, Splunk Add-on for Microsoft Windows field names
+time: _time
+host: host
+event_id: EventCode
+channel: LogName
+provider: SourceName
+event_data: ["."]
+rules:
+  - when: {sourcetype: ["crowdstrike:events:sensor", "sentinelone:channel:events", "sophos:central:events"]}  # VERIFY-IN-LAB
+    sense: edr
+  - when: {LogName: Security}
+    table: SecurityEvent
+  - when: {LogName: "*"}
+    table: Event

@@ -12,6 +12,7 @@ from daredevil.config import Settings, Suppression
 from daredevil.detections.context import DetectionContext
 from daredevil.detections.registry import Detection
 from daredevil.models import SEVERITY_ORDER, Finding
+from daredevil.profiles import active_profile, split
 from daredevil.sources.base import TelemetrySource
 
 log = structlog.get_logger(__name__)
@@ -31,6 +32,8 @@ class HuntResult:
     errors: dict[str, str] = field(default_factory=dict)
     detections_run: list[str] = field(default_factory=list)
     expired_suppressions: list[str] = field(default_factory=list)
+    # Defender-scoped detections skipped under another EDR profile (v10).
+    not_applicable: list[str] = field(default_factory=list)
 
 
 def hunt_window(
@@ -85,7 +88,9 @@ def run_detections(
     result.expired_suppressions = expired_suppressions(settings, end)
     for line in result.expired_suppressions:
         log.warning("suppression_expired", detail=line)
-    ordered = sorted(detections, key=lambda d: (MODULE_ORDER[d.modules[-1]], d.id))
+    runnable, skipped = split(detections, active_profile(settings))
+    result.not_applicable = sorted(d.id for d in skipped)
+    ordered = sorted(runnable, key=lambda d: (MODULE_ORDER[d.modules[-1]], d.id))
     prior: list[Finding] = []
     for detection in ordered:
         ctx = DetectionContext(

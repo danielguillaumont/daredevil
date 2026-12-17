@@ -8,12 +8,15 @@ from daredevil.config import Settings, resolve_path
 from daredevil.sources.base import TelemetrySource
 from daredevil.sources.fixture import FixtureSource
 from daredevil.sources.loganalytics import LogAnalyticsSource
+from daredevil.sources.ndjson import NdjsonSource, is_ndjson_export
 
-__all__ = ["FixtureSource", "LogAnalyticsSource", "TelemetrySource", "open_source"]
+__all__ = ["FixtureSource", "LogAnalyticsSource", "NdjsonSource", "TelemetrySource", "open_source"]
 
 
 def open_source(settings: Settings, offline: Path | None = None) -> TelemetrySource:
-    """Pick the source: an explicit fixture dir, else live if a workspace is configured."""
+    """Pick the source: an explicit fixture dir or NDJSON export, else live if configured."""
+    if offline is not None and is_ndjson_export(offline):
+        return NdjsonSource(offline, settings.ndjson, hostmap=settings.hostmap)
     if offline is not None:
         return FixtureSource(offline, hostmap=settings.hostmap)
     if settings.live.workspace_id:

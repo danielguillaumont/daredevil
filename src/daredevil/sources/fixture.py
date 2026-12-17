@@ -240,11 +240,18 @@ FIXTURE_TABLE_KEYS: dict[str, Callable[[str], bool]] = {
 class FixtureSource:
     """``TelemetrySource`` over a fixture directory."""
 
-    def __init__(self, directory: Path | str, hostmap: HostMapConfig | None = None) -> None:
+    def __init__(
+        self,
+        directory: Path | str,
+        hostmap: HostMapConfig | None = None,
+        *,
+        layer: _Layer | None = None,
+    ) -> None:
         self.directory = Path(directory)
-        if not self.directory.is_dir():
-            raise FixtureError(f"fixture directory not found: {self.directory}")
-        layer = _load_layer(self.directory)
+        if layer is None:
+            if not self.directory.is_dir():
+                raise FixtureError(f"fixture directory not found: {self.directory}")
+            layer = _load_layer(self.directory)
         self.manifest = layer.manifest
         self.inventory_path = layer.inventory
         self._hosts = layer.hosts

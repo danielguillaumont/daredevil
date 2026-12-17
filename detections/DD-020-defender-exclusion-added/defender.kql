@@ -1,0 +1,10 @@
+// DD-020 Defender exclusion added
+// Defender XDR advanced hunting: registry writes under the Defender exclusion keys.
+// VERIFY-IN-LAB: whether Defender for Endpoint records writes to its own exclusion keys in
+// DeviceRegistryEvents (tamper protection may hide them); 5007 in Sentinel is the main signal.
+DeviceRegistryEvents
+| where Timestamp > ago(1h)
+| where ActionType in ("RegistryValueSet", "RegistryKeyCreated")
+| where RegistryKey has @"\Windows Defender\Exclusions\"
+| project Timestamp, DeviceId, DeviceName, ReportId, RegistryKey, RegistryValueName,
+    InitiatingProcessFileName, InitiatingProcessCommandLine, InitiatingProcessAccountName

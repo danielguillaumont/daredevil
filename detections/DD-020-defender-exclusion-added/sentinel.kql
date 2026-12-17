@@ -1,0 +1,47 @@
+// DD-020 Defender exclusion added
+// Sentinel scheduled rule: every hour over 1 hour. Mirrors reference.py.
+// An exclusion is a blind spot the agent reports as healthy.
+let Allowed = dynamic([]);  // blinding.exclusion_allowed (path prefixes, extensions, processes)
+let RuleWindow = 1h;
+let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+let FileOf = (path: string) { tolower(tostring(split(path, @"\")[-1])) };
+// Process starts from all three sources, one shape.
+let procs = (lookback: timespan) { union
+    (DeviceProcessEvents | where TimeGenerated > ago(lookback)
+        | project TimeGenerated, Host = ShortHost(DeviceName), Name = tolower(FileName),
+            CommandLine = ProcessCommandLine, Parent = tolower(InitiatingProcessFileName)),
+    (Event | where TimeGenerated > ago(lookback)
+        | where Source == "Microsoft-Windows-Sysmon" and EventID == 1
+        | extend Image = extract(@"<Data Name=""Image"">([^<]*)</Data>", 1, EventData),
+            CommandLine = extract(@"<Data Name=""CommandLine"">([^<]*)</Data>", 1, EventData),
+            ParentImage = extract(@"<Data Name=""ParentImage"">([^<]*)</Data>", 1, EventData)
+        | project TimeGenerated, Host = ShortHost(Computer), Name = FileOf(Image), CommandLine,
+            Parent = FileOf(ParentImage)),
+    (SecurityEvent | where TimeGenerated > ago(lookback) and EventID == 4688
+        | project TimeGenerated, Host = ShortHost(Computer), Name = FileOf(NewProcessName),
+            CommandLine, Parent = FileOf(ParentProcessName))
+};
+// (a) Defender 5007: configuration changed. New Value: HKLM\...\Exclusions\Paths\C:\x = 0x0
+let config = Event
+    | where TimeGenerated > ago(RuleWindow)
+    | where EventLog == "Microsoft-Windows-Windows Defender/Operational" and EventID == 5007
+    | extend NewValue = extract(@"<Data Name=""New Value"">([^<]*)</Data>", 1, EventData)
+    | extend Kind = tolower(extract(@"\\Exclusions\\(Paths|Extensions|Processes|IpAddresses)\\", 1, NewValue)),
+        Value = trim(@"\s+", extract(@"\\Exclusions\\[A-Za-z]+\\(.+?)\s*=", 1, NewValue))
+    | where isnotempty(Kind)
+    | project TimeGenerated, Host = ShortHost(Computer), Kind, Value;
+// (b) The cmdlet on a command line.
+let cmdlet = procs(RuleWindow)
+    | where CommandLine has_any ("Add-MpPreference", "Set-MpPreference") and CommandLine has "-Exclusion"
+    | extend Kind = tolower(extract(@"(?i)-Exclusion(Path|Extension|Process|IpAddress)", 1, CommandLine)),
+        Value = trim(@"[""' ]+", extract(@"(?i)-Exclusion[A-Za-z]+\s+(""[^""]+""|'[^']+'|\S+)", 1, CommandLine))
+    | project TimeGenerated, Host, Kind, Value;
+union config, cmdlet
+| where not(Value has_any (Allowed))
+| extend Broad = (Kind startswith "path" and Value matches regex @"(?i)^[a-z]:\\?$|\\users|\\temp|\\programdata\\?$|\\appdata|^%")
+    or (Kind startswith "extension" and trim_start(@"\.", tolower(Value)) in ("exe", "dll", "ps1", "bat", "cmd", "vbs", "js", "hta", "sys", "scr"))
+| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+    Added = make_set(strcat(Kind, " ", Value)), Broad = max(toint(Broad)) by Host
+| extend Confidence = iff(Broad == 1, 0.9, 0.75), Severity = iff(Broad == 1, "High", "Medium"),
+    Summary = strcat("Defender exclusion added: ", strcat_array(Added, ", "))
+| project FirstSeen, LastSeen, Host, Confidence, Severity, Summary

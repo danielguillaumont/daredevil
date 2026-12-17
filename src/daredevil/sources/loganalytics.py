@@ -12,6 +12,7 @@ import json
 from collections import defaultdict
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, Protocol
 
 import structlog
@@ -124,12 +125,22 @@ class LogAnalyticsSource:
         self._hosts: list[Host] | None = None
         self._hostmap_cfg = hostmap
         self._host_map: HostMap | None = None
+        self._audit_log: Path | None = None
 
     @property
     def runner(self) -> QueryRunner:
         if self._runner is None:
             self._runner = AzureLogsRunner(self.workspace_id, timeout_s=self._timeout_s)
+        if self._audit_log is not None:
+            from daredevil.audit import AuditedRunner
+
+            self._runner = AuditedRunner(self._runner, self._audit_log)
+            self._audit_log = None
         return self._runner
+
+    def audit_queries(self, log_path: Path) -> None:
+        """Log every query this source sends to ``log_path`` (hash-chained)."""
+        self._audit_log = log_path
 
     @property
     def name(self) -> str:
@@ -293,9 +304,16 @@ class LogAnalyticsSource:
         for table in tables if tables is not None else kql.NOTABLE_TABLES:
             if table not in kql.HOST_COLUMN:
                 continue  # tables this source can't serve (e.g. fixture-only) return nothing
+            control_plane = table in kql.CONTROL_PLANE_TABLES
+            if control_plane and host_id not in (None, kql.CONTROL_PLANE_HOST):
+                continue
             for row in self.runner.run(kql.events_query(table, start, end, ids), start, end):
                 at = _as_datetime(row["Time"]) if row.get("Time") else None
-                hid = host_map.attribute(str(row.get("HostKey") or ""), at).host_id
+                hid = (
+                    kql.CONTROL_PLANE_HOST
+                    if control_plane
+                    else host_map.attribute(str(row.get("HostKey") or ""), at).host_id
+                )
                 if hid is None or (host_id is not None and hid != host_id):
                     continue
                 out.append(_row_to_event(table, hid, row))

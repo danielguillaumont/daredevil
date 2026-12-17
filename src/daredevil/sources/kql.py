@@ -39,7 +39,12 @@ HOST_COLUMN: dict[str, str] = {
     "CommonSecurityLog": "SourceIP",
     "SigninLogs": "tostring(DeviceDetail.displayName)",
     "IdentityLogonEvents": "DeviceName",
+    # Azure control plane (DD-015): no endpoint; every row belongs to the pseudo-host AZURE.
+    "SentinelAudit": "'AZURE'",
+    "AzureActivity": "'AZURE'",
 }
+CONTROL_PLANE_TABLES = frozenset({"SentinelAudit", "AzureActivity"})
+CONTROL_PLANE_HOST = "AZURE"
 EVENT_ID_TABLES = {"SecurityEvent", "Event"}
 NOTABLE_TABLES = (
     "SecurityEvent",

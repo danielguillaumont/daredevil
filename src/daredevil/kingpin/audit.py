@@ -1,16 +1,19 @@
-"""Append-only audit trail for every Kingpin decision and run (``kingpin/audit.jsonl``)."""
+"""Append-only audit trail for every Kingpin decision and run (``kingpin/audit.jsonl``).
+
+Lines are hash-chained (``daredevil.audit``) so a removed or edited line shows up in
+``daredevil audit verify``.
+"""
 
 from __future__ import annotations
 
-import getpass
 import json
-import os
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from daredevil import audit as chained
 from daredevil.models import EvidenceRecord
 
 AuditEvent = Literal["refused", "authorized", "started", "completed", "failed", "replayed"]
@@ -27,23 +30,18 @@ class AuditEntry(BaseModel):
     run_id: str | None = None
     detail: str = ""
     evidence: EvidenceRecord | None = None
+    prev: str | None = None
+    hash: str | None = None
 
 
 def current_operator() -> str:
     """Who is running Kingpin: DAREDEVIL_OPERATOR, else the OS user."""
-    explicit = os.environ.get("DAREDEVIL_OPERATOR", "").strip()
-    if explicit:
-        return explicit
-    try:
-        return getpass.getuser()
-    except (OSError, KeyError):  # no user database entry (containers)
-        return "unknown"
+    return chained.current_operator()
 
 
 def append(path: Path, entry: AuditEntry) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8", newline="\n") as handle:
-        handle.write(entry.model_dump_json() + "\n")
+    record = entry.model_dump(mode="json", exclude={"prev", "hash"})
+    chained.append(path, record)
 
 
 def read(path: Path) -> list[AuditEntry]:

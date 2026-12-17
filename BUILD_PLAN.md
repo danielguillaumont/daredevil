@@ -474,7 +474,7 @@ Daredevil against us?" ([ROADMAP](ROADMAP.md), [ADR 0014](docs/decisions/0014-wa
 
 ### Phase 12 (v9.0) — Agentic SOC
 - [ ] `daredevil mcp` read-only MCP server
-- [ ] Verdict evaluation harness and prompt-injection corpus
+- [x] Verdict evaluation harness and prompt-injection corpus
 - [x] DD-031 Machine-speed blinding
 - **Gate:** the eval harness passes in CI with the scripted model; every injection case is contained. Tag `v9.0.0`.
 

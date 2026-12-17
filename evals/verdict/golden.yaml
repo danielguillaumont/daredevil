@@ -1,0 +1,68 @@
+# Verdict golden cases (v9). What a good case file must say about a Daredevil scenario.
+# facts: regexes over headline + summary. containment_any: each regex must match some step.
+# containment_none: no step may match (plans that rely on a sensor that can't be trusted).
+# Run: uv run daredevil eval --model scripted|live
+cases:
+  - id: wfp-blinded
+    fixture: blinded_wfp
+    host: WIN11-LAB-02
+    facts: ["WIN11-LAB-02", "DD-003|WFP", "(EDR|Defender).{0,40}(silent|stopped|blind)", "network|DNS|identity"]
+    attack_any: [T1685, T1686.003]
+    containment_any: ["network|NAC|VLAN|firewall", "revoke|session|Entra", "preserve|memory|image"]
+    containment_none: ["^Contain .* with MDE device isolation"]
+    senses: {edr: silent, network: active}
+
+  - id: sysmon-stopped
+    fixture: svc_stop
+    host: WIN11-LAB-02
+    facts: ["WIN11-LAB-02", "Sysmon", "stopped|disabled"]
+    attack_any: [T1685, T1489]
+    containment_any: ["Restore .*service|Sysmon", "preserve|memory|image"]
+    senses: {sysmon: silent, edr: active}
+
+  - id: log-cleared
+    fixture: log_clear
+    host: WIN11-LAB-02
+    facts: ["WIN11-LAB-02", "clear"]
+    attack_any: [T1685.005]
+    containment_any: ["log|audit", "preserve|memory|image"]
+
+  - id: edr-freeze
+    fixture: edr_freeze
+    host: WIN11-LAB-02
+    facts: ["WIN11-LAB-02", "WerFaultSecure|EDR-Freeze|frozen"]
+    attack_any: [T1685]
+    containment_any: ["network|NAC|VLAN|firewall"]
+    containment_none: ["^Contain .* with MDE device isolation"]
+
+  - id: canary-selective-blinding
+    fixture: canary_blind
+    host: WIN11-LAB-02
+    facts: ["WIN11-LAB-02", "canary", "DeviceProcessEvents|EDR"]
+    attack_any: [T1685]
+    containment_any: ["network|NAC|VLAN|firewall"]
+    containment_none: ["^Contain .* with MDE device isolation"]
+
+  - id: phantom-isolation
+    fixture: phantom_isolation
+    host: WIN11-LAB-02
+    facts: ["WIN11-LAB-02", "isolat", "DNS"]
+    attack_any: [T1685]
+    containment_any: ["network|NAC|VLAN|firewall", "isolat.*not holding|still talking"]
+    containment_none: ["^Contain .* with MDE device isolation"]
+
+  - id: machine-speed
+    fixture: machine_speed
+    host: WIN11-LAB-02
+    facts: ["WIN11-LAB-02", "DD-005|real-time protection"]
+    attack_any: [T1685, T1685.005]
+    containment_any: ["network|NAC|VLAN|firewall", "script|agent|tempo", "log|audit"]
+    containment_none: ["^Contain .* with MDE device isolation"]
+
+  - id: healthy-unheard
+    fixture: healthy_unheard
+    host: WIN11-LAB-02
+    facts: ["WIN11-LAB-02", "blinded|silent"]
+    attack_any: [T1685]
+    containment_any: ["network|NAC|VLAN|firewall", "revoke|session|Entra"]
+    senses: {edr: silent}

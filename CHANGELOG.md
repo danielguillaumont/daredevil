@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- Release workflow: the CycloneDX SBOMs are no longer written with `--output-reproducible`,
+  which drops `serialNumber` and made `actions/attest` reject them, and the wheel's SBOM
+  attestation names the one SBOM file instead of a glob. v10.0.0's release failed on both.
+  CI now checks the fields the attestation needs.
+
 ## [10.0.0] - 2026-12-17
 
 "Platform": Daredevil for any EDR and any SIEM export, shipped with an SBOM and provenance

@@ -87,8 +87,9 @@ which is correct: its EDR is blind.
 
 ## Sentinel deployment notes
 
-- Scheduled rule, every 15 minutes, 8-day look-back; the rule re-checks the last two complete
-  windows each run, so incidents group by `Host` over 5 hours (generated Bicep) to keep one
+- Scheduled rule, every hour, 8-day look-back (Sentinel runs a rule that looks back 2 days or
+  more at most hourly). The windows stay 15 minutes; each run re-checks the last two complete
+  windows, so a silence that lasts is caught on the next run, up to an hour late, so incidents group by `Host` over 5 hours (generated Bicep) to keep one
   incident per outage.
 - Sentinel has no critical severity. The rule is High, and related Daredevil Tripwire alerts
   join the same incident through host grouping and are listed in `RelatedAlerts`.

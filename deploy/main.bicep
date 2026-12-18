@@ -45,15 +45,17 @@ resource newWorkspace 'Microsoft.OperationalInsights/workspaces@2022-10-01' = if
 
 resource workspace 'Microsoft.OperationalInsights/workspaces@2022-10-01' existing = {
   name: workspaceName
-  dependsOn: [
-    newWorkspace
-  ]
 }
+// Resources that use the workspace depend on newWorkspace themselves: a dependsOn on this
+// `existing` reference makes Bicep emit the workspace a second time, and ARM rejects the template.
 
 resource sentinel 'Microsoft.SecurityInsights/onboardingStates@2024-03-01' = if (createWorkspace) {
   scope: workspace
   name: 'default'
   properties: {}
+  dependsOn: [
+    newWorkspace
+  ]
 }
 
 module dcr 'modules/dcr-windows-events.bicep' = {
@@ -64,6 +66,11 @@ module dcr 'modules/dcr-windows-events.bicep' = {
     machineResourceIds: machineResourceIds
     vmResourceIds: vmResourceIds
   }
+  // Sentinel onboarding creates the SecurityEvent table the DCR writes to.
+  dependsOn: [
+    newWorkspace
+    sentinel
+  ]
 }
 
 module rules 'rules/analytics-rules.bicep' = if (deployRules) {
@@ -87,6 +94,9 @@ resource radarWorkbook 'Microsoft.Insights/workbooks@2022-04-01' = if (deployWor
     sourceId: workspace.id
     serializedData: loadTextContent('workbook/radar.json')
   }
+  dependsOn: [
+    newWorkspace
+  ]
 }
 
 output dcrId string = dcr.outputs.dcrId

@@ -31,6 +31,9 @@ def test_sentinel_translation_uses_v16_parents() -> None:
     assert attack.sentinel_techniques(["T1685.005"]) == ["T1070"]
     assert attack.sentinel_techniques(["T1686.003", "T1687"]) == ["T1562"]
     assert attack.sentinel_techniques(["T1489", "T1068"]) == ["T1068", "T1489"]
+    # Techniques Sentinel's v16 schema knows stay as they are, not the IDs they replaced.
+    assert attack.sentinel_techniques(["T1543.003"]) == ["T1543"]
+    assert attack.sentinel_techniques(["T1518.001"]) == ["T1518"]
     assert attack.sentinel_tactics(["T1685", "T1489"]) == ["DefenseEvasion", "Impact"]
 
 

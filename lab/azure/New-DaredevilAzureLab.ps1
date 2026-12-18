@@ -18,7 +18,7 @@
          over that session, the lab marker, the audit policy and, with -SysmonPath, Sysmon.
 
     The administrator password is generated here and saved for the current Windows user only
-    (Export-Clixml, DPAPI) at -CredentialPath; it is never printed or written to the repository.
+    (Export-Clixml, DPAPI) at -LabAccountFile; it is never printed or written to the repository.
     The script ends by printing the kingpin settings for daredevil.yaml.
 
     Defender for Servers is a subscription setting: it also covers any other servers in the
@@ -44,7 +44,7 @@ param(
     [string] $OperatorIp,
     [string] $SysmonPath,
     [string] $AdminUsername = 'labadmin',
-    [string] $CredentialPath = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Daredevil\azure-lab-credential.xml')
+    [string] $LabAccountFile = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Daredevil\azure-lab-credential.xml')
 )
 
 Set-StrictMode -Version Latest
@@ -60,7 +60,8 @@ function Invoke-LabAz {
     #>
     [CmdletBinding(SupportsShouldProcess)]
     param([Parameter(Mandatory)][string[]] $Arguments)
-    Invoke-LabNative -FilePath 'az' -ArgumentList ($Arguments + @('--only-show-errors'))
+    if (-not $PSCmdlet.ShouldProcess("az $($Arguments[0..1] -join ' ')", 'Run')) { return }
+    Invoke-LabNative -FilePath 'az' -ArgumentList ($Arguments + @('--only-show-errors')) -WhatIf:$false
 }
 
 function Get-LabRandomPassword {
@@ -108,7 +109,7 @@ function Initialize-AzureLabVm {
     $option = New-PSSessionOption -SkipCACheck -SkipCNCheck
     $session = New-PSSession -ComputerName $Address -UseSSL -SessionOption $option -Credential $Credential
     try {
-        $remoteName = Invoke-Command -Session $session -ScriptBlock { $env:COMPUTERNAME }
+        $remoteName = Invoke-Command -Session $session -ScriptBlock { [Environment]::MachineName }
         if ($remoteName -ne $VmName) { throw "$Address answered as '$remoteName', not $VmName" }
         Invoke-Command -Session $session -ScriptBlock { New-Item -ItemType Directory -Force -Path 'C:\Daredevil\lab' | Out-Null }
         foreach ($folder in @('tools', 'onboarding')) {
@@ -117,13 +118,13 @@ function Initialize-AzureLabVm {
         if ($SysmonPath) {
             Copy-Item -ToSession $session -Path $SysmonPath -Destination 'C:\Daredevil\Sysmon' -Recurse -Force
         }
+        $withSysmon = [bool]$SysmonPath
         Invoke-Command -Session $session -ScriptBlock {
-            param($WithSysmon)
             Set-Location 'C:\Daredevil\lab'
             & .\onboarding\Set-LabMarker.ps1 -Confirm:$false
             & .\onboarding\Set-LabAuditPolicy.ps1 -Confirm:$false
-            if ($WithSysmon) { & .\onboarding\Install-LabSysmon.ps1 -SysmonPath 'C:\Daredevil\Sysmon' -Confirm:$false }
-        } -ArgumentList ([bool]$SysmonPath)
+            if ($using:withSysmon) { & .\onboarding\Install-LabSysmon.ps1 -SysmonPath 'C:\Daredevil\Sysmon' -Confirm:$false }
+        }
         Write-LabLog "Onboarded $VmName ($Address)"
     }
     finally {
@@ -136,7 +137,7 @@ function New-DaredevilAzureLab {
     param(
         [string] $ResourceGroup, [string] $Location, [string[]] $VmNames, [string] $VmSize,
         [string] $WorkspaceName, [string] $DefenderPlan, [string] $OperatorIp, [string] $SysmonPath,
-        [string] $AdminUsername, [string] $CredentialPath
+        [string] $AdminUsername, [string] $LabAccountFile
     )
     foreach ($vm in $VmNames) {
         if (-not (Test-LabHostName -ComputerName $vm)) { throw "Refusing to build '$vm': not a Daredevil lab VM name." }
@@ -151,8 +152,8 @@ function New-DaredevilAzureLab {
         Invoke-LabAz -Arguments @('group', 'create', '-n', $ResourceGroup, '-l', $Location, '--tags', 'purpose=daredevil-lab', '-o', 'none') | Out-Null
     }
 
-    if (Test-Path $CredentialPath) {
-        $credential = Import-Clixml -Path $CredentialPath
+    if (Test-Path $LabAccountFile) {
+        $credential = Import-Clixml -Path $LabAccountFile
     }
     else {
         $credential = [pscredential]::new($AdminUsername, (Get-LabRandomPassword))
@@ -160,10 +161,10 @@ function New-DaredevilAzureLab {
 
     $lab = $null
     if ($PSCmdlet.ShouldProcess($ResourceGroup, "Deploy lab VMs $($VmNames -join ', ') ($VmSize)")) {
-        if (-not (Test-Path $CredentialPath)) {
-            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $CredentialPath) | Out-Null
-            $credential | Export-Clixml -Path $CredentialPath
-            Write-LabLog "Administrator credential saved for this Windows user at $CredentialPath"
+        if (-not (Test-Path $LabAccountFile)) {
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $LabAccountFile) | Out-Null
+            $credential | Export-Clixml -Path $LabAccountFile
+            Write-LabLog "Administrator credential saved for this Windows user at $LabAccountFile"
         }
         $params = @{
             vmNames       = @{ value = $VmNames }
@@ -212,11 +213,11 @@ function New-DaredevilAzureLab {
         "  azure_resource_group: $ResourceGroup", '  skip_cert_check: true', '  addresses:')
     foreach ($key in $addresses.Keys) { $lines += "    ${key}: $($addresses[$key])" }
     Write-LabLog ("Add to daredevil.yaml:`n" + ($lines -join "`n"))
-    Write-LabLog "Then set DAREDEVIL_LAB_USER=$($credential.UserName) and DAREDEVIL_LAB_PASSWORD from $CredentialPath before kingpin runs."
+    Write-LabLog "Then set DAREDEVIL_LAB_USER=$($credential.UserName) and DAREDEVIL_LAB_PASSWORD from $LabAccountFile before kingpin runs."
 }
 
 if ($MyInvocation.InvocationName -ne '.') {
     New-DaredevilAzureLab -ResourceGroup $ResourceGroup -Location $Location -VmNames $VmNames -VmSize $VmSize `
         -WorkspaceName $WorkspaceName -DefenderPlan $DefenderPlan -OperatorIp $OperatorIp -SysmonPath $SysmonPath `
-        -AdminUsername $AdminUsername -CredentialPath $CredentialPath
+        -AdminUsername $AdminUsername -LabAccountFile $LabAccountFile
 }

@@ -98,7 +98,7 @@ Describe 'New-DaredevilAzureLab' {
     It 'only reads under -WhatIf' {
         New-DaredevilAzureLab -ResourceGroup 'rg-daredevil-lab' -Location 'eastus' -VmNames @('SRV22-LAB-01') `
             -VmSize 'Standard_B2s' -WorkspaceName 'law' -DefenderPlan 'P1' -OperatorIp '203.0.113.7' `
-            -AdminUsername 'labadmin' -CredentialPath 'TestDrive:\none.xml' -WhatIf
+            -AdminUsername 'labadmin' -LabAccountFile 'TestDrive:\none.xml' -WhatIf
         $script:AzCalls | Should -Be @('account show --query {name:name, id:id} -o json --only-show-errors')
     }
 

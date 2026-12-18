@@ -14,8 +14,11 @@ param dcrName string = 'dcr-daredevil-windows-events'
 @description('Resource ID of the Log Analytics workspace that receives the events.')
 param workspaceResourceId string
 
-@description('Resource IDs of Azure Arc machines or Azure VMs to associate with this DCR.')
+@description('Resource IDs of Azure Arc machines to associate with this DCR.')
 param machineResourceIds array = []
+
+@description('Resource IDs of Azure VMs (the Azure lab, lab/azure) to associate with this DCR.')
+param vmResourceIds array = []
 
 var securityXPath = [
   'Security!*'
@@ -90,6 +93,19 @@ resource arcMachines 'Microsoft.HybridCompute/machines@2022-12-27' existing = [f
 resource associations 'Microsoft.Insights/dataCollectionRuleAssociations@2022-06-01' = [for (id, i) in machineResourceIds: {
   name: 'daredevil-${last(split(id, '/'))}'
   scope: arcMachines[i]
+  properties: {
+    dataCollectionRuleId: dcr.id
+    description: 'Daredevil Windows event collection'
+  }
+}]
+
+resource azureVms 'Microsoft.Compute/virtualMachines@2024-07-01' existing = [for id in vmResourceIds: {
+  name: last(split(id, '/'))
+}]
+
+resource vmAssociations 'Microsoft.Insights/dataCollectionRuleAssociations@2022-06-01' = [for (id, i) in vmResourceIds: {
+  name: 'daredevil-${last(split(id, '/'))}'
+  scope: azureVms[i]
   properties: {
     dataCollectionRuleId: dcr.id
     description: 'Daredevil Windows event collection'

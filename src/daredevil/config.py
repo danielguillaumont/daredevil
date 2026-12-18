@@ -309,6 +309,32 @@ class KingpinConfig(BaseModel):
     hyperv_host: str | None = Field(
         default=None, description="Hyper-V host that owns the lab VMs (None = local)."
     )
+    platform: Literal["hyperv", "azure"] = Field(
+        "hyperv",
+        description=(
+            "Where the lab VMs run, which decides how checkpoints are taken: Hyper-V "
+            "checkpoints, or Azure OS-disk snapshots (lab/azure/AzureCheckpoint.ps1)."
+        ),
+    )
+    azure_resource_group: str | None = Field(
+        default=None, description="Resource group of the Azure lab VMs (platform: azure)."
+    )
+    addresses: dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "Host name -> address to connect to, for lab VMs that the operator's DNS can't "
+            "resolve (the Azure lab's public IPs). The guard still checks the name, and the "
+            "marker probe refuses a host that answers with another computer name."
+        ),
+    )
+    skip_cert_check: bool = Field(
+        False,
+        description=(
+            "Accept the lab VMs' self-signed WinRM HTTPS certificates (SkipCACheck, "
+            "SkipCNCheck). Traffic stays encrypted; only the server's identity is not "
+            "checked by the certificate, which is why the probe checks the computer name."
+        ),
+    )
     require_registry_marker: bool = Field(
         True,
         description=(

@@ -488,6 +488,16 @@ Daredevil against us?" ([ROADMAP](ROADMAP.md), [ADR 0014](docs/decisions/0014-wa
 - RELEASE-PENDING: the `v10.0.0` tag (pushed by the repository owner) runs the image push, SBOM attachment and attestations for the first time.
 - LAB-PENDING: Falcon and Sophos catalog entries and the vendor event names in the mappings.
 
+### Phase 14 — Lab validation (Azure)
+
+Run the 31 detections against real telemetry, on the budget lab in ADR 0023.
+
+- [x] Azure lab as code: `lab/azure/` (one Server 2022 VM, Defender for Servers and Sentinel trials, build and teardown scripts), disk-snapshot checkpoints, `kingpin.addresses` and `skip_cert_check` with a computer-name check in the marker probe
+- [ ] Build the lab in the owner's subscription; device visible in Defender with the `daredevil-lab` tag; `daredevil doctor` green against the workspace
+- [ ] 48 h baseline, then `daredevil kingpin all --host SRV22-LAB-01`; evidence in `docs/evidence/` and a regenerated lab scorecard
+- [ ] Resolve the `VERIFY-IN-LAB` markers the run settles, per detection README
+- [ ] Teardown (`Remove-DaredevilAzureLab.ps1`) before the Defender for Servers trial ends
+
 ## 10. Testing strategy
 
 | Level | What | Where |

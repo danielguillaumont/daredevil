@@ -6,6 +6,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Azure lab (`lab/azure/`, ADR 0023): one Windows Server 2022 VM, Defender for Endpoint
+  through Defender for Servers, a Sentinel workspace, built and deleted by script, for about
+  $1.50 a day. Kingpin takes OS-disk snapshots there (`kingpin.platform: azure`), reaches hosts
+  by address (`kingpin.addresses`) and can accept self-signed WinRM certificates
+  (`kingpin.skip_cert_check`); the marker probe then also checks the remote computer name. The
+  data collection rule can be associated with Azure VMs (`vmResourceIds`), and `SRV22-LAB-0x`
+  joins the lab naming pattern.
+
+### Fixed
+
+- ECS mapping: Sophos Central events carry `event.module: sophos_central`, not `sophos`
+  (that is the Sophos firewall integration), so Sophos endpoint events were not read as the
+  EDR sense. The Elastic `event.module` values and the Falcon FDR Splunk sourcetype are now
+  checked against the vendors' packages, and Falcon's `*.cloudsink.net` hosts against a
+  published network-requirements list; the SentinelOne and Sophos sourcetypes, the Falcon
+  service name and the Sophos cloud domains stay VERIFY-IN-LAB.
+- Release workflow: the CycloneDX SBOMs are no longer written with `--output-reproducible`,
+  which drops `serialNumber` and made `actions/attest` reject them, and the wheel's SBOM
+  attestation names the one SBOM file instead of a glob. v10.0.0's release failed on both.
+  CI now checks the fields the attestation needs.
+
 ## [10.0.0] - 2026-12-17
 
 "Platform": Daredevil for any EDR and any SIEM export, shipped with an SBOM and provenance

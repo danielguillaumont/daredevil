@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Azure lab (`lab/azure/`, ADR 0023): one Windows Server 2022 VM, Defender for Endpoint
+  through Defender for Servers, a Sentinel workspace, built and deleted by script, for about
+  $1.50 a day. Kingpin takes OS-disk snapshots there (`kingpin.platform: azure`), reaches hosts
+  by address (`kingpin.addresses`) and can accept self-signed WinRM certificates
+  (`kingpin.skip_cert_check`); the marker probe then also checks the remote computer name. The
+  data collection rule can be associated with Azure VMs (`vmResourceIds`), and `SRV22-LAB-0x`
+  joins the lab naming pattern.
+
 ### Fixed
 
 - ECS mapping: Sophos Central events carry `event.module: sophos_central`, not `sophos`

@@ -20,6 +20,9 @@ param location string = resourceGroup().location
 @description('Azure Arc machine resource IDs to associate with the Windows events DCR.')
 param machineResourceIds array = []
 
+@description('Azure VM resource IDs (the Azure lab) to associate with the Windows events DCR.')
+param vmResourceIds array = []
+
 @description('Deploy the Daredevil analytics rules.')
 param deployRules bool = true
 
@@ -59,6 +62,7 @@ module dcr 'modules/dcr-windows-events.bicep' = {
     location: location
     workspaceResourceId: workspace.id
     machineResourceIds: machineResourceIds
+    vmResourceIds: vmResourceIds
   }
 }
 

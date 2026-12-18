@@ -3,7 +3,10 @@
 # LogName, EventCode, SourceName; extracted fields sit at the top level, so the whole row is the
 # event data.
 #
-# EDR sourcetypes are VERIFY-IN-LAB: check what your add-on version writes.
+# EDR sourcetypes: crowdstrike:events:sensor is the Falcon Data Replicator sensor-event stanza in
+# Splunk_TA_CrowdStrike_FDR default/props.conf (read 2026-12-18). The SentinelOne and Sophos
+# Central sourcetypes are VERIFY-IN-LAB: neither add-on documents them publicly, so check what
+# your add-on version writes.
 name: splunk
 description: Splunk JSON export, Splunk Add-on for Microsoft Windows field names
 time: _time
@@ -13,7 +16,7 @@ channel: LogName
 provider: SourceName
 event_data: ["."]
 rules:
-  - when: {sourcetype: ["crowdstrike:events:sensor", "sentinelone:channel:events", "sophos:central:events"]}  # VERIFY-IN-LAB
+  - when: {sourcetype: ["crowdstrike:events:sensor", "sentinelone:channel:events", "sophos:central:events"]}  # VERIFY-IN-LAB (SentinelOne, Sophos)
     sense: edr
   - when: {LogName: Security}
     table: SecurityEvent

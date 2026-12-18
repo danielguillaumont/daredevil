@@ -128,6 +128,22 @@ def test_ecs_mapping_reads_winlogbeat_rows() -> None:
     assert map_row(load_mapping("ecs"), {"@timestamp": "2026-11-09T00:00:00Z"}) is None
 
 
+@pytest.mark.parametrize(
+    ("module", "is_edr"),
+    [
+        ("crowdstrike", True),
+        ("sentinel_one", True),
+        ("sophos_central", True),  # Sophos Central (endpoint) integration
+        ("endpoint", True),  # Elastic Defend
+        ("sophos", False),  # Sophos XG/UTM firewall integration, not an EDR
+    ],
+)
+def test_ecs_edr_modules_match_the_elastic_integrations(module: str, is_edr: bool) -> None:
+    row = {"@timestamp": 1_762_700_000_000, "host": {"name": "x"}, "event": {"module": module}}
+    mapped = map_row(load_mapping("ecs"), row)
+    assert (mapped is not None and mapped[0] == "edr") is is_edr
+
+
 def test_splunk_mapping_uses_flat_fields() -> None:
     row = {
         "_time": str(int(datetime(2026, 11, 9, 15, 20, 44, tzinfo=UTC).timestamp())),

@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- ECS mapping: Sophos Central events carry `event.module: sophos_central`, not `sophos`
+  (that is the Sophos firewall integration), so Sophos endpoint events were not read as the
+  EDR sense. The Elastic `event.module` values and the Falcon FDR Splunk sourcetype are now
+  checked against the vendors' packages, and Falcon's `*.cloudsink.net` hosts against a
+  published network-requirements list; the SentinelOne and Sophos sourcetypes, the Falcon
+  service name and the Sophos cloud domains stay VERIFY-IN-LAB.
 - Release workflow: the CycloneDX SBOMs are no longer written with `--output-reproducible`,
   which drops `serialNumber` and made `actions/attest` reject them, and the wheel's SBOM
   attestation names the one SBOM file instead of a glob. v10.0.0's release failed on both.

@@ -18,6 +18,13 @@
 #   [sophos-svc]  Secureworks Taegis, "Sophos Endpoint Agent Technical Details",
 #                 https://docs.taegis.secureworks.com/sophos_agent/sophos_tech_details/
 #                 (read 2026-12-17): service display names and their executables.
+#   [cs-net]      SonicWall, "CrowdStrike (CS): Network Requirements",
+#                 https://www.sonicwall.com/support/knowledge-base/kA1VN0000000Mbj0AE (read
+#                 2026-12-18): sensor hosts ts01-*, lfodown01-*, lfoup01-*.cloudsink.net per region.
+#   [cs-file]     FreeFixer, csfalconservice.exe file record,
+#                 https://www.freefixer.com/library/file/csfalconservice.exe-274402 (read
+#                 2026-12-18): C:\Program Files\CrowdStrike, file description "CrowdStrike Falcon
+#                 Sensor Service". A secondary source; the service name is still unconfirmed.
 #   CrowdStrike Falcon is absent from EDRSilencer's list (it protects its own processes); its
 #   entries below are for the v10 vendor profile and are VERIFY-IN-LAB unless sourced.
 #   VERIFY-IN-LAB entries are believed correct but not confirmed on a primary source yet.
@@ -104,11 +111,11 @@ products:
   - id: crowdstrike
     name: CrowdStrike Falcon
     vendor: CrowdStrike
-    binaries: [CSFalconService.exe, CSFalconContainer.exe]  # VERIFY-IN-LAB
+    binaries: [CSFalconService.exe, CSFalconContainer.exe]  # [cs-file] CSFalconService.exe; CSFalconContainer.exe VERIFY-IN-LAB
     services: [CSFalconService]             # VERIFY-IN-LAB
     drivers: [CSAgent]                      # [duke-cs] (csagent, a file system driver service)
-    service_display_names: [CrowdStrike Falcon Sensor Service]  # VERIFY-IN-LAB
-    cloud_domains: ["*.cloudsink.net"]      # VERIFY-IN-LAB (Falcon cloud, region-specific hosts)
+    service_display_names: [CrowdStrike Falcon Sensor Service]  # VERIFY-IN-LAB ([cs-file] gives it as the file description)
+    cloud_domains: ["*.cloudsink.net"]      # [cs-net] (region-specific hosts under cloudsink.net)
   - id: sophos
     name: Sophos Endpoint / Intercept X
     vendor: Sophos

@@ -13,12 +13,12 @@ all built and deleted by script. The reasons and trade-offs are in
 
 | Item | While it runs | Notes |
 |---|---|---|
-| `Standard_B2s` Windows VM | about $1.19 a day | $0.0496 an hour, East US |
+| `Standard_B2als_v2` Windows VM | about $1.12 a day | $0.0468 an hour, North Central US |
 | 64 GB Standard SSD, public IP | about $0.30 a day | |
 | Sentinel and Log Analytics | $0 | 31-day free trial, 10 GB a day; the lab sends far less |
 | Defender for Servers Plan 1 | $0 | 30-day free trial, then billed per server: run the teardown first |
 
-A 48-hour baseline plus a day of Kingpin runs comes to about $5. Delete the lab when the
+About $1.45 a day in all, so a 48-hour baseline plus a day of Kingpin runs comes to about $5. Delete the lab when the
 evidence is in.
 
 ## Build
@@ -27,10 +27,22 @@ On the operator's machine, in PowerShell 7 with the Azure CLI signed in to the l
 subscription:
 
 ```powershell
-az login
+az login                      # or: az login --tenant <your-tenant>.onmicrosoft.com
 ./lab/azure/New-DaredevilAzureLab.ps1 -WhatIf
 ./lab/azure/New-DaredevilAzureLab.ps1 -SysmonPath C:\Tools\Sysmon   # folder with Sysmon64.exe
 ```
+
+If `az login` reports *No subscriptions found*, the subscription lives in another directory
+than your account's home one: sign in with `az login --tenant <tenant>.onmicrosoft.com` (the
+directory name the portal shows under your account).
+
+**Region and size.** The defaults are `northcentralus` and `Standard_B2als_v2`. Azure for
+Students subscriptions carry an *Allowed resource deployment regions* policy (at the time of
+writing: canadacentral, northcentralus, westus, belgiumcentral, norwayeast, so not eastus), and
+are not offered `Standard_B2s` in them. Check yours with
+`az policy assignment list --query "[].parameters"` and
+`az vm list-skus -l <region> --resource-type virtualMachines`, then pass `-Location` and
+`-VmSize`. Basv2 sizes need a Generation 2 image, which the lab's Azure Edition image is.
 
 The script prints the `kingpin:` block to add to `daredevil.yaml`, and saves the VM's
 administrator credential for the current Windows user only

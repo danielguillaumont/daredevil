@@ -18,7 +18,7 @@ domain controller.
 The decision record is [ADR 0002](../docs/decisions/0002-lab-topology.md).
 
 **On a budget, or without Hyper-V:** [`azure/`](azure/README.md) builds a one-VM lab in Azure
-(Windows Server 2022, Defender for Servers and Sentinel trials) for about $1.50 a day, and
+(Windows Server 2022, Defender for Servers and Sentinel trials) for about $1.45 a day, and
 deletes it again ([ADR 0023](../docs/decisions/0023-azure-lab.md)).
 
 ## 1. Build the VMs (Hyper-V host)

@@ -45,7 +45,11 @@ function Set-DaredevilAuditPolicy {
     param([Parameter(Mandatory)][string] $BackupPath)
     Assert-LabHost
     $folder = Split-Path -Parent $BackupPath
-    if ($PSCmdlet.ShouldProcess($BackupPath, 'Back up current audit policy')) {
+    if (Test-Path $BackupPath) {
+        # auditpol will not overwrite a backup, and the first one holds the pre-lab policy.
+        Write-LabLog "Keeping the existing audit policy backup at $BackupPath"
+    }
+    elseif ($PSCmdlet.ShouldProcess($BackupPath, 'Back up current audit policy')) {
         if (-not (Test-Path $folder)) { New-Item -ItemType Directory -Path $folder -Force | Out-Null }
         Invoke-LabNative -FilePath 'auditpol.exe' -ArgumentList @('/backup', "/file:$BackupPath") | Out-Null
     }

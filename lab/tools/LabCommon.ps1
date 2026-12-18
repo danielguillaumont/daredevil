@@ -74,7 +74,17 @@ function Invoke-LabNative {
         [string[]] $ArgumentList = @()
     )
     if (-not $PSCmdlet.ShouldProcess("$FilePath $($ArgumentList -join ' ')", 'Run')) { return }
-    $output = & $FilePath @ArgumentList 2>&1
+    # Windows PowerShell 5.1 turns each redirected stderr line into an error record, and with
+    # ErrorActionPreference 'Stop' the first one throws (Sysmon prints its banner on stderr).
+    # The exit code is what decides failure here.
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = & $FilePath @ArgumentList 2>&1 | ForEach-Object { "$_" }
+    }
+    finally {
+        $ErrorActionPreference = $previous
+    }
     if ($LASTEXITCODE -ne 0) {
         throw "$FilePath exited with code $LASTEXITCODE`n$output"
     }

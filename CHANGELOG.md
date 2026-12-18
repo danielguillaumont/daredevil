@@ -10,14 +10,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Azure lab (`lab/azure/`, ADR 0023): one Windows Server 2022 VM, Defender for Endpoint
   through Defender for Servers, a Sentinel workspace, built and deleted by script, for about
-  $1.50 a day. Kingpin takes OS-disk snapshots there (`kingpin.platform: azure`), reaches hosts
+  $1.45 a day. Kingpin takes OS-disk snapshots there (`kingpin.platform: azure`), reaches hosts
   by address (`kingpin.addresses`) and can accept self-signed WinRM certificates
   (`kingpin.skip_cert_check`); the marker probe then also checks the remote computer name. The
   data collection rule can be associated with Azure VMs (`vmResourceIds`), and `SRV22-LAB-0x`
   joins the lab naming pattern.
 
+### Changed
+
+- DD-001, DD-002 and DD-012 run hourly instead of every 15 minutes. Sentinel refuses a scheduled
+  rule that looks back 2 days or more (these look back 8) and runs more often than hourly, so
+  their rules failed to deploy. The 15-minute windows are unchanged; a lasting silence is now
+  raised up to an hour later. Loading a detection now checks this limit.
+- Azure lab defaults: `northcentralus` and `Standard_B2als_v2`, the region and B size an Azure
+  for Students subscription is allowed and offered (`eastus` and `Standard_B2s` are not).
+
 ### Fixed
 
+- Sentinel deployment: techniques Sentinel's ATT&CK v16 schema already knows (T1543.003,
+  T1518.001) were translated to the deprecated IDs they once replaced (T1050, T1063), which
+  Sentinel rejects; only techniques newer than v16 are translated now. `deploy/main.bicep` no
+  longer declares the workspace twice (Bicep 0.49 emitted the `existing` reference as a second
+  resource), and the data collection rule waits for Sentinel, which creates the
+  `SecurityEvent` table it writes to.
+- Azure lab script: the Sentinel deployment's VM ID list goes through a parameters file
+  (Windows argument quoting broke the inline JSON). Lab native commands fail on their exit code
+  only, so Sysmon's stderr banner no longer stops onboarding under Windows PowerShell 5.1, and
+  a re-run keeps the first audit policy backup instead of failing on it.
 - ECS mapping: Sophos Central events carry `event.module: sophos_central`, not `sophos`
   (that is the Sophos firewall integration), so Sophos endpoint events were not read as the
   EDR sense. The Elastic `event.module` values and the Falcon FDR Splunk sourcetype are now

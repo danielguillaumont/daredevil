@@ -1,7 +1,7 @@
 // Daredevil Azure lab: one or more Windows Server 2022 VMs on their own virtual network, for
 // running Kingpin against Defender for Endpoint (through Defender for Servers) and Sentinel.
 //
-// Built for a small budget: one Standard_B2s VM by default, Standard SSD, no Bastion. Only the
+// Built for a small budget: one Standard_B2als_v2 VM by default, Standard SSD, no Bastion. Only the
 // operator's public IP can reach RDP (3389) and WinRM over HTTPS (5986). Deploy it with
 // New-DaredevilAzureLab.ps1, which also onboards the VMs; delete it with
 // Remove-DaredevilAzureLab.ps1. See lab/azure/README.md.
@@ -16,8 +16,8 @@ param vmNames array = [
   'SRV22-LAB-01'
 ]
 
-@description('VM size. B2s (2 vCPU, 4 GiB) is the smallest that runs Defender and Sysmon well.')
-param vmSize string = 'Standard_B2s'
+@description('VM size. B2als_v2 (2 vCPU, 4 GiB) is the smallest that runs Defender and Sysmon well, and the B size Azure for Students subscriptions are offered.')
+param vmSize string = 'Standard_B2als_v2'
 
 @description('Local administrator name on the lab VMs.')
 param adminUsername string = 'labadmin'

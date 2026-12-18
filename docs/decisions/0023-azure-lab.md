@@ -13,7 +13,7 @@ US$10 monthly budget. No detection had run in a lab yet: 0 of 31.
 
 Add an Azure-hosted lab next to the Hyper-V one (`lab/azure/`), sized to that budget:
 
-- **One Windows Server 2022 VM** (`SRV22-LAB-01`, Standard_B2s, Standard SSD) on its own
+- **One Windows Server 2022 VM** (`SRV22-LAB-01`, Standard_B2als_v2, Standard SSD) on its own
   virtual network. RDP and WinRM over HTTPS are reachable from the operator's IP only. Windows 11
   client images in Azure need a Windows Enterprise licence the subscription doesn't have.
   `SRV22-LAB-0x` joins the lab naming pattern.
@@ -34,7 +34,7 @@ Every lab script that changes Azure refuses a resource group not tagged `purpose
 
 ## Consequences
 
-- Expected cost: about US$1.50 a day while the VM runs (compute about $1.19, disk and public IP
+- Expected cost: about US$1.45 a day while the VM runs (compute about $1.12, disk and public IP
   the rest), so a 48-hour baseline plus a day of runs stays well under $10. Defender and Sentinel
   cost nothing inside their trials.
 - One host, and a server: techniques that need a second host or a Windows client feature
@@ -43,3 +43,10 @@ Every lab script that changes Azure refuses a resource group not tagged `purpose
   Windows 11 one.
 - Restoring a snapshot deallocates the VM, so a full `kingpin all` takes hours, not minutes.
 - The Hyper-V lab in ADR 0002 remains the reference topology.
+- First build (2026-12-18), on an Azure for Students subscription: its region policy rules out
+  `eastus` and the subscription is not offered `Standard_B2s`, so the defaults became
+  `northcentralus` and `Standard_B2als_v2` (2 vCPU, 4 GiB, $0.0468 an hour for Windows). The
+  CLI also needed `az login --tenant`, because the subscription sits in a directory other than
+  the account's home one. Sentinel rejected three analytics rules (an 8-day look-back must run
+  at most hourly) and two deprecated technique IDs; both are fixed in the generator and checked
+  when detections load.

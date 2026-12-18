@@ -31,14 +31,14 @@
 .EXAMPLE
     ./lab/azure/New-DaredevilAzureLab.ps1 -WhatIf
 .EXAMPLE
-    ./lab/azure/New-DaredevilAzureLab.ps1 -Location eastus -SysmonPath C:\Tools\Sysmon
+    ./lab/azure/New-DaredevilAzureLab.ps1 -Location northcentralus -SysmonPath C:\Tools\Sysmon
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [string] $ResourceGroup = 'rg-daredevil-lab',
-    [string] $Location = 'eastus',
+    [string] $Location = 'northcentralus',
     [string[]] $VmNames = @('SRV22-LAB-01'),
-    [string] $VmSize = 'Standard_B2s',
+    [string] $VmSize = 'Standard_B2als_v2',
     [string] $WorkspaceName = 'law-daredevil-lab',
     [ValidateSet('P1', 'P2', 'None')][string] $DefenderPlan = 'P1',
     [string] $OperatorIp,
@@ -191,10 +191,23 @@ function New-DaredevilAzureLab {
     }
 
     if ($null -ne $lab -and $PSCmdlet.ShouldProcess($WorkspaceName, 'Deploy Sentinel workspace, DCR and Daredevil rules')) {
-        $ids = ConvertTo-Json -InputObject @($lab.vmResourceIds.value) -Compress
-        Invoke-LabAz -Arguments @('deployment', 'group', 'create', '-g', $ResourceGroup, '-n', 'daredevil-sentinel',
-            '-f', (Join-Path $repo 'deploy\main.bicep'), '-p', "workspaceName=$WorkspaceName", 'createWorkspace=true',
-            "vmResourceIds=$ids", '-o', 'none') | Out-Null
+        # A parameters file, not inline JSON: Windows native-argument quoting strips the quotes
+        # from an inline array, and az then fails to parse it.
+        $sentinelParams = @{
+            workspaceName   = @{ value = $WorkspaceName }
+            createWorkspace = @{ value = $true }
+            vmResourceIds   = @{ value = @($lab.vmResourceIds.value) }
+        }
+        $sentinelFile = New-TemporaryFile
+        try {
+            @{ '$schema' = 'https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#'; contentVersion = '1.0.0.0'; parameters = $sentinelParams } |
+                ConvertTo-Json -Depth 5 | Set-Content -Path $sentinelFile -Encoding utf8
+            Invoke-LabAz -Arguments @('deployment', 'group', 'create', '-g', $ResourceGroup, '-n', 'daredevil-sentinel',
+                '-f', (Join-Path $repo 'deploy\main.bicep'), '-p', "@$sentinelFile", '-o', 'none') | Out-Null
+        }
+        finally {
+            Remove-Item -Path $sentinelFile -Force
+        }
     }
 
     $addresses = @{}

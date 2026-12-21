@@ -1,5 +1,5 @@
 // DD-001 Blinded host: EDR silent while other senses stay active (Echolocation, flagship)
-// Sentinel scheduled rule: run every 15 minutes, look back 8 days (baselines need 7 days).
+// Sentinel scheduled rule: run hourly, look back 8 days (baselines need 7 days).
 // Mirrors reference.py. Thresholds match daredevil.example.yaml (heartbeat.*, echolocation.*,
 // hostmap.*).
 //
@@ -114,7 +114,7 @@ let evaluated = series
     | join kind=leftouter slotBaseline on Host, Sense, Slot
     | join kind=leftouter allBaseline on Host, Sense
     | extend Eligible = isnotnull(FirstSeen) and Window - FirstSeen >= MinHistory
-    | extend P10 = iff(SlotSamples >= MinSeasonalSamples, SlotP10, AllP10);
+    | extend P10 = todouble(iff(SlotSamples >= MinSeasonalSamples, SlotP10, AllP10));
 let edrLow = evaluated
     | where Sense == "edr"
     | extend EdrLow = Eligible and P10 >= MinBaselineP10 and Count < max_of(P10 * P10Factor, MinFloor)

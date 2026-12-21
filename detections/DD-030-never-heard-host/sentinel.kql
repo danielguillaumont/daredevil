@@ -7,11 +7,15 @@ let Lookback = 14d;
 let MinWindows = 2;            // coverage.never_heard_min_windows
 let BinSize = 15m;
 let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+// column_ifexists: until the watchlist is uploaded it has no such column, and Sentinel would
+// refuse to enable the rule. The rule matches nothing without the watchlist.
 let Expected = _GetWatchlist("DaredevilInventory") // VERIFY-IN-LAB: watchlist columns
-    | project Host = ShortHost(tostring(Host));
+    | project Host = ShortHost(tostring(column_ifexists("Host", "")))
+    | where isnotempty(Host);
 let Heard = DeviceInfo
     | where TimeGenerated > ago(EdrHistory)
-    | distinct Host = ShortHost(DeviceName);
+    | project Host = ShortHost(DeviceName)
+    | distinct Host;
 // Other senses that name the device. DNS names clients by IP only, so it is left to the
 // Python engine, which maps IPs to hosts (sources/hostmap.py).
 let Alive = union isfuzzy=true

@@ -11,9 +11,14 @@
 let RuleWindow = 1h;
 let DedupeWindow = 10m;
 let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+// column_ifexists: until the watchlist is uploaded it has no such columns, and Sentinel would
+// refuse to enable the rule. The rule matches nothing without the watchlist.
 let intel = _GetWatchlist("DaredevilDriverIntel")
-    | project SHA256 = tolower(tostring(SHA256)), DriverName = tostring(Name),
-        Category = tostring(Category), Lists = tostring(Lists), Reference = tostring(Reference);
+    | project SHA256 = tolower(tostring(column_ifexists("SHA256", ""))),
+        DriverName = tostring(column_ifexists("Name", "")),
+        Category = tostring(column_ifexists("Category", "")),
+        Lists = tostring(column_ifexists("Lists", "")),
+        Reference = tostring(column_ifexists("Reference", ""));
 // VERIFY-IN-LAB: Sysmon Source value under AMA, and the "Hashes" element containing SHA256=
 // (the lab Sysmon config sets HashAlgorithms to include SHA256).
 let sysmon = Event

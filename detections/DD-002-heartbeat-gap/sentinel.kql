@@ -1,5 +1,5 @@
 // DD-002 Per-source heartbeat gap
-// Sentinel scheduled rule: run every 15 minutes, look back 8 days (baseline needs 7 days).
+// Sentinel scheduled rule: run hourly, look back 8 days (baseline needs 7 days).
 // Mirrors reference.py. Thresholds match daredevil.example.yaml (heartbeat.*).
 //
 // A host-local source (EDR, event log, Sysmon) fell below max(p10 * 0.25, 1) of its own

@@ -103,3 +103,23 @@ def test_doctor_cli_ok_and_config_file(tmp_path: Path, monkeypatch: pytest.Monke
     result = CliRunner().invoke(app, ["doctor"])
     assert result.exit_code == 0, result.output
     assert "daredevil.yaml" in result.output
+
+
+def test_lab_reachability_uses_the_configured_address() -> None:
+    seen: list[tuple[str, int]] = []
+
+    def connect(address: tuple[str, int], timeout: float) -> object:
+        seen.append(address)
+        return True
+
+    settings = Settings.model_validate(
+        {
+            "kingpin": {
+                "allowed_hosts": ["SRV22-LAB-01"],
+                "addresses": {"srv22-lab-01": "203.0.113.7"},
+            }
+        }
+    )
+    checks = _by_name(run_doctor(settings, connect=connect))
+    assert checks["lab SRV22-LAB-01"].status == "ok"
+    assert seen == [("203.0.113.7", 5986)]

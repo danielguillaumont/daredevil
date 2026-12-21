@@ -8,45 +8,64 @@
 
 <h1 align="center">Daredevil</h1>
 
-<p align="center"><strong>When your EDR goes blind, Daredevil still fights.</strong></p>
+<p align="center"><strong>Attackers blind the EDR first. Daredevil hears the silence.</strong></p>
 
 <p align="center">
-  <a href="https://danielguillaumont.github.io/daredevil/demo/"><strong>Try the live demo</strong></a> ·
-  <a href="https://danielguillaumont.github.io/daredevil/">Project site</a> ·
-  <a href="docs/demo.md">3-minute walkthrough</a> ·
-  <a href="docs/detections.md">Detection catalog</a>
+  <a href="https://danielguillaumont.github.io/daredevil/"><strong>Project site</strong></a> ·
+  <a href="https://danielguillaumont.github.io/daredevil/demo/"><strong>Live demo</strong></a> ·
+  <a href="#get-started-in-a-minute">Get started</a> ·
+  <a href="docs/detections.md">31 detections</a> ·
+  <a href="docs/cli.md">Commands</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/danielguillaumont/daredevil/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/danielguillaumont/daredevil/actions/workflows/ci.yml/badge.svg" /></a>
   <a href="https://github.com/danielguillaumont/daredevil/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/danielguillaumont/daredevil?color=e5202e" /></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue" /></a>
-  <a href="https://danielguillaumont.github.io/daredevil/"><img alt="Pages" src="https://github.com/danielguillaumont/daredevil/actions/workflows/pages.yml/badge.svg" /></a>
   <a href="docs/scorecard-simulated.md"><img alt="Kingpin simulated scorecard" src="docs/img/kingpin-badge-simulated.svg" /></a>
   <a href="docs/scorecard.md"><img alt="Kingpin lab scorecard" src="docs/img/kingpin-badge.svg" /></a>
   <a href="docs/scorecard-recorded.md"><img alt="Recorded scorecard: detections firing on public recordings" src="docs/img/kingpin-badge-recorded.svg" /></a>
 </p>
 
-Attackers who want to stay hidden go after the EDR first. They **kill** it (stop the
-service, load a vulnerable driver), **silence** it (block its cloud traffic with WFP filters
-or a hosts-file sinkhole), **deceive** it (turn off real-time protection, register a fake AV)
-or **erase** its trail (clear logs, weaken audit policy). After that, the EDR console looks
-calm, because the sensor can no longer tell you anything.
+## In 30 seconds
 
-Daredevil detects those attacks by treating **silence as a signal**. Each Windows host is
-observed through independent telemetry *senses*: EDR, Windows event logs, Sysmon, network,
-DNS and identity. Daredevil cross-checks them. If the EDR has gone quiet while the host is
-still busy on every other sense, that host has been blinded, not switched off.
-
-It ships as detection content for **Microsoft Defender for Endpoint / Defender XDR +
-Microsoft Sentinel** (KQL, Bicep), with Sigma for portability, plus a small Python service.
-There is no Daredevil agent on the endpoint: it reads the telemetry Defender, the Azure
-Monitor Agent and Sysmon already send, and watches those for being killed too.
+- **The attack.** Before ransomware runs, attackers switch off the security sensor (the EDR).
+  They **kill** it, **silence** it, **deceive** it or **erase** what it wrote. After that the
+  EDR console looks calm, because the one thing that would raise the alarm can't speak.
+- **The problem.** A blinded machine looks exactly like a laptop with its lid closed: the EDR
+  has simply gone quiet.
+- **The idea.** A sleeping machine is quiet *everywhere*. A blinded one keeps talking to the
+  network, DNS, the domain and its own event logs. Daredevil watches those independent
+  *senses* and flags the host whose EDR fell silent while the rest of it carried on.
+  **Silence is a signal.**
+- **What you get.** 31 open-source detections for **Microsoft Defender XDR and Sentinel**
+  (KQL, Bicep, with Sigma where it fits), a Radar map of every host, a case file for each
+  incident, and a safe lab harness that proves each rule fires. No agent to install.
 
 ![Radar replay of the demo day (SIMULATED — fixture replay, not lab evidence): a laptop sleeps and stays quiet, then WFP filters cut WIN11-LAB-02's EDR off, DD-003 and DD-001 fire, the host pulses red, and the Verdict case file opens](docs/img/radar-demo.gif)
 
-*Above: `daredevil serve` replaying the bundled demo day. **SIMULATED — fixture replay, not
-lab evidence.** The 3-minute walkthrough is in [`docs/demo.md`](docs/demo.md).*
+*Above: the Radar replaying the bundled demo day. **SIMULATED — fixture replay, not lab
+evidence.** Try it in your browser on the [live demo](https://danielguillaumont.github.io/daredevil/demo/).*
+
+## Get started in a minute
+
+Offline, on synthetic fixtures, with no Azure account. You need [uv](https://docs.astral.sh/uv/)
+and git.
+
+```powershell
+git clone https://github.com/danielguillaumont/daredevil.git
+cd daredevil
+uv sync
+uv run daredevil demo                                       # the 3-minute story
+uv run daredevil hunt --offline tests/fixtures/blinded_wfp  # EDR silenced, host still busy: alert
+uv run daredevil hunt --offline tests/fixtures/laptop_sleep # lid closed: no alert
+```
+
+Or with Docker: `docker run --rm ghcr.io/danielguillaumont/daredevil demo`.
+
+Next steps: the [command reference](docs/cli.md) (Radar web view, coverage map, always-on
+watch, MCP server, other EDRs), [deploying to Sentinel](deploy/README.md), and
+[building the lab](lab/README.md).
 
 ## How it works
 
@@ -81,97 +100,18 @@ flowchart LR
     KP[Kingpin<br/>lab emulations] -.proves.-> Alerts
 ```
 
-| Module | Question it answers | Status |
+| Module | Question it answers | Detections |
 |---|---|---|
-| **Heartbeat** | Has one of a host's sources gone quieter than its own baseline while the others carry on? | ✅ DD-002 (per sense), DD-012 (per channel), DD-026 (slow fade over four weeks) |
-| **Tripwire** | Did someone touch the controls used to blind sensors, or Daredevil itself? | ✅ DD-003, DD-004, DD-005, DD-006, DD-008, DD-009, DD-010, DD-011, DD-013 to DD-025; DD-031 machine-speed blinding (v9) |
-| **Echolocation** | Is the host still active on network/DNS/identity while its EDR is silent? (flagship) | ✅ DD-001; DD-030 never-heard host (v8, with `daredevil coverage`); contradictions (v7): DD-027 canary unseen by the EDR, DD-028 phantom isolation, DD-029 healthy but unheard |
-| **Scent** | Is a known EDR killer or vulnerable driver on the box? | ✅ DD-007 (LOLDrivers + Microsoft blocklist snapshot) |
-| **Platform** (v10) | Other EDRs and SIEMs | ✅ vendor profiles (CrowdStrike, SentinelOne, Sophos, Elastic) with Defender-only rules skipped; any NDJSON export (ECS, Splunk) via `--offline`; container image, SBOM and provenance ([docs/platform.md](docs/platform.md)) |
-| **Kingpin** | Safe, reversible lab emulation that proves each detection | guard + 29 techniques (14 replays) |
-| **Radar** | Live map of every host and the state of each sense | ✅ web UI (`serve`), text view (`hosts`) |
-| **Verdict** | Case file: timeline, senses that disagreed, ATT&CK, containment advice | ✅ rule-based offline; injection tripwire and eval harness (v9, `daredevil eval`); read-only MCP server (`daredevil mcp`); Claude with read-only tools ⏳ LIVE-PENDING (tested with scripted models only) |
+| **Echolocation** | Is the host still active on network, DNS or identity while its EDR is silent? (flagship) | DD-001, DD-027 to DD-030 |
+| **Heartbeat** | Has one of a host's sources gone quieter than its own baseline while the others carry on? | DD-002, DD-012, DD-026 |
+| **Tripwire** | Did someone touch the controls used to blind sensors, or Daredevil itself? | DD-003 to DD-006, DD-008 to DD-011, DD-013 to DD-025, DD-031 |
+| **Scent** | Is a known EDR killer or vulnerable driver on the box? | DD-007 |
 
-## Quickstart (offline, no Azure needed)
-
-You need [uv](https://docs.astral.sh/uv/), git and, for the Radar view, Node.js 20 or later.
-The commands are PowerShell (Windows PowerShell 5.1 or 7). `npm.cmd` is spelled out because a
-fresh Windows install blocks `npm.ps1` under the default execution policy; on macOS or Linux,
-type `npm`.
-
-```powershell
-git clone https://github.com/danielguillaumont/daredevil.git
-cd daredevil
-uv sync
-uv run daredevil demo                                       # the 3-minute story, offline (SIMULATED fixture replay)
-uv run daredevil detections list
-uv run daredevil hunt --offline tests/fixtures/blinded_wfp   # EDR silenced, host still busy
-uv run daredevil hunt --offline tests/fixtures/laptop_sleep  # lid closed: no alert
-uv run daredevil hunt --offline tests/fixtures/svc_stop      # Sysmon killed: findings grouped into one case
-uv run daredevil export sigma                                # pySigma-validated rules -> sigma-export/
-uv run daredevil hosts --demo                                # text Radar: one laptop asleep, one host blinded
-uv run daredevil verdict --demo                              # case file: senses, timeline, containment via network/identity
-uv run daredevil doctor
-uv run daredevil verify                                     # detection content matches its manifest
-uv run daredevil audit verify                               # Kingpin and query logs: hash chain intact
-uv run daredevil coverage --offline tests/fixtures/coverage_gaps  # blind spots: unmanaged host, no Sysmon, dead rules
-uv run daredevil eval --model obedient --suite injection           # Verdict stays contained when telemetry talks to it
-uv run daredevil mcp --offline tests/fixtures/demo                # read-only MCP server for agents (stdio)
-uv run daredevil hunt --offline tests/fixtures/ndjson/falcon_blinded --profile crowdstrike  # a Falcon estate's Elastic export
-docker build -t daredevil . && docker run --rm daredevil demo     # the same, in a container
-uv run daredevil import otrf dataset.zip                    # hunt a public recording (OTRF JSON or, with --extra evtx, EVTX)
-
-npm.cmd --prefix web ci                                      # once: build the Radar view
-npm.cmd --prefix web run build
-uv run daredevil serve                                       # http://127.0.0.1:8000 (demo data)
-```
-
-From `uv run daredevil hunt --offline tests/fixtures/blinded_wfp` (columns trimmed):
-
-```text
-SIMULATED — fixture replay, not lab evidence
-│ critical │ DD-001 Blinded host │ WIN11-LAB-02 │ 11-09 14:15 │ 0.99 │ EDR silent (EDR heartbeat gap) for 585 min
-│          │                     │              │             │      │ while dns, eventlog, identity, network stayed active; follows DD-003
-│ high     │ DD-003 WFP filter   │ WIN11-LAB-02 │ 11-09 14:02 │ 0.99 │ WFP block filter added for msmpeng.exe, mssense.exe,
-│          │                     │              │             │      │ sensecncproxy.exe, senseir.exe (EDRSilencer filter name)
-│ medium   │ DD-002 Heartbeat gap│ WIN11-LAB-02 │ 11-09 14:15 │ 0.90 │ edr silent for 585 min (0 events vs ~24744 expected)
-│          │                     │              │             │      │ while eventlog, sysmon kept reporting
-```
-
-The three findings are grouped into one critical case, `C-405e1d9cfe38`.
-
-Fixtures are a synthetic week of telemetry for three lab hosts, with one incident per
-scenario. They are generated by [`tests/fixtures/gen.py`](tests/fixtures/gen.py) and
-labelled **simulated** everywhere they are shown.
-
-### Against a real workspace (⏳ LIVE-PENDING)
-
-These paths are written and tested against mocked Azure clients. None of them has run
-against a real workspace yet (see the [build report](docs/BUILD_REPORT.md), "What is still pending").
-
-```powershell
-$env:DAREDEVIL_WORKSPACE_ID = 'your-log-analytics-workspace-guid'   # run az login first
-uv run daredevil doctor                # tables present, workspace mode, DCR coverage
-uv run daredevil hunt --since 24h      # read-only KQL
-uv run daredevil deploy sentinel --what-if -g your-resource-group -w your-workspace
-```
-
-### Always on (v5)
-
-`daredevil watch` hunts on a schedule and alerts **once per incident**: when a host's episode
-opens, gets worse (a more severe finding, or it simply lasts), or ends. Alerts go to JSON
-lines, Slack, Teams, a generic webhook or syslog/CEF, with an outbox that retries in order,
-and watch sends a heartbeat of its own. Host groups give servers stricter thresholds than
-laptops. See [docs/watch.md](docs/watch.md).
-
-```powershell
-uv run daredevil watch replay --offline tests/fixtures/watch_week --hours 40 --step 1h   # a week, SIMULATED
-uv run daredevil watch run --once      # one run for a scheduler: exit 4 if something high is open
-uv run daredevil watch run             # the loop
-```
-
-See [`deploy/README.md`](deploy/README.md) for the Bicep (DCR, analytics rules generated from
-the catalog, Radar v0 workbook) and [`lab/README.md`](lab/README.md) to build the lab.
+Around them: **Radar** maps every host and the state of each sense (web UI and `hosts`),
+**Verdict** writes the case file (rule-based offline; Claude with read-only tools is
+⏳ LIVE-PENDING), **Watch** hunts on a schedule and alerts once per incident, and **Kingpin**
+proves every rule in a lab. Vendor profiles cover CrowdStrike, SentinelOne, Sophos and Elastic
+estates too ([platform](docs/platform.md)).
 
 ## Detections
 
@@ -273,18 +213,19 @@ recorded-shape telemetry instead of running an EDR-breaking tool
 and KP-KILL-DRIVER needs a benign, self-built, test-signed driver, shipped as source only. No emulation or revert has run on a
 real host yet.
 
-**Lab evidence so far: 0 of 31 detections have been run in the lab.** The lab hasn't been
-built yet. Everything above is proven against fixtures only, which is why every offline
-result says *simulated*.
+**Lab evidence so far: 0 of 31 detections have been run in the lab.** An Azure lab was built
+and torn down in December 2026 before any Kingpin run ([ADR 0023](docs/decisions/0023-azure-lab.md));
+`lab/azure/New-DaredevilAzureLab.ps1` rebuilds it. Everything above is proven against
+fixtures only, which is why every offline result says *simulated*.
 
 | Scorecard | What it is | Result |
 |---|---|---|
-| [Lab](docs/scorecard.md) | Built only from evidence real runs wrote to [`docs/evidence/`](docs/evidence/README.md) | 0 of 30 run in lab |
+| [Lab](docs/scorecard.md) | Built only from evidence real runs wrote to [`docs/evidence/`](docs/evidence/README.md) | 0 of 31 run in lab |
 | [Simulated](docs/scorecard-simulated.md) | **SIMULATED — fixture replay, not lab evidence**: each detection's offline proof scenario | 31 of 31 detected |
-| [Recorded](docs/scorecard-recorded.md) | **RECORDED**: public recordings of real attacks made by someone else ([OTRF](https://github.com/OTRF/Security-Datasets), [EVTX-ATTACK-SAMPLES](https://github.com/sbousseaden/EVTX-ATTACK-SAMPLES)), pinned by SHA-256 and replayed offline | 5 of 30 fire on 11 recordings |
+| [Recorded](docs/scorecard-recorded.md) | **RECORDED**: public recordings of real attacks made by someone else ([OTRF](https://github.com/OTRF/Security-Datasets), [EVTX-ATTACK-SAMPLES](https://github.com/sbousseaden/EVTX-ATTACK-SAMPLES)), pinned by SHA-256 and replayed offline | 5 of 31 fire on 11 recordings |
 
 `daredevil kingpin all --host WIN11-LAB-02` is built to run the full loop for every
-technique: guard, Hyper-V checkpoint, `emulate.ps1` over PowerShell remoting, poll Sentinel
+technique: guard, VM checkpoint (Hyper-V or an Azure disk snapshot), `emulate.ps1` over PowerShell remoting, poll Sentinel
 for the expected alert, `revert.ps1`, restore the checkpoint, write evidence, regenerate the
 scorecard. The revert and the restore run even when the emulation or the polling fails. So
 far the runner is tested with a fake executor, a fake poller and fake clocks
@@ -313,7 +254,7 @@ src/daredevil/   CLI, config, models, sources, senses, detections, correlate, ra
 detections/      DD-XXX-*/ detection content (YAML, KQL, Sigma, reference.py, README)
 deploy/          Bicep: DCR, generated analytics rules, Radar v0 workbook
 web/             Radar view (React, Vite, TypeScript strict, D3) + Playwright checks
-lab/             Hyper-V lab build, onboarding, Kingpin emulations, Pester tests
+lab/             Hyper-V and Azure lab builds, onboarding, Kingpin emulations, Pester tests
 recorded/        public recordings pinned by URL and SHA-256 (catalog only; downloads are cached, not stored)
 tests/           unit + scenario tests, fixtures and their generator, live parity (opt-in)
 docs/            architecture, detection catalog, threat model, demo script, ADRs, scorecards
@@ -323,6 +264,7 @@ docs/            architecture, detection catalog, threat model, demo script, ADR
 
 | Doc | What |
 |---|---|
+| [Command reference](docs/cli.md) | Every command, offline and live |
 | [Architecture](docs/architecture.md) | Senses, data flow, the four forms of a detection, the Kingpin loop |
 | [Detection catalog](docs/detections.md) | All 31 detections, generated from the detection folders |
 | [Threat model](docs/threat-model.md) | How an attacker would evade Daredevil, turn it against you, and the risks it adds |
@@ -331,7 +273,6 @@ docs/            architecture, detection catalog, threat model, demo script, ADR
 | [Coverage map](docs/coverage.md) | Expected-host inventory, per-host sense coverage, rule health, the ATT&CK Navigator layer |
 | [Agents and evals](docs/mcp.md) | The read-only MCP server, the Verdict eval harness and the prompt-injection corpus |
 | [Platform](docs/platform.md) | EDR vendor profiles, the NDJSON source and mappings, the container image, SBOM and provenance |
-| [Build report](docs/BUILD_REPORT.md) | How v2 to v10 were built and checked, and what is still pending |
 | [Demo script](docs/demo.md) | The 3-minute interview walkthrough |
 | [Decisions](docs/decisions/README.md) | Architecture decision records |
 | [Build report](docs/BUILD_REPORT.md) | What was built, test numbers, and what is still lab-pending |

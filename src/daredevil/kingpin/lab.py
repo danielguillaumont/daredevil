@@ -3,7 +3,10 @@
 ``RemotingLabExecutor`` copies the technique folder and ``lab/tools`` to the target over a
 PSSession (WinRM, HTTPS by default) and runs ``emulate.ps1`` / ``revert.ps1`` there, so the
 scripts' own safety checks (``Assert-LabHost``) run on the VM itself. Checkpoints go through
-``lab/hyperv/LabCheckpoint.ps1`` on the Hyper-V host (``kingpin.hyperv_host``, or this machine).
+``lab/hyperv/LabCheckpoint.ps1`` on the Hyper-V host (``kingpin.hyperv_host``, or this machine),
+or, for the Azure lab, ``lab/azure/AzureCheckpoint.ps1`` on this machine (OS-disk snapshots
+through the Azure CLI). A host can be reached through a configured address
+(``kingpin.addresses``).
 Hosts, run IDs and technique IDs are validated before they reach a command line; credentials
 travel in the child process environment only.
 
@@ -23,12 +26,13 @@ from pathlib import Path
 from typing import Literal
 
 from daredevil.config import project_root
-from daredevil.kingpin.probes import ProcessRunner, _default_runner, powershell
+from daredevil.kingpin.probes import ProcessRunner, _default_runner, powershell, safe_address
 from daredevil.kingpin.runner import Alert
 from daredevil.sources.loganalytics import QueryRunner
 
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,63}$")
 TECHNIQUE = re.compile(r"^KP-[A-Z]+-[A-Z0-9]+$")
+RESOURCE_GROUP = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.()-]{0,88}[A-Za-z0-9_()-]$")
 REMOTE_ROOT = r"C:\Daredevil\lab"
 
 # Runs DAREDEVIL_COMMAND in the lab folder, either locally or in a PSSession after copying the
@@ -44,6 +48,9 @@ if (-not $env:DAREDEVIL_TARGET) {
 }
 $params = @{ ComputerName = $env:DAREDEVIL_TARGET }
 if ($env:DAREDEVIL_REMOTING_SSL -eq '1') { $params.UseSSL = $true }
+if ($env:DAREDEVIL_SKIP_CERT_CHECK -eq '1') {
+    $params.SessionOption = New-PSSessionOption -SkipCACheck -SkipCNCheck
+}
 if ($env:DAREDEVIL_LAB_USER) {
     $secret = ConvertTo-SecureString $env:DAREDEVIL_LAB_PASSWORD -AsPlainText -Force
     $params.Credential = [pscredential]::new($env:DAREDEVIL_LAB_USER, $secret)
@@ -86,8 +93,22 @@ class RemotingLabExecutor:
         use_ssl: bool = True,
         lab_dir: Path | None = None,
         runner: ProcessRunner | None = None,
+        platform: Literal["hyperv", "azure"] = "hyperv",
+        azure_resource_group: str | None = None,
+        addresses: Mapping[str, str] | None = None,
+        skip_cert_check: bool = False,
     ) -> None:
         self.hyperv_host = _safe(hyperv_host, "Hyper-V host") if hyperv_host else None
+        if platform == "azure" and not azure_resource_group:
+            raise ValueError("the Azure lab needs kingpin.azure_resource_group")
+        self.platform = platform
+        self.resource_group = (
+            _safe(azure_resource_group, "resource group", RESOURCE_GROUP)
+            if azure_resource_group
+            else None
+        )
+        self.addresses = {k.upper(): safe_address(v) for k, v in (addresses or {}).items()}
+        self.skip_cert_check = skip_cert_check
         self.use_ssl = use_ssl
         self.lab_dir = lab_dir or project_root() / "lab"
         self._runner = runner or _default_runner
@@ -101,6 +122,7 @@ class RemotingLabExecutor:
             "DAREDEVIL_LAB_DIR": str(self.lab_dir),
             "DAREDEVIL_REMOTE_ROOT": REMOTE_ROOT,
             "DAREDEVIL_REMOTING_SSL": "1" if self.use_ssl else "0",
+            "DAREDEVIL_SKIP_CERT_CHECK": "1" if self.skip_cert_check else "0",
         }
         argv = [powershell(), "-NoProfile", "-NonInteractive", "-Command", DRIVER]
         proc = self._runner(argv, env)
@@ -108,24 +130,31 @@ class RemotingLabExecutor:
             raise RuntimeError((proc.stderr or proc.stdout or "remoting failed").strip())
         return proc.stdout or ""
 
-    def checkpoint(self, host: str, run_id: str) -> None:
+    def _checkpoint(self, verb: Literal["Save", "Restore"], host: str, run_id: str) -> None:
         vm, run = _safe(host, "host"), _safe(run_id, "run id")
+        if self.platform == "azure":
+            # Runs on this machine with the operator's `az login`; no remoting involved.
+            command = (
+                ". .\\azure\\AzureCheckpoint.ps1; "
+                f"{verb}-LabCheckpoint -VmName '{vm}' -RunId '{run}' "
+                f"-ResourceGroup '{self.resource_group}' -Confirm:$false"
+            )
+            self._invoke(None, command, [])
+            return
         command = (
             ". .\\hyperv\\LabCheckpoint.ps1; "
-            f"Save-LabCheckpoint -VmName '{vm}' -RunId '{run}' -Confirm:$false"
+            f"{verb}-LabCheckpoint -VmName '{vm}' -RunId '{run}' -Confirm:$false"
         )
         self._invoke(self.hyperv_host, command, ["tools", "hyperv"])
+
+    def checkpoint(self, host: str, run_id: str) -> None:
+        self._checkpoint("Save", host, run_id)
 
     def restore(self, host: str, run_id: str) -> None:
-        vm, run = _safe(host, "host"), _safe(run_id, "run id")
-        command = (
-            ". .\\hyperv\\LabCheckpoint.ps1; "
-            f"Restore-LabCheckpoint -VmName '{vm}' -RunId '{run}' -Confirm:$false"
-        )
-        self._invoke(self.hyperv_host, command, ["tools", "hyperv"])
+        self._checkpoint("Restore", host, run_id)
 
     def run_script(self, host: str, technique_id: str, script: Literal["emulate", "revert"]) -> str:
-        target = _safe(host, "host")
+        target = self.addresses.get(_safe(host, "host").upper(), host)
         technique = _safe(technique_id, "technique", TECHNIQUE)
         if script not in ("emulate", "revert"):
             raise ValueError(f"unknown script {script!r}")

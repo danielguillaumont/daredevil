@@ -98,7 +98,14 @@ Describe 'Set-LabAuditPolicy' {
         Mock Test-Path { $true }
     }
 
+    It 'keeps an existing backup (it holds the pre-lab policy) and still sets every subcategory' {
+        Set-DaredevilAuditPolicy -BackupPath 'C:\ProgramData\Daredevil\backup.csv'
+        Should -Invoke Invoke-LabNative -Times 0 -Exactly -ParameterFilter { $ArgumentList[0] -eq '/backup' }
+        Should -Invoke Invoke-LabNative -Times 7 -Exactly -ParameterFilter { $ArgumentList[0] -eq '/set' }
+    }
+
     It 'backs up first, then sets every subcategory through Invoke-LabNative' {
+        Mock Test-Path { $false } -ParameterFilter { $Path -like '*backup.csv' }
         Set-DaredevilAuditPolicy -BackupPath 'C:\ProgramData\Daredevil\backup.csv'
         Should -Invoke Invoke-LabNative -Times 1 -Exactly -ParameterFilter { $ArgumentList[0] -eq '/backup' }
         Should -Invoke Invoke-LabNative -Times 7 -Exactly -ParameterFilter { $ArgumentList[0] -eq '/set' }

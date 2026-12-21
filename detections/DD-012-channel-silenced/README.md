@@ -59,7 +59,9 @@ and add a maintenance window, or stop collecting the channel in the DCR.
 
 ## Sentinel deployment notes
 
-- Scheduled rule, every 15 minutes, 8-day look-back; incidents group by `Host` over 5 hours.
+- Scheduled rule, every hour, 8-day look-back (Sentinel runs a rule that looks back 2 days or
+  more at most hourly); the windows stay 15 minutes, so a lasting silence is raised up to an
+  hour late. Incidents group by `Host` over 5 hours.
 - Only channels collected by your data collection rule can be watched. A channel that isn't
   collected can't go quiet in Sentinel.
 

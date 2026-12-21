@@ -54,11 +54,14 @@ jobs:
       - name: Wheel and sdist
         run: uv build --out-dir dist-release
       - name: SBOM (CycloneDX, the locked runtime dependencies)
+        # Not --output-reproducible: that drops serialNumber, and actions/attest then rejects
+        # the file as "Unsupported SBOM format".
         run: |
           uv sync --locked --no-dev --no-editable
+          sbom="dist-release/daredevil-${TAG#v}.cdx.json"
           uvx --from cyclonedx-bom==9.0.2 cyclonedx-py environment \
-            --pyproject pyproject.toml --of JSON --output-reproducible \
-            -o "dist-release/daredevil-${TAG#v}.cdx.json" .venv
+            --pyproject pyproject.toml --of JSON -o "$sbom" .venv
+          echo "SBOM_PATH=$sbom" >> "$GITHUB_ENV"
       - name: Build provenance for every asset
         uses: actions/attest@v4
         with:
@@ -67,7 +70,7 @@ jobs:
         uses: actions/attest@v4
         with:
           subject-path: dist-release/*.whl
-          sbom-path: dist-release/daredevil-*.cdx.json
+          sbom-path: ${{ env.SBOM_PATH }}  # sbom-path takes one file, not a glob
       - name: Release notes from the CHANGELOG
         run: |
           version="${TAG#v}"
@@ -128,7 +131,7 @@ jobs:
         run: |
           uv sync --locked --no-dev --no-editable
           uvx --from cyclonedx-bom==9.0.2 cyclonedx-py environment \
-            --pyproject pyproject.toml --of JSON --output-reproducible -o image.cdx.json .venv
+            --pyproject pyproject.toml --of JSON -o image.cdx.json .venv
       - name: Build provenance
         uses: actions/attest@v4
         with:

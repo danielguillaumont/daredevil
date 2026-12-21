@@ -259,6 +259,40 @@ def test_remoting_executor_commands_and_validation() -> None:
         )
 
 
+def test_remoting_executor_azure_lab() -> None:
+    """Azure lab: checkpoints are local az snapshots, the VM is reached by its mapped address."""
+    proc = Proc()
+    ex = lab.RemotingLabExecutor(
+        runner=proc,
+        platform="azure",
+        azure_resource_group="rg-daredevil-lab",
+        addresses={"srv22-lab-01": "203.0.113.7"},
+        skip_cert_check=True,
+    )
+    ex.checkpoint("SRV22-LAB-01", "kp-1")
+    ex.run_script("SRV22-LAB-01", "KP-ERASE-ETW", "emulate")
+    ex.restore("SRV22-LAB-01", "kp-1")
+    (_, cp_env), (_, em_env), (_, rs_env) = proc.seen
+    assert cp_env["DAREDEVIL_TARGET"] == ""  # snapshots run on this machine
+    assert cp_env["DAREDEVIL_COMMAND"] == (
+        ". .\\azure\\AzureCheckpoint.ps1; Save-LabCheckpoint -VmName 'SRV22-LAB-01' "
+        "-RunId 'kp-1' -ResourceGroup 'rg-daredevil-lab' -Confirm:$false"
+    )
+    assert "Restore-LabCheckpoint" in rs_env["DAREDEVIL_COMMAND"]
+    assert em_env["DAREDEVIL_TARGET"] == "203.0.113.7"
+    assert em_env["DAREDEVIL_SKIP_CERT_CHECK"] == "1"
+    # Unmapped hosts are reached by name.
+    ex.run_script("SRV22-LAB-02", "KP-ERASE-ETW", "revert")
+    assert proc.seen[-1][1]["DAREDEVIL_TARGET"] == "SRV22-LAB-02"
+
+    with pytest.raises(ValueError, match="azure_resource_group"):
+        lab.RemotingLabExecutor(platform="azure")
+    with pytest.raises(ValueError, match="unsafe resource group"):
+        lab.RemotingLabExecutor(platform="azure", azure_resource_group="rg'; rm")
+    with pytest.raises(ValueError, match="unsafe address"):
+        lab.RemotingLabExecutor(addresses={"SRV22-LAB-01": "1.2.3.4; Stop-Computer"})
+
+
 class Query:
     def __init__(self, rows: list[dict[str, Any]]) -> None:
         self.rows = rows

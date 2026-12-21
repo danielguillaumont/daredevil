@@ -36,6 +36,10 @@ SENTINEL_TACTICS: dict[str, str] = {
 
 # New techniques with no revoked predecessor: closest ATT&CK v16 parent for Sentinel.
 SENTINEL_FALLBACK: dict[str, str] = {"T1687": "T1562"}
+# Newest parent technique in ATT&CK v16, the schema Sentinel validates against. Only techniques
+# numbered above it need translating; older ones (T1543, T1518, ...) Sentinel knows as they are,
+# and translating them to the IDs they once replaced (T1050, T1063) makes Sentinel reject the rule.
+SENTINEL_NEWEST_KNOWN = "T1667"
 
 
 @cache
@@ -90,6 +94,9 @@ def sentinel_techniques(techniques: Sequence[str]) -> list[str]:
     out: set[str] = set()
     for t in techniques:
         parent = t.split(".")[0]
+        if parent <= SENTINEL_NEWEST_KNOWN:
+            out.add(parent)
+            continue
         out.add(legacy.get(t) or legacy.get(parent) or SENTINEL_FALLBACK.get(parent) or parent)
     return sorted(out)
 

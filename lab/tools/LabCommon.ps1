@@ -16,7 +16,7 @@
 
 Set-StrictMode -Version Latest
 
-$script:LabNamePattern = '^(WIN11-LAB-0[0-9]|SRV22-LAB-DC)$'
+$script:LabNamePattern = '^(WIN11-LAB-0[0-9]|SRV22-LAB-0[0-9]|SRV22-LAB-DC)$'
 $script:LabMarkerPath = 'HKLM:\SOFTWARE\Daredevil'
 $script:LabMarkerName = 'Lab'
 $script:LabMarkerValue = 1
@@ -55,7 +55,7 @@ function Assert-LabHost {
     param([switch] $SkipMarker)
     $name = $env:COMPUTERNAME
     if (-not (Test-LabHostName -ComputerName $name)) {
-        throw "Refusing to run: '$name' is not a Daredevil lab host (expected WIN11-LAB-0x or SRV22-LAB-DC)."
+        throw "Refusing to run: '$name' is not a Daredevil lab host (expected WIN11-LAB-0x, SRV22-LAB-0x or SRV22-LAB-DC)."
     }
     if (-not $SkipMarker -and (Get-LabMarker) -ne $script:LabMarkerValue) {
         throw "Refusing to run: lab marker HKLM\SOFTWARE\Daredevil\Lab is not set to $script:LabMarkerValue on '$name'."
@@ -74,7 +74,17 @@ function Invoke-LabNative {
         [string[]] $ArgumentList = @()
     )
     if (-not $PSCmdlet.ShouldProcess("$FilePath $($ArgumentList -join ' ')", 'Run')) { return }
-    $output = & $FilePath @ArgumentList 2>&1
+    # Windows PowerShell 5.1 turns each redirected stderr line into an error record, and with
+    # ErrorActionPreference 'Stop' the first one throws (Sysmon prints its banner on stderr).
+    # The exit code is what decides failure here.
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = & $FilePath @ArgumentList 2>&1 | ForEach-Object { "$_" }
+    }
+    finally {
+        $ErrorActionPreference = $previous
+    }
     if ($LASTEXITCODE -ne 0) {
         throw "$FilePath exited with code $LASTEXITCODE`n$output"
     }

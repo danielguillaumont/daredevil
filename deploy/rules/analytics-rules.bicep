@@ -184,7 +184,7 @@ edrLow
     iff(array_length(RelatedAlerts) > 0, strcat("; follows ", strcat_array(RelatedAlerts, ", ")), ""))
 | project BlindedSince, Host, ActiveSenses, EdrObserved, SensorHealthState, RelatedAlerts, Confidence, Summary
 '''
-    queryFrequency: 'PT15M'
+    queryFrequency: 'PT1H'
     queryPeriod: 'P8D'
     triggerOperator: 'GreaterThan'
     triggerThreshold: 0
@@ -326,7 +326,7 @@ evaluated
     strcat_array(OtherSenses, ", "), " kept reporting")
 | project GapStart, Host, Sense, Observed, ExpectedP50, OtherSenses, Summary
 '''
-    queryFrequency: 'PT15M'
+    queryFrequency: 'PT1H'
     queryPeriod: 'P8D'
     triggerOperator: 'GreaterThan'
     triggerThreshold: 0
@@ -1321,7 +1321,7 @@ evaluated
     array_length(OtherChannels), " other channel(s) kept logging")
 | project GapStart, Host, Channel, Observed, ExpectedP50, OtherChannels, Summary
 '''
-    queryFrequency: 'PT15M'
+    queryFrequency: 'PT1H'
     queryPeriod: 'P8D'
     triggerOperator: 'GreaterThan'
     triggerThreshold: 0
@@ -2036,7 +2036,7 @@ union started, installed
       'PrivilegeEscalation'
     ]
     techniques: [
-      'T1050'
+      'T1543'
       'T1562'
     ]
     entityMappings: [
@@ -2223,7 +2223,7 @@ procs(RuleWindow)
       'Discovery'
     ]
     techniques: [
-      'T1063'
+      'T1518'
     ]
     entityMappings: [
       {

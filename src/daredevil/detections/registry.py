@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 
 import jsonschema
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from daredevil.attack import problems as attack_problems
 from daredevil.models import Family, Finding, Module, Severity
@@ -50,6 +50,18 @@ class Queries(BaseModel):
     sigma: str | None = None
 
 
+_DURATION = re.compile(r"^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$")
+
+
+def _minutes(duration: str) -> int:
+    """Minutes in an ISO 8601 duration of days, hours and minutes (P8D, PT15M, P1DT2H)."""
+    match = _DURATION.match(duration)
+    if not match or not any(match.groups()):
+        raise ValueError(f"unsupported duration {duration!r}")
+    days, hours, minutes = (int(g or 0) for g in match.groups())
+    return days * 1440 + hours * 60 + minutes
+
+
 class SentinelRule(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -57,6 +69,17 @@ class SentinelRule(BaseModel):
     frequency: str = "PT15M"
     period: str = "PT1H"
     entity_host_column: str = "Computer"
+
+    @model_validator(mode="after")
+    def _sentinel_limits(self) -> SentinelRule:
+        # Sentinel rejects a scheduled rule that looks back 2 days or more but runs more
+        # often than hourly ("queryPeriod greater than or equal to 2 days ...").
+        if _minutes(self.period) >= 2 * 1440 and _minutes(self.frequency) < 60:
+            raise ValueError(
+                f"period {self.period} is 2 days or more, so Sentinel needs a frequency of"
+                f" at least PT1H (got {self.frequency})"
+            )
+        return self
 
 
 class DetectionTests(BaseModel):

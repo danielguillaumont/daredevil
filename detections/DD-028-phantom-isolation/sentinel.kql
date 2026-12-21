@@ -26,9 +26,12 @@ let IsEdr = (name: string) {
             strcat_array(array_slice(split(n, "."), -3, -1), ".")), EdrSuffixes)) > 0
 };
 let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+// column_ifexists: until the watchlist is uploaded it has no such columns, and Sentinel would
+// refuse to enable the rule. The rule matches nothing without the watchlist.
 let Isolated = _GetWatchlist("DaredevilIsolated") // VERIFY-IN-LAB: watchlist columns
-    | project Host = toupper(tostring(Host)), IsolatedAt = todatetime(IsolatedAt),
-        ReleasedAt = coalesce(todatetime(ReleasedAt), now());
+    | project Host = toupper(tostring(column_ifexists("Host", ""))),
+        IsolatedAt = todatetime(column_ifexists("IsolatedAt", "")),
+        ReleasedAt = coalesce(todatetime(column_ifexists("ReleasedAt", "")), now());
 // The DNS log names the client by IP; map it to a device through the EDR's own IP reports.
 let IpToHost = DeviceNetworkInfo
     | where TimeGenerated > ago(1d)

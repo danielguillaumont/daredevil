@@ -22,7 +22,7 @@ resource rule_DD_001 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
     enabled: enabled
     query: '''
 // DD-001 Blinded host: EDR silent while other senses stay active (Echolocation, flagship)
-// Sentinel scheduled rule: run every 15 minutes, look back 8 days (baselines need 7 days).
+// Sentinel scheduled rule: run hourly, look back 8 days (baselines need 7 days).
 // Mirrors reference.py. Thresholds match daredevil.example.yaml (heartbeat.*, echolocation.*,
 // hostmap.*).
 //
@@ -137,7 +137,7 @@ let evaluated = series
     | join kind=leftouter slotBaseline on Host, Sense, Slot
     | join kind=leftouter allBaseline on Host, Sense
     | extend Eligible = isnotnull(FirstSeen) and Window - FirstSeen >= MinHistory
-    | extend P10 = iff(SlotSamples >= MinSeasonalSamples, SlotP10, AllP10);
+    | extend P10 = todouble(iff(SlotSamples >= MinSeasonalSamples, SlotP10, AllP10));
 let edrLow = evaluated
     | where Sense == "edr"
     | extend EdrLow = Eligible and P10 >= MinBaselineP10 and Count < max_of(P10 * P10Factor, MinFloor)
@@ -235,7 +235,7 @@ resource rule_DD_002 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
     enabled: enabled
     query: '''
 // DD-002 Per-source heartbeat gap
-// Sentinel scheduled rule: run every 15 minutes, look back 8 days (baseline needs 7 days).
+// Sentinel scheduled rule: run hourly, look back 8 days (baseline needs 7 days).
 // Mirrors reference.py. Thresholds match daredevil.example.yaml (heartbeat.*).
 //
 // A host-local source (EDR, event log, Sysmon) fell below max(p10 * 0.25, 1) of its own
@@ -766,9 +766,14 @@ resource rule_DD_007 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
 let RuleWindow = 1h;
 let DedupeWindow = 10m;
 let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+// column_ifexists: until the watchlist is uploaded it has no such columns, and Sentinel would
+// refuse to enable the rule. The rule matches nothing without the watchlist.
 let intel = _GetWatchlist("DaredevilDriverIntel")
-    | project SHA256 = tolower(tostring(SHA256)), DriverName = tostring(Name),
-        Category = tostring(Category), Lists = tostring(Lists), Reference = tostring(Reference);
+    | project SHA256 = tolower(tostring(column_ifexists("SHA256", ""))),
+        DriverName = tostring(column_ifexists("Name", "")),
+        Category = tostring(column_ifexists("Category", "")),
+        Lists = tostring(column_ifexists("Lists", "")),
+        Reference = tostring(column_ifexists("Reference", ""));
 // VERIFY-IN-LAB: Sysmon Source value under AMA, and the "Hashes" element containing SHA256=
 // (the lab Sysmon config sets HashAlgorithms to include SHA256).
 let sysmon = Event
@@ -1246,7 +1251,7 @@ resource rule_DD_012 'Microsoft.SecurityInsights/alertRules@2024-09-01' = {
     enabled: enabled
     query: '''
 // DD-012 Event channel or ETW provider went quiet
-// Sentinel scheduled rule: run every 15 minutes, look back 8 days (baseline needs 7 days).
+// Sentinel scheduled rule: run hourly, look back 8 days (baseline needs 7 days).
 // Mirrors reference.py: DD-002's heartbeat logic per event *channel* instead of per sense.
 // Thresholds match daredevil.example.yaml (heartbeat.*).
 //
@@ -2893,9 +2898,12 @@ let IsEdr = (name: string) {
             strcat_array(array_slice(split(n, "."), -3, -1), ".")), EdrSuffixes)) > 0
 };
 let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+// column_ifexists: until the watchlist is uploaded it has no such columns, and Sentinel would
+// refuse to enable the rule. The rule matches nothing without the watchlist.
 let Isolated = _GetWatchlist("DaredevilIsolated") // VERIFY-IN-LAB: watchlist columns
-    | project Host = toupper(tostring(Host)), IsolatedAt = todatetime(IsolatedAt),
-        ReleasedAt = coalesce(todatetime(ReleasedAt), now());
+    | project Host = toupper(tostring(column_ifexists("Host", ""))),
+        IsolatedAt = todatetime(column_ifexists("IsolatedAt", "")),
+        ReleasedAt = coalesce(todatetime(column_ifexists("ReleasedAt", "")), now());
 // The DNS log names the client by IP; map it to a device through the EDR's own IP reports.
 let IpToHost = DeviceNetworkInfo
     | where TimeGenerated > ago(1d)
@@ -3082,11 +3090,15 @@ let Lookback = 14d;
 let MinWindows = 2;            // coverage.never_heard_min_windows
 let BinSize = 15m;
 let ShortHost = (name: string) { toupper(tostring(split(name, ".")[0])) };
+// column_ifexists: until the watchlist is uploaded it has no such column, and Sentinel would
+// refuse to enable the rule. The rule matches nothing without the watchlist.
 let Expected = _GetWatchlist("DaredevilInventory") // VERIFY-IN-LAB: watchlist columns
-    | project Host = ShortHost(tostring(Host));
+    | project Host = ShortHost(tostring(column_ifexists("Host", "")))
+    | where isnotempty(Host);
 let Heard = DeviceInfo
     | where TimeGenerated > ago(EdrHistory)
-    | distinct Host = ShortHost(DeviceName);
+    | project Host = ShortHost(DeviceName)
+    | distinct Host;
 // Other senses that name the device. DNS names clients by IP only, so it is left to the
 // Python engine, which maps IPs to hosts (sources/hostmap.py).
 let Alive = union isfuzzy=true

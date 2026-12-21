@@ -1,5 +1,5 @@
 // DD-012 Event channel or ETW provider went quiet
-// Sentinel scheduled rule: run every 15 minutes, look back 8 days (baseline needs 7 days).
+// Sentinel scheduled rule: run hourly, look back 8 days (baseline needs 7 days).
 // Mirrors reference.py: DD-002's heartbeat logic per event *channel* instead of per sense.
 // Thresholds match daredevil.example.yaml (heartbeat.*).
 //

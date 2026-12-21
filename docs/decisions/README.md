@@ -26,3 +26,4 @@ Short records of decisions that shape Daredevil. Format: context, decision, cons
 | [0020](0020-coverage-map.md) | Coverage map: an expected-host inventory, DD-030 never-heard host, rule health from each rule's own KQL, an ATT&CK layer that only repeats the scorecards |
 | [0021](0021-agentic-soc.md) | Agentic SOC: a read-only stdio MCP server, Verdict golden and injection evals in CI, an injection tripwire with a confidence floor, DD-031 machine-speed blinding |
 | [0022](0022-platform.md) | Platform: EDR vendor profiles with `edr_scope`, a generic NDJSON source (mappings plus summary rows), a container image, SBOM and provenance attestations on release |
+| [0023](0023-azure-lab.md) | An Azure lab on a US$10 budget: one Server 2022 VM, Defender for Servers and Sentinel trials, disk-snapshot checkpoints, address-mapped hosts with a computer-name check |

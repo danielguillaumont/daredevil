@@ -2,7 +2,12 @@
 # log and Sysmon, plus EDR events from Elastic's vendor integrations.
 #
 # winlog.* field names: https://www.elastic.co/guide/en/beats/winlogbeat/current/exported-fields-winlog.html
-# EDR event.module values are VERIFY-IN-LAB: check what your integration version writes.
+# EDR event.module values: the constant each Elastic integration sets, read from its package
+# (read 2026-12-18): crowdstrike, sentinel_one and sophos_central in
+# https://github.com/elastic/integrations/tree/main/packages/<name>/data_stream/*/fields/base-fields.yml,
+# endpoint (Elastic Defend) in https://github.com/elastic/endpoint-package sample events.
+# Not "sophos": that integration is Sophos XG/UTM firewall logs, not the endpoint.
+# Still to see in a lab export: that a real ingest pipeline writes these unchanged.
 name: ecs
 description: Elastic (Winlogbeat / Elastic Agent), ECS field names
 time: "@timestamp"
@@ -13,7 +18,7 @@ provider: winlog.provider_name
 event_data: [winlog.event_data]
 rules:
   # The EDR sense: whatever the vendor integration ships.
-  - when: {event.module: [crowdstrike, sentinel_one, sophos, endpoint]}  # VERIFY-IN-LAB
+  - when: {event.module: [crowdstrike, sentinel_one, sophos_central, endpoint]}
     sense: edr
   - when: {winlog.channel: Security}
     table: SecurityEvent

@@ -309,7 +309,11 @@ def _marker_probe(settings: Settings) -> MarkerProbe:
             timespan_hours=settings.live.timespan_hours,
             timeout_s=settings.live.query_timeout_s,
         )
-    return RemotingMarkerProbe(source)
+    return RemotingMarkerProbe(
+        source,
+        addresses=settings.kingpin.addresses,
+        skip_cert_check=settings.kingpin.skip_cert_check,
+    )
 
 
 @kingpin_app.command("list")
@@ -378,7 +382,13 @@ def _runner(settings: Settings) -> Runner:
     return Runner(
         settings,
         probe=_marker_probe(settings),
-        executor=RemotingLabExecutor(hyperv_host=settings.kingpin.hyperv_host),
+        executor=RemotingLabExecutor(
+            hyperv_host=settings.kingpin.hyperv_host,
+            platform=settings.kingpin.platform,
+            azure_resource_group=settings.kingpin.azure_resource_group,
+            addresses=settings.kingpin.addresses,
+            skip_cert_check=settings.kingpin.skip_cert_check,
+        ),
         poller=SentinelAlertPoller(query),
     )
 

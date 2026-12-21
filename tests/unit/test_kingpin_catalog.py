@@ -107,6 +107,37 @@ def test_remoting_probe_parses_marker(stdout: str, value: int | None) -> None:
     assert "WIN11-LAB-01" not in " ".join(fake.argv)  # target never on the command line
 
 
+def test_remoting_probe_through_an_address_checks_the_computer_name() -> None:
+    fake = FakePowerShell("host=SRV22-LAB-01\n1\n")
+    probe = RemotingMarkerProbe(
+        runner=fake, addresses={"SRV22-LAB-01": "203.0.113.7"}, skip_cert_check=True
+    )
+    assert probe.registry_marker("SRV22-LAB-01") == 1
+    assert fake.env["DAREDEVIL_PROBE_TARGET"] == "203.0.113.7"
+    assert fake.env["DAREDEVIL_SKIP_CERT_CHECK"] == "1"
+    # A reassigned IP that now belongs to another machine can't lend it its marker.
+    other = RemotingMarkerProbe(
+        runner=FakePowerShell("host=SOMEONE-ELSE\n1\n"),
+        addresses={"SRV22-LAB-01": "203.0.113.7"},
+    )
+    with pytest.raises(ConnectionError, match="answered as SOMEONE-ELSE"):
+        other.registry_marker("SRV22-LAB-01")
+    silent = RemotingMarkerProbe(
+        runner=FakePowerShell("1\n"), addresses={"SRV22-LAB-01": "203.0.113.7"}
+    )
+    with pytest.raises(ConnectionError, match="no computer name"):
+        silent.registry_marker("SRV22-LAB-01")
+    # By name, the host= line is read and ignored.
+    assert (
+        RemotingMarkerProbe(runner=FakePowerShell("host=WIN11-LAB-01\nabsent\n")).registry_marker(
+            "WIN11-LAB-01"
+        )
+        is None
+    )
+    with pytest.raises(ValueError, match="unsafe address"):
+        RemotingMarkerProbe(addresses={"SRV22-LAB-01": "$(evil)"})
+
+
 def test_remoting_probe_failure_raises() -> None:
     probe = RemotingMarkerProbe(runner=FakePowerShell("", code=1), use_ssl=False)
     with pytest.raises(ConnectionError, match="denied"):

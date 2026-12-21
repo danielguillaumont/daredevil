@@ -64,6 +64,35 @@ function Invoke-LabAz {
     Invoke-LabNative -FilePath 'az' -ArgumentList ($Arguments + @('--only-show-errors')) -WhatIf:$false
 }
 
+function Invoke-LabSentinelDeployment {
+    <#
+    .SYNOPSIS
+        Runs the Sentinel deployment, retrying only while a new workspace's tables are missing.
+    .DESCRIPTION
+        Azure creates SecurityEvent and Event some minutes after Sentinel onboarding reports
+        success, and a data collection rule that names them is refused (InvalidOutputTable) until
+        then. Template dependencies can't wait for that. Any other error is thrown at once.
+    #>
+    [CmdletBinding(SupportsShouldProcess)]
+    param(
+        [Parameter(Mandatory)][string[]] $Arguments,
+        [int] $MaxAttempts = 15,
+        [int] $DelaySeconds = 60
+    )
+    if (-not $PSCmdlet.ShouldProcess('daredevil-sentinel', 'Deploy')) { return }
+    foreach ($attempt in 1..$MaxAttempts) {
+        try {
+            Invoke-LabAz -Arguments $Arguments | Out-Null
+            return
+        }
+        catch {
+            if ("$_" -notmatch 'InvalidOutputTable' -or $attempt -eq $MaxAttempts) { throw }
+            Write-LabLog "The new workspace's tables aren't ready; retry $attempt of $($MaxAttempts - 1) in $DelaySeconds s"
+            Start-Sleep -Seconds $DelaySeconds
+        }
+    }
+}
+
 function Get-LabRandomPassword {
     <#
     .SYNOPSIS
@@ -202,8 +231,8 @@ function New-DaredevilAzureLab {
         try {
             @{ '$schema' = 'https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#'; contentVersion = '1.0.0.0'; parameters = $sentinelParams } |
                 ConvertTo-Json -Depth 5 | Set-Content -Path $sentinelFile -Encoding utf8
-            Invoke-LabAz -Arguments @('deployment', 'group', 'create', '-g', $ResourceGroup, '-n', 'daredevil-sentinel',
-                '-f', (Join-Path $repo 'deploy\main.bicep'), '-p', "@$sentinelFile", '-o', 'none') | Out-Null
+            Invoke-LabSentinelDeployment -Arguments @('deployment', 'group', 'create', '-g', $ResourceGroup, '-n', 'daredevil-sentinel',
+                '-f', (Join-Path $repo 'deploy\main.bicep'), '-p', "@$sentinelFile", '-o', 'none')
         }
         finally {
             Remove-Item -Path $sentinelFile -Force

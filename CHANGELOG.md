@@ -43,8 +43,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   T1518.001) were translated to the deprecated IDs they once replaced (T1050, T1063), which
   Sentinel rejects; only techniques newer than v16 are translated now. `deploy/main.bicep` no
   longer declares the workspace twice (Bicep 0.49 emitted the `existing` reference as a second
-  resource), and the data collection rule waits for Sentinel, which creates the
-  `SecurityEvent` table it writes to.
+  resource), and the data collection rule deploys after Sentinel. The Sentinel
+  solution, which owns the `SecurityEvent` table, is now declared: rebuilding a lab within 14
+  days of deleting it recovers the old workspace without that solution. The Azure lab script also
+  retries while a new workspace's tables are still being created.
+- Four analytics rules that Sentinel refused to enable: DD-001 mixed whole and decimal numbers in
+  its baseline, DD-030 used an expression in `distinct`, and DD-007, DD-028 and DD-030 failed while
+  their watchlist wasn't uploaded yet (they now match nothing until it is). All 31 queries run
+  against a real Sentinel workspace.
+- `daredevil doctor` checks lab hosts at their `kingpin.addresses` address, so an Azure lab VM
+  is no longer reported as unreachable because its name isn't in DNS.
 - Azure lab script: the Sentinel deployment's VM ID list goes through a parameters file
   (Windows argument quoting broke the inline JSON). Lab native commands fail on their exit code
   only, so Sysmon's stderr banner no longer stops onboarding under Windows PowerShell 5.1, and

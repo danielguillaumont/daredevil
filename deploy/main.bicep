@@ -49,12 +49,32 @@ resource workspace 'Microsoft.OperationalInsights/workspaces@2022-10-01' existin
 // Resources that use the workspace depend on newWorkspace themselves: a dependsOn on this
 // `existing` reference makes Bicep emit the workspace a second time, and ARM rejects the template.
 
+// The solution owns the SecurityEvent table. Onboarding normally installs it, but not on a
+// workspace Azure recovered: one deleted in the last 14 days comes back when its name is reused,
+// with its old onboarding state and without the solution.
+resource sentinelSolution 'Microsoft.OperationsManagement/solutions@2015-11-01-preview' = if (createWorkspace) {
+  name: 'SecurityInsights(${workspaceName})'
+  location: location
+  plan: {
+    name: 'SecurityInsights(${workspaceName})'
+    publisher: 'Microsoft'
+    product: 'OMSGallery/SecurityInsights'
+    promotionCode: ''
+  }
+  properties: {
+    workspaceResourceId: workspace.id
+  }
+  dependsOn: [
+    newWorkspace
+  ]
+}
+
 resource sentinel 'Microsoft.SecurityInsights/onboardingStates@2024-03-01' = if (createWorkspace) {
   scope: workspace
   name: 'default'
   properties: {}
   dependsOn: [
-    newWorkspace
+    sentinelSolution
   ]
 }
 
@@ -66,7 +86,8 @@ module dcr 'modules/dcr-windows-events.bicep' = {
     machineResourceIds: machineResourceIds
     vmResourceIds: vmResourceIds
   }
-  // Sentinel onboarding creates the SecurityEvent table the DCR writes to.
+  // The DCR's tables come with Sentinel, a few minutes after onboarding succeeds: on a new
+  // workspace the first deployment can still fail with InvalidOutputTable; run it again.
   dependsOn: [
     newWorkspace
     sentinel

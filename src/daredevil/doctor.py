@@ -106,12 +106,15 @@ def _lab_checks(settings: Settings, connect: Connector) -> list[Check]:
     hosts = settings.kingpin.allowed_hosts
     if not hosts:
         return [Check("lab hosts", "skip", "kingpin.allowed_hosts is empty")]
+    # Azure lab VMs are reached by address: the operator's DNS doesn't know their names.
+    addresses = {name.upper(): value for name, value in settings.kingpin.addresses.items()}
     checks = []
     for host in hosts:
+        target = addresses.get(host.upper(), host)
         reachable = None
         for port in (5986, 5985):
             try:
-                connect((host, port), 3.0)
+                connect((target, port), 3.0)
             except OSError:
                 continue
             reachable = port

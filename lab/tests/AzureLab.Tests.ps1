@@ -102,6 +102,25 @@ Describe 'New-DaredevilAzureLab' {
         $script:AzCalls | Should -Be @('account show --query {name:name, id:id} -o json --only-show-errors')
     }
 
+    It 'retries the Sentinel deployment while the new workspace tables are missing' {
+        $script:Tries = 0
+        Mock Start-Sleep { }
+        Mock Invoke-LabNative { $script:Tries++; if ($script:Tries -lt 3) { throw 'az exited with code 1 InvalidOutputTable' } }
+        Invoke-LabSentinelDeployment -Arguments @('deployment', 'group')
+        $script:Tries | Should -Be 3
+        Should -Invoke Start-Sleep -Times 2 -Exactly
+    }
+
+    It 'does not retry other deployment errors, and gives up at the limit' {
+        Mock Start-Sleep { }
+        Mock Invoke-LabNative { throw 'az exited with code 1 InvalidTemplate' }
+        { Invoke-LabSentinelDeployment -Arguments @('deployment', 'group') } | Should -Throw '*InvalidTemplate*'
+        Should -Invoke Invoke-LabNative -Times 1 -Exactly
+        Mock Invoke-LabNative { throw 'az exited with code 1 InvalidOutputTable' }
+        { Invoke-LabSentinelDeployment -Arguments @('deployment', 'group') -MaxAttempts 2 } | Should -Throw '*InvalidOutputTable*'
+        Should -Invoke Start-Sleep -Times 1 -Exactly
+    }
+
     It 'makes a 24-character password with every character class' {
         $plain = [pscredential]::new('x', (Get-LabRandomPassword)).GetNetworkCredential().Password
         $plain.Length | Should -Be 24

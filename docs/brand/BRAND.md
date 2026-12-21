@@ -31,6 +31,13 @@ Change the geometry or the tokens, then regenerate. Don't edit the outputs by ha
 wordmark letters are converted to paths, so the SVGs look the same with or without the
 fonts installed.
 
+## The flatline (project site)
+
+The site's own motif. Each sense is drawn as a row of telemetry bars; where a sense falls
+silent the bars stop and a flat line takes over: **red** when only the EDR went quiet
+(blinded), **grey** when everything did (asleep). It appears in the hero's sense monitor, the
+kicker glyph and the closing line. The bars are illustration, not data, and the page says so.
+
 ## Colour
 
 The tokens live in [`web/src/tokens.css`](../../web/src/tokens.css), the single source.
@@ -42,6 +49,7 @@ The tokens live in [`web/src/tokens.css`](../../web/src/tokens.css), the single 
 | `--panel` / `--panel-2` / `--panel-3` | `#121218` / `#181820` / `#22222a` | Cards and raised surfaces |
 | `--line` | `#26262f` | Borders and dividers |
 | `--text` | `#e9e7ea` | Body text (16.2:1 on `--bg`) |
+| `--bone` | `#f3eee6` | Display headings on the project site |
 | `--muted` | `#8b8994` | Secondary text (5.8:1 on `--bg`) |
 | `--red` | `#e5202e` | **Signal red**, the accent. Use it for what demands attention (a blinded host, the key word in a headline, a primary action), not for decoration. |
 | `--red-text` | `#ff4d5a` | Red **small text** and links. `--red` is 4.3:1 on `--bg`, which is enough only for large text (24px, or 18.7px bold) and for shapes. |
@@ -56,6 +64,7 @@ only for places we don't control (light-mode GitHub, print).
 
 | Role | Font | Licence |
 |---|---|---|
+| Display headings on the project site (`--font-display`), in `--bone` with the key phrase in `--red` | [Bricolage Grotesque](https://fontsource.org/fonts/bricolage-grotesque) (variable, optical size) | SIL OFL 1.1 |
 | Interface, headings, body | [Inter](https://rsms.me/inter/) (variable), wordmark at weight 700 with +0.12em tracking | SIL OFL 1.1 |
 | Code, KQL, times, numbers | [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (variable) | SIL OFL 1.1 |
 

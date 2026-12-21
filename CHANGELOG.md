@@ -8,6 +8,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- A new project site landing page: a plain-words pitch, an interactive sense monitor that
+  shows a blinded host next to a sleeping one (CSS only, no JavaScript), the four attack
+  families with their detections, a "get started" panel (offline, Docker, Sentinel), and a
+  filterable detection catalog. Display type is Bricolage Grotesque (SIL OFL), self-hosted.
+- `docs/cli.md`: every command in one place.
+
+### Changed
+
+- README leads with a 30-second explanation and a three-command quickstart; the long command
+  list moved to `docs/cli.md`. Stale lab facts fixed (31 detections; the Azure lab was built
+  and torn down before any Kingpin run).
+
 - Azure lab (`lab/azure/`, ADR 0023): one Windows Server 2022 VM, Defender for Endpoint
   through Defender for Servers, a Sentinel workspace, built and deleted by script, for about
   $1.45 a day. Kingpin takes OS-disk snapshots there (`kingpin.platform: azure`), reaches hosts

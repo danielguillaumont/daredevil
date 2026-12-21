@@ -37,7 +37,7 @@ Option 3.
   "Demo — synthetic fixture data" banner. The SIMULATED label stays where it was.
 - The landing page has no framework. A Vite plugin renders the catalog, the per-family coverage
   and the status cards into the HTML at build time, so the page is static, indexable and works
-  without JavaScript. Only fonts, tokens and CSS are loaded.
+  without JavaScript. Only fonts, tokens, CSS and a small copy-button script are loaded.
 - `.github/workflows/pages.yml` exports, builds and deploys on every push to `main`. CI builds
   the site on every pull request, runs a Playwright smoke test against `vite preview`, and runs
   Lighthouse (median of three runs). The landing page is gated at 90 in every category. The demo

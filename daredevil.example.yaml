@@ -100,6 +100,10 @@ kingpin:
   timeout_s: 900
   poll_interval_s: 30
   hyperv_host: null
+  platform: hyperv              # hyperv | azure (lab/azure: checkpoints are OS-disk snapshots)
+  azure_resource_group: null    # platform: azure
+  addresses: {}                 # host -> IP/DNS name when DNS can't resolve it (Azure lab)
+  skip_cert_check: false        # accept the lab VMs' self-signed WinRM HTTPS certificates
   require_registry_marker: true   # a device tag alone is not a lab marker (a local admin can set one)
 
 recorded:                       # v4: public attack recordings (RECORDED evidence tier)

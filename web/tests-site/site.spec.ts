@@ -27,16 +27,40 @@ async function noHorizontalScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
-test("landing page: story, generated catalog, honest status, metadata", async ({ page }) => {
+test("landing page: story, monitor, generated catalog, honest status, metadata", async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto("./");
   await expect(page).toHaveTitle(/Daredevil/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Silence is a signal.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Attackers blind your EDR first. Daredevil hears the silence.",
+  );
+
+  // The monitor: blinded by default, asleep on the toggle; no JavaScript involved.
+  const blinded = page.locator('.mon-body[data-mode="blinded"]');
+  const asleep = page.locator('.mon-body[data-mode="asleep"]');
+  await expect(blinded).toBeVisible();
+  await expect(asleep).toBeHidden();
+  await expect(blinded.locator(".mon-row.silent")).toHaveCount(1);
+  await expect(blinded).toContainText("DD-001");
+  await page.locator('label[for="mon-asleep"]').click();
+  await expect(asleep).toBeVisible();
+  await expect(blinded).toBeHidden();
+  await expect(asleep.locator(".mon-row.silent")).toHaveCount(6);
+  await expect(asleep).toContainText("No alert");
+
   for (const family of ["Kill", "Silence", "Deceive", "Erase"]) {
-    await expect(page.locator("#problem h3", { hasText: family })).toHaveCount(1);
+    await expect(page.locator("#families h3", { hasText: family })).toHaveCount(1);
   }
   await expect(page.locator(".catalog .det")).toHaveCount(DETECTIONS);
   await expect(page.locator("#dd-001 h3")).toContainText("Blinded host");
+  await page.locator('label[for="f-erase"]').click();
+  await expect(page.locator("#dd-001")).toBeHidden();
+  await expect(page.locator("#dd-009")).toBeVisible();
+  await page.locator('label[for="f-all"]').click();
+
+  await page.locator('label[for="tab-docker"]').click();
+  await expect(page.locator('[data-tab="docker"]')).toContainText("ghcr.io/danielguillaumont/daredevil");
+
   await expect(page.locator("#status")).toContainText("LAB-PENDING");
   await expect(page.locator("#status")).toContainText(SIMULATED);
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
@@ -45,6 +69,7 @@ test("landing page: story, generated catalog, honest status, metadata", async ({
   );
   await expect(page.locator("html")).not.toContainText("%"); // every placeholder was filled
   if (process.env.SITE_SHOTS) {
+    await page.goto("./");
     await page.screenshot({ path: `${IMG}site-landing.png`, animations: "disabled" });
   }
   expect(errors).toEqual([]);
@@ -59,7 +84,7 @@ test("landing page fits a phone", async ({ page }) => {
 test("live demo: banner, blinded host, case file", async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto("./");
-  await page.getByRole("link", { name: "Try the live demo" }).click();
+  await page.getByRole("link", { name: "Try the live demo" }).first().click();
   await expect(page.getByTestId("demo-banner")).toContainText(DEMO);
 
   await page.goto("demo/?play=0&t=15:00&host=WIN11-LAB-02");

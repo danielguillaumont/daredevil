@@ -54,29 +54,45 @@ const esc = (s: string | number): string =>
 
 const title = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
+const FAMILY_WORD: Record<string, string> = {
+  kill: "Kill",
+  silence: "Silence",
+  deceive: "Deceive",
+  erase: "Erase",
+};
+
 function catalogHtml(catalog: Detection[]): string {
   return catalog
     .map((d) => {
       const queries = [
         d.queries.sentinel && "Sentinel KQL",
-        d.queries.defender && "Defender KQL",
+        d.queries.defender && "Defender XDR KQL",
         d.queries.sigma && "Sigma",
       ].filter(Boolean);
       const attack = d.attack
         .map((t) => `<abbr title="${esc(t.name)}">${esc(t.id)}</abbr>`)
         .join(", ");
+      const families = d.families.map((f) => FAMILY_WORD[f] ?? title(f)).join(" · ");
       return `<li class="det" id="${esc(d.id.toLowerCase())}" data-family="${esc(d.families.join(" "))}">
-  <div class="det-head"><span class="det-id">${esc(d.id)}</span><span class="sev sev-${esc(d.severity)}">${esc(d.severity)}</span></div>
-  <h3><a href="${esc(d.url)}">${esc(d.name)}</a></h3>
-  <p>${esc(d.description)}</p>
-  <dl>
-    <div><dt>Family</dt><dd>${esc(d.families.join(", "))}</dd></div>
-    <div><dt>Module</dt><dd>${esc(d.modules.map(title).join(", "))}</dd></div>
-    <div><dt>ATT&amp;CK</dt><dd>${attack}</dd></div>
-    <div><dt>Content</dt><dd>${esc(queries.join(", "))}</dd></div>
-    <div><dt>Kingpin</dt><dd><code>${esc(d.kingpin)}</code></dd></div>
-    <div><dt>To verify in lab</dt><dd>${esc(d.verify_in_lab)}</dd></div>
-  </dl>
+  <details>
+    <summary>
+      <span class="det-id">${esc(d.id)}</span>
+      <h3>${esc(d.name)}</h3>
+      <span class="det-fam">${esc(families)}</span>
+      <span class="sev sev-${esc(d.severity)}">${esc(d.severity)}</span>
+    </summary>
+    <div class="det-body">
+      <p>${esc(d.description)}</p>
+      <dl>
+        <div><dt>Module</dt><dd>${esc(d.modules.map(title).join(", "))}</dd></div>
+        <div><dt>ATT&amp;CK</dt><dd>${attack}</dd></div>
+        <div><dt>Ships as</dt><dd>${esc(queries.join(", "))}</dd></div>
+        <div><dt>Proven by</dt><dd><code>${esc(d.kingpin)}</code></dd></div>
+        <div><dt>To verify in lab</dt><dd>${esc(d.verify_in_lab)}</dd></div>
+      </dl>
+      <a class="det-link" href="${esc(d.url)}">Queries, tests and triage steps <span aria-hidden="true">→</span></a>
+    </div>
+  </details>
 </li>`;
     })
     .join("\n");
@@ -84,7 +100,25 @@ function catalogHtml(catalog: Detection[]): string {
 
 function familyHtml(catalog: Detection[], family: string): string {
   const ids = catalog.filter((d) => d.families.includes(family));
-  return ids.map((d) => `<a href="#${esc(d.id.toLowerCase())}">${esc(d.id)}</a>`).join(" ");
+  return ids
+    .map((d) => `<a class="chip" href="#${esc(d.id.toLowerCase())}" title="${esc(d.name)}">${esc(d.id)}</a>`)
+    .join(" ");
+}
+
+function familyCount(catalog: Detection[], family: string): number {
+  return catalog.filter((d) => d.families.includes(family)).length;
+}
+
+function statsHtml(s: Status): string {
+  const stat = (n: string | number, label: string): string =>
+    `<li><span class="n">${esc(n)}</span><span class="l">${label}</span></li>`;
+  return [
+    stat(s.detections, "detections"),
+    stat(4, "ways to blind an EDR, all covered"),
+    stat(s.defender, "Defender XDR hunting queries"),
+    stat(s.sigma, "Sigma rules"),
+    stat(0, "agents to install"),
+  ].join("\n");
 }
 
 function statusHtml(s: Status): string {
@@ -93,29 +127,109 @@ function statusHtml(s: Status): string {
   return [
     card(
       `${s.detections}`,
-      "detections, proven offline",
-      `Each has Sentinel KQL, a Python reference, and true-positive and false-positive scenario tests on fixture telemetry. ${s.sigma} ship Sigma, ${s.defender} ship Defender XDR KQL.`,
+      "detections, tested offline",
+      `Each has Sentinel KQL, a Python twin, and true-positive and false-positive scenario tests on fixture telemetry. ${s.sigma} ship Sigma, ${s.defender} ship Defender XDR KQL.`,
       "ok",
     ),
     card(
       `${s.simulated.detected}/${s.simulated.total}`,
-      "simulated scorecard",
+      "fire in the simulated scorecard",
       `<strong>${esc(s.simulated_label)}.</strong> Every Kingpin technique replayed against fixtures fires its expected detection.`,
       "sim",
     ),
     card(
       `${s.lab.run}/${s.lab.total}`,
-      "lab scorecard runs",
-      `LAB-PENDING. ${s.techniques} Kingpin techniques (${s.replays} replay) are written and unit-tested; none has run in the lab yet, so there is no lab evidence to show.`,
+      "run in a real lab so far",
+      `LAB-PENDING. ${s.techniques} Kingpin techniques (${s.replays} of them replays) are written and unit-tested, and the lab builds with one script. None has run there yet, so there is no lab evidence to show.`,
       "pending",
     ),
     card(
       `${s.verify_in_lab}`,
       "VERIFY-IN-LAB markers",
-      "Every table, column or event ID written from documentation and not yet confirmed in a live workspace is marked in the KQL.",
+      "Every table, column or event ID taken from documentation and not yet confirmed in a live workspace is marked in the KQL.",
       "pending",
     ),
   ].join("\n");
+}
+
+// ---- The sense monitor: telemetry volume per sense, drawn at build time ----
+
+type Sense = { key: string; label: string; every: number; base: number; amp: number; burst: number };
+
+// Event-rate shapes only; the bars are illustrative, not data.
+const SENSES: Sense[] = [
+  { key: "edr", label: "EDR", every: 1, base: 0.45, amp: 0.45, burst: 0.1 },
+  { key: "eventlog", label: "Event logs", every: 1, base: 0.3, amp: 0.35, burst: 0.08 },
+  { key: "sysmon", label: "Sysmon", every: 1, base: 0.35, amp: 0.4, burst: 0.06 },
+  { key: "network", label: "Network", every: 1, base: 0.2, amp: 0.5, burst: 0.15 },
+  { key: "dns", label: "DNS", every: 2, base: 0.25, amp: 0.4, burst: 0.1 },
+  { key: "identity", label: "Identity", every: 3, base: 0.15, amp: 0.45, burst: 0.2 },
+];
+
+type Mode = "blinded" | "asleep";
+
+const W = 480; // trace width in viewBox units
+const H = 36;
+const STEP = 6;
+const CUT = 0.62; // where the story happens, as a fraction of the trace
+
+function prng(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function bars(sense: Sense, seed: number, from: number, to: number): string {
+  const rnd = prng(seed);
+  let d = "";
+  for (let x = 0, i = 0; x < W; x += STEP, i++) {
+    const r = rnd();
+    const r2 = rnd();
+    if (x < from || x >= to || i % sense.every !== 0) continue;
+    let h = sense.base + sense.amp * r;
+    if (r2 < sense.burst) h = Math.min(1, h + 0.35);
+    const px = Math.max(2, Math.round(h * (H - 6)));
+    d += `M${x + 1} ${H - px}h3v${px}h-3z`;
+  }
+  return d;
+}
+
+function monitorHtml(mode: Mode): string {
+  const cut = Math.round(W * CUT);
+  const rows = SENSES.map((sense, i) => {
+    const silent = mode === "asleep" || sense.key === "edr";
+    const d = silent ? bars(sense, 7 + i, 0, cut) : bars(sense, 7 + i, 0, W);
+    const flat = silent
+      ? `<line class="flat" x1="${cut}" y1="${H - 1}" x2="${W}" y2="${H - 1}" vector-effect="non-scaling-stroke" />`
+      : "";
+    const state = silent
+      ? `<span class="mon-state ${mode === "blinded" ? "is-dead" : "is-quiet"}">silent</span>`
+      : `<span class="mon-state is-live">talking</span>`;
+    return `<li class="mon-row${silent ? " silent" : ""}" data-sense="${sense.key}">
+  <span class="mon-label">${sense.label}</span>
+  <svg class="trace" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+    <path d="${d}" />${flat}
+  </svg>
+  ${state}
+</li>`;
+  }).join("\n");
+  const event =
+    mode === "blinded" ? "14:02 · firewall rule cuts the EDR off" : "14:00 · lid closed";
+  const verdict =
+    mode === "blinded"
+      ? `<p class="mon-verdict is-dead"><span class="dot" aria-hidden="true"></span><strong>Blinded.</strong> The EDR is silent, five other senses are still talking. <span class="mon-alert">Alert: DD-001</span></p>`
+      : `<p class="mon-verdict is-quiet"><span class="dot" aria-hidden="true"></span><strong>Asleep.</strong> Every sense went quiet at once. <span class="mon-alert">No alert</span></p>`;
+  return `<div class="mon-body" data-mode="${mode}">
+  <div class="mon-axis" style="--cut: ${CUT}"><span class="mon-event">${event}</span></div>
+  <ol class="mon-rows" style="--cut: ${CUT}">
+${rows}
+  </ol>
+  ${verdict}
+</div>`;
 }
 
 function walk(dir: string): string[] {
@@ -139,9 +253,14 @@ function siteData(): Plugin {
           .replaceAll("%VERSION%", esc(status.version))
           .replaceAll("%DETECTIONS%", esc(status.detections))
           .replace("<!-- @catalog -->", catalogHtml(catalog))
-          .replace("<!-- @status -->", statusHtml(status));
+          .replace("<!-- @stats -->", statsHtml(status))
+          .replace("<!-- @status -->", statusHtml(status))
+          .replace("<!-- @monitor:blinded -->", monitorHtml("blinded"))
+          .replace("<!-- @monitor:asleep -->", monitorHtml("asleep"));
         for (const family of ["kill", "silence", "deceive", "erase"]) {
-          out = out.replace(`<!-- @family:${family} -->`, familyHtml(catalog, family));
+          out = out
+            .replace(`<!-- @family:${family} -->`, familyHtml(catalog, family))
+            .replaceAll(`%COUNT:${family}%`, esc(familyCount(catalog, family)));
         }
         return out;
       },

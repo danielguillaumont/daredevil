@@ -118,8 +118,9 @@ jobs:
         run: |
           uv sync --locked --no-dev --no-editable
           uvx --from cyclonedx-bom==9.0.2 cyclonedx-py environment \
-            --pyproject pyproject.toml --of JSON --output-reproducible -o sbom.cdx.json .venv
-          python3 -c "import json; d = json.load(open('sbom.cdx.json')); assert d['components'], d"
+            --pyproject pyproject.toml --of JSON -o sbom.cdx.json .venv
+          # The fields actions/attest needs to accept a CycloneDX SBOM.
+          python3 -c "import json; d = json.load(open('sbom.cdx.json')); assert d['components'] and d['bomFormat'] == 'CycloneDX' and d['serialNumber'] and d['specVersion'], d"
 
   powershell:
     name: PowerShell static analysis and Pester (mocked)

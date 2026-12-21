@@ -70,7 +70,9 @@ no longer suppresses anything and raises DD-014 instead).
 
 ## Sentinel deployment notes
 
-- Scheduled rule, every 15 minutes, 8-day look-back. Group alerts by `Host` + `Sense` over
+- Scheduled rule, every hour, 8-day look-back (Sentinel runs a rule that looks back 2 days or
+  more at most hourly); the windows stay 15 minutes, so a lasting gap is raised up to an hour
+  late. Group alerts by `Host` + `Sense` over
   24 h so one gap raises one incident.
 - The rule re-evaluates the last two complete windows on every run; the reference
   implementation reports the gap once, from its true start.

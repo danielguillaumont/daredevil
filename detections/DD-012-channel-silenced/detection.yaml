@@ -21,7 +21,7 @@ queries:
   sigma: null
 sentinel_rule:
   kind: Scheduled
-  frequency: PT15M
+  frequency: PT1H  # Sentinel: a lookback of 2 days or more runs at most hourly
   period: P8D
   entity_host_column: Host
 reference: reference.py

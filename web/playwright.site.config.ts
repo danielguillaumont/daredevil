@@ -15,7 +15,7 @@ export default defineConfig({
     baseURL: remote ?? `http://127.0.0.1:${PORT}/daredevil/`,
     ...devices["Desktop Chrome"],
     viewport: { width: 1440, height: 900 },
-    deviceScaleFactor: 1,
+    deviceScaleFactor: 2, // sharp screenshots in the docs
     colorScheme: "dark",
   },
   ...(remote

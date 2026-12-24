@@ -140,7 +140,9 @@ function statusHtml(s: Status): string {
     card(
       `${s.lab.run}/${s.lab.total}`,
       "run in a real lab so far",
-      `LAB-PENDING. ${s.techniques} Kingpin techniques (${s.replays} of them replays) are written and unit-tested, and the lab builds with one script. None has run there yet, so there is no lab evidence to show.`,
+      s.lab.run
+        ? `${s.lab.detected} of those ${s.lab.run} raised their expected Sentinel alert, with an evidence file for each run. The other ${s.lab.total - s.lab.run} are LAB-PENDING: written and tested offline, not yet run on a lab host.`
+        : `LAB-PENDING. ${s.techniques} Kingpin techniques (${s.replays} of them replays) are written and unit-tested, and the lab builds with one script. None has run there yet, so there is no lab evidence to show.`,
       "pending",
     ),
     card(

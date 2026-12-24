@@ -18,6 +18,25 @@ FRAMES = ROOT / "web" / "test-results" / "gif"
 OUT = ROOT / "docs" / "img" / "radar-demo.gif"
 WIDTH = 960
 FRAME_MS = 180
+# Brand and sense colours (web/src/tokens.css). They cover few pixels, so an automatic palette
+# drops them unless they get swatches of their own.
+ACCENTS = (
+    "#e5202e", "#ff4d5a", "#c0101d", "#8b0f18", "#2fbf71", "#1d7a48", "#f2a93b", "#ff6b3d",
+    "#e9e7ea", "#8b8994", "#464652", "#121218",
+)  # fmt: skip
+
+
+def build_palette(frames: list[Image.Image]) -> Image.Image:
+    """One 256-colour palette for the whole animation: sampled frames plus the accents."""
+    samples = [frames[0], frames[len(frames) // 2], frames[-1]]
+    width, height = frames[0].size
+    swatch = 80
+    sheet = Image.new("RGB", (width, height * len(samples) + swatch))
+    for i, sample in enumerate(samples):
+        sheet.paste(sample, (0, i * height))
+    for i, colour in enumerate(ACCENTS):
+        sheet.paste(colour, (i * swatch, height * len(samples), (i + 1) * swatch, sheet.height))
+    return sheet.quantize(colors=256, method=Image.Quantize.MEDIANCUT)
 
 
 def main() -> int:
@@ -30,8 +49,9 @@ def main() -> int:
         with Image.open(path) as img:
             rgb = img.convert("RGB")
             height = round(rgb.height * WIDTH / rgb.width)
-            small = rgb.resize((WIDTH, height), Image.Resampling.LANCZOS)
-            frames.append(small.quantize(colors=96, method=Image.Quantize.MEDIANCUT))
+            frames.append(rgb.resize((WIDTH, height), Image.Resampling.LANCZOS))
+    palette = build_palette(frames)
+    frames = [frame.quantize(palette=palette, dither=Image.Dither.NONE) for frame in frames]
     durations = [FRAME_MS] * len(frames)
     durations[-1] = 2500
     frames[0].save(

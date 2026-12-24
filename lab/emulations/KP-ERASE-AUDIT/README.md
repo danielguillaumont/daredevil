@@ -7,7 +7,7 @@
 | Proves | [DD-010](../../../detections/DD-010-audit-policy-weakened/README.md) |
 | Method | Built-in `auditpol /set /subcategory:{0CCE9215-…} /success:disable` (Logon) |
 | Revert | `auditpol /restore` from the backup taken first, then a check of the subcategory |
-| Status | ⏳ LAB-PENDING: not yet run in the lab |
+| Status | ✅ Run on SRV22-LAB-01 on 2026-12-22: DD-010 detected in 10.5 min ([scorecard](../../../docs/scorecard.md)) |
 
 ## What happens
 

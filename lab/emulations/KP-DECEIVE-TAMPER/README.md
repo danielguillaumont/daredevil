@@ -7,7 +7,7 @@
 | Proves | [DD-006](../../../detections/DD-006-tamper-blocked/README.md) |
 | Method | Built-in `Set-MpPreference -DisableRealtimeMonitoring $true` with Tamper Protection on |
 | Revert | `revert.ps1` confirms real-time protection is on (and restores it if needed) |
-| Status | ⏳ LAB-PENDING: not yet run in the lab |
+| Status | ✅ Run on SRV22-LAB-01 on 2026-12-22: DD-006 detected in 10.3 min ([scorecard](../../../docs/scorecard.md)) |
 
 ## Preconditions
 

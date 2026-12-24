@@ -14,12 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   filterable detection catalog. Display type is Bricolage Grotesque (SIL OFL), self-hosted.
 - `docs/cli.md`: every command in one place.
 
-### Changed
-
-- README leads with a 30-second explanation and a three-command quickstart; the long command
-  list moved to `docs/cli.md`. Stale lab facts fixed (31 detections; the Azure lab was built
-  and torn down before any Kingpin run).
-
+- First lab evidence: DD-006, DD-009, DD-010, DD-020 and DD-021 detected in Sentinel on the Azure
+  lab VM (5 of 31).
 - Azure lab (`lab/azure/`, ADR 0023): one Windows Server 2022 VM, Defender for Endpoint
   through Defender for Servers, a Sentinel workspace, built and deleted by script, for about
   $1.45 a day. Kingpin takes OS-disk snapshots there (`kingpin.platform: azure`), reaches hosts
@@ -30,6 +26,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- README rewritten to be skimmable: the asleep-or-blinded picture first, a short quickstart, and a
+  validation section that separates lab-verified, recorded and simulated results. The long command
+  list moved to `docs/cli.md` and the full detection table lives in the catalog.
+- Screenshots and the demo GIF retaken, showing the current lab count. The
+  project site, demo script, threat model and evidence notes state 5 of 31 as well.
 - DD-001, DD-002 and DD-012 run hourly instead of every 15 minutes. Sentinel refuses a scheduled
   rule that looks back 2 days or more (these look back 8) and runs more often than hourly, so
   their rules failed to deploy. The 15-minute windows are unchanged; a lasting silence is now

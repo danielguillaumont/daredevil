@@ -41,6 +41,9 @@ collects every case; its result is under "Checks at v10.0.0".
 
 ### Still pending after v10
 
+> **Update, 2026-12-24:** the Azure lab has since verified 5 of 31 detections in Sentinel. The
+> [lab scorecard](scorecard.md) is the current count; the list below is the state at v10.0.0.
+
 - **Lab:** 0 of 31 detections run in the lab; every `VERIFY-IN-LAB` marker, including the new
   Falcon and Sophos catalog entries and the vendor `event.module` / sourcetype values.
 - **Live:** Sentinel deployment and parity tests, the Defender API, Verdict and `daredevil eval`

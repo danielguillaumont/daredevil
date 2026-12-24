@@ -36,13 +36,13 @@ class Probe:
 
 
 class Executor:
-    def __init__(self, fail: str | None = None) -> None:
+    def __init__(self, fail: str | tuple[str, ...] | None = None) -> None:
         self.calls: list[str] = []
-        self.fail = fail
+        self.fail = (fail,) if isinstance(fail, str) else (fail or ())
 
     def _step(self, step: str) -> None:
         self.calls.append(step)
-        if self.fail == step:
+        if step in self.fail:
             raise RuntimeError(f"{step} broke")
 
     def checkpoint(self, host: str, run_id: str) -> None:
@@ -155,6 +155,13 @@ def test_emulation_failure_still_reverts_and_restores(settings: Settings) -> Non
     assert poller.queries == 0
     assert runner.load_evidence(settings) == []  # a failed run is never published as evidence
     assert audit.read(settings.kingpin.audit_log)[-1].event == "failed"
+
+
+def test_restore_failure_is_reported_even_after_a_revert_failure(settings: Settings) -> None:
+    executor = Executor(fail=("revert:KP-ERASE-ETW", "restore"))
+    run, _, _ = make(settings, executor, {"DD-012": 60})
+    with pytest.raises(KingpinError, match=r"revert failed.*checkpoint restore failed"):
+        run.run("KP-ERASE-ETW", HOST)
 
 
 def test_revert_failure_is_reported_and_checkpoint_restored(settings: Settings) -> None:
@@ -391,3 +398,19 @@ def test_evidence_folder_holds_no_fabricated_records() -> None:
         assert record.mode == "lab"
         assert record.operator != "simulation"
     assert (folder / "README.md").is_file()
+
+
+def test_lab_steps_get_the_configured_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An Azure restore takes minutes; the 120 s probe timeout killed it mid-way."""
+    seen: list[float] = []
+
+    def fake_run(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen.append(float(kwargs["timeout"]))  # type: ignore[arg-type]
+        return subprocess.CompletedProcess(args, 0, "ok", "")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    ex = lab.RemotingLabExecutor(
+        platform="azure", azure_resource_group="rg-daredevil-lab", timeout_s=1500
+    )
+    ex.restore("SRV22-LAB-01", "kp-1")
+    assert seen == [1500.0]

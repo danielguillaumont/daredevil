@@ -17,6 +17,7 @@ Nothing here runs in the offline test suite except against fake runners.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -97,6 +98,7 @@ class RemotingLabExecutor:
         azure_resource_group: str | None = None,
         addresses: Mapping[str, str] | None = None,
         skip_cert_check: bool = False,
+        timeout_s: int = 900,
     ) -> None:
         self.hyperv_host = _safe(hyperv_host, "Hyper-V host") if hyperv_host else None
         if platform == "azure" and not azure_resource_group:
@@ -111,7 +113,9 @@ class RemotingLabExecutor:
         self.skip_cert_check = skip_cert_check
         self.use_ssl = use_ssl
         self.lab_dir = lab_dir or project_root() / "lab"
-        self._runner = runner or _default_runner
+        # One step (a checkpoint, a restore, a script) may take this long. An Azure restore
+        # deallocates, swaps the disk and starts the VM: minutes, not the probes' 120 s.
+        self._runner = runner or functools.partial(_default_runner, timeout=timeout_s)
 
     def _invoke(self, target: str | None, command: str, copy: Sequence[str]) -> str:
         env: Mapping[str, str] = {

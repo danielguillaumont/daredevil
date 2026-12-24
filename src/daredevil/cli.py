@@ -388,6 +388,7 @@ def _runner(settings: Settings) -> Runner:
             azure_resource_group=settings.kingpin.azure_resource_group,
             addresses=settings.kingpin.addresses,
             skip_cert_check=settings.kingpin.skip_cert_check,
+            timeout_s=settings.kingpin.timeout_s,
         ),
         poller=SentinelAlertPoller(query),
     )

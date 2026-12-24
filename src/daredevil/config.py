@@ -304,7 +304,9 @@ class KingpinConfig(BaseModel):
     audit_log: Path = Path("kingpin/audit.jsonl")
     emulations_dir: Path = Path("lab/emulations")
     evidence_dir: Path = Path("docs/evidence")
-    timeout_s: int = Field(900, gt=0)
+    timeout_s: int = Field(
+        900, gt=0, description="Longest one lab step may run: a checkpoint, restore or script."
+    )
     poll_interval_s: int = Field(30, gt=0)
     hyperv_host: str | None = Field(
         default=None, description="Hyper-V host that owns the lab VMs (None = local)."

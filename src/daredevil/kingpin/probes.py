@@ -45,10 +45,10 @@ Invoke-Command @params
 
 
 def _default_runner(
-    args: Sequence[str], env: Mapping[str, str]
+    args: Sequence[str], env: Mapping[str, str], timeout: float = 120
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        list(args), capture_output=True, text=True, check=False, env=dict(env), timeout=120
+        list(args), capture_output=True, text=True, check=False, env=dict(env), timeout=timeout
     )
 
 

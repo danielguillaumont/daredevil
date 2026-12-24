@@ -206,7 +206,9 @@ class Runner:
             try:
                 self.executor.restore(target, run_id)
             except Exception as exc:
-                failure = failure or f"checkpoint restore failed: {type(exc).__name__}: {exc}"
+                # Never hide a failed restore behind an earlier error: the host state is unknown.
+                restore_error = f"checkpoint restore failed: {type(exc).__name__}: {exc}"
+                failure = f"{failure}; {restore_error}" if failure else restore_error
 
         records = [
             EvidenceRecord(

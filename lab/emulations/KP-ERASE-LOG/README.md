@@ -7,7 +7,7 @@
 | Proves | [DD-009](../../../detections/DD-009-log-cleared/README.md) |
 | Method | Built-in `wevtutil cl <log> /bu:<backup.evtx>` (back up and clear in one step) |
 | Revert | `revert.ps1` confirms the logs are enabled and recording; the Hyper-V checkpoint restore brings back the original contents |
-| Status | ⏳ LAB-PENDING: not yet run in the lab |
+| Status | ✅ Run on SRV22-LAB-01 on 2026-12-22: DD-009 detected in 9.8 min ([scorecard](../../../docs/scorecard.md)) |
 
 ## Preconditions
 

@@ -71,6 +71,22 @@ test("landing page: story, monitor, generated catalog, honest status, metadata",
   if (process.env.SITE_SHOTS) {
     await page.goto("./");
     await page.screenshot({ path: `${IMG}site-landing.png`, animations: "disabled" });
+    // The README's hero pair: the same quiet EDR on a sleeping and on a blinded host. The
+    // toggle and caption only make sense on the page, so they are left out of the stills.
+    const monitor = page.locator("figure.monitor");
+    const style = `html, body, .hero { background: none !important }
+      body::before, body::after, .hero::before, .hero::after { display: none !important }
+      .mon-toggle, .monitor figcaption { visibility: hidden; position: absolute }
+      figure.monitor { width: 620px; max-width: none; box-shadow: none }`;
+    for (const mode of ["blinded", "asleep"]) {
+      await page.locator(`label[for="mon-${mode}"]`).click();
+      await monitor.screenshot({
+        path: `${IMG}monitor-${mode}.png`,
+        animations: "disabled",
+        omitBackground: true,
+        style,
+      });
+    }
   }
   expect(errors).toEqual([]);
 });

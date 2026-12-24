@@ -81,8 +81,9 @@ uv run daredevil watch run             # the loop
 
 ## Against a real workspace (⏳ LIVE-PENDING)
 
-These paths are written and tested against mocked Azure clients. None has run against a real
-workspace yet (see the [build report](BUILD_REPORT.md), "What is still pending").
+These paths are tested against mocked Azure clients. The analytics rules and the Kingpin loop have
+also run in the [Azure lab](../lab/azure/README.md); live `hunt`, `lag`, Radar and Verdict are not
+confirmed against a real workspace yet.
 
 ```powershell
 $env:DAREDEVIL_WORKSPACE_ID = 'your-log-analytics-workspace-guid'   # run az login first

@@ -1,0 +1,14 @@
+{
+  "run_id": "kp-20261222t020548z-64b183",
+  "technique_id": "KP-DECEIVE-EXCLUSION",
+  "detection_id": "DD-020",
+  "host": "SRV22-LAB-01",
+  "started_at": "2026-12-22T02:05:48.858586Z",
+  "detected": true,
+  "time_to_detect_s": 581.34884,
+  "alert_ref": "ca42537d-8edb-78b6-0cda-9576c65cb16d",
+  "reverted": true,
+  "operator": "Daniel",
+  "mode": "lab",
+  "notes": ""
+}

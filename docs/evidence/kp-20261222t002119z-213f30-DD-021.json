@@ -1,0 +1,14 @@
+{
+  "run_id": "kp-20261222t002119z-213f30",
+  "technique_id": "KP-DECEIVE-RECON",
+  "detection_id": "DD-021",
+  "host": "SRV22-LAB-01",
+  "started_at": "2026-12-22T00:21:19.150991Z",
+  "detected": true,
+  "time_to_detect_s": 3238.811279,
+  "alert_ref": "9cc77b7f-7223-9e39-968e-41fad590bbcc",
+  "reverted": true,
+  "operator": "Daniel",
+  "mode": "lab",
+  "notes": ""
+}

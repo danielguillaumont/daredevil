@@ -25,13 +25,13 @@
     },
     {
       "techniqueID": "T1112",
-      "score": 3,
+      "score": 4,
       "enabled": true,
-      "comment": "DD-014 (simulated), DD-020 (simulated), DD-022 (simulated), DD-023 (simulated), DD-025 (recorded)",
+      "comment": "DD-014 (simulated), DD-020 (lab), DD-022 (simulated), DD-023 (simulated), DD-025 (recorded)",
       "metadata": [
         {
           "name": "best evidence",
-          "value": "recorded"
+          "value": "lab"
         }
       ],
       "showSubtechniques": false
@@ -51,13 +51,13 @@
     },
     {
       "techniqueID": "T1518.001",
-      "score": 2,
+      "score": 4,
       "enabled": true,
-      "comment": "DD-021 (simulated)",
+      "comment": "DD-021 (lab)",
       "metadata": [
         {
           "name": "best evidence",
-          "value": "simulated"
+          "value": "lab"
         }
       ],
       "showSubtechniques": true
@@ -90,26 +90,26 @@
     },
     {
       "techniqueID": "T1685",
-      "score": 3,
+      "score": 4,
       "enabled": true,
-      "comment": "DD-001 (simulated), DD-002 (simulated), DD-003 (simulated), DD-004 (simulated), DD-005 (simulated), DD-006 (simulated), DD-007 (recorded), DD-008 (recorded), DD-011 (simulated), DD-012 (simulated), DD-013 (simulated), DD-014 (simulated), DD-015 (simulated), DD-016 (simulated), DD-017 (simulated), DD-018 (simulated), DD-019 (simulated), DD-020 (simulated), DD-022 (simulated), DD-024 (simulated), DD-026 (simulated), DD-027 (simulated), DD-028 (simulated), DD-029 (simulated), DD-030 (simulated), DD-031 (simulated)",
+      "comment": "DD-001 (simulated), DD-002 (simulated), DD-003 (simulated), DD-004 (simulated), DD-005 (simulated), DD-006 (lab), DD-007 (recorded), DD-008 (recorded), DD-011 (simulated), DD-012 (simulated), DD-013 (simulated), DD-014 (simulated), DD-015 (simulated), DD-016 (simulated), DD-017 (simulated), DD-018 (simulated), DD-019 (simulated), DD-020 (lab), DD-022 (simulated), DD-024 (simulated), DD-026 (simulated), DD-027 (simulated), DD-028 (simulated), DD-029 (simulated), DD-030 (simulated), DD-031 (simulated)",
       "metadata": [
         {
           "name": "best evidence",
-          "value": "recorded"
+          "value": "lab"
         }
       ],
       "showSubtechniques": false
     },
     {
       "techniqueID": "T1685.001",
-      "score": 3,
+      "score": 4,
       "enabled": true,
-      "comment": "DD-010 (recorded), DD-012 (simulated), DD-025 (recorded)",
+      "comment": "DD-010 (lab), DD-012 (simulated), DD-025 (recorded)",
       "metadata": [
         {
           "name": "best evidence",
-          "value": "recorded"
+          "value": "lab"
         }
       ],
       "showSubtechniques": true
@@ -129,13 +129,13 @@
     },
     {
       "techniqueID": "T1685.005",
-      "score": 3,
+      "score": 4,
       "enabled": true,
-      "comment": "DD-009 (recorded)",
+      "comment": "DD-009 (lab)",
       "metadata": [
         {
           "name": "best evidence",
-          "value": "recorded"
+          "value": "lab"
         }
       ],
       "showSubtechniques": true

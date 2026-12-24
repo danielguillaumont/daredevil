@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -159,7 +160,8 @@ def test_api_routes(client: TestClient, snap: RadarSnapshot) -> None:
     assert client.get("/api/cases/C-nope").status_code == 404
 
     cards = client.get("/api/scorecard").json()
-    assert cards["lab"]["run"] == 0
+    committed = json.loads((Path(__file__).parents[2] / "docs" / "scorecard.json").read_text())
+    assert cards["lab"]["run"] == committed["run"]
     assert cards["simulated"]["label"].startswith("SIMULATED")
 
 

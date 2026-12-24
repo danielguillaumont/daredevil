@@ -49,5 +49,10 @@ def test_catalog_and_status_come_from_the_repo(exported: Path) -> None:
     assert dd001["url"].endswith("/tree/main/detections/DD-001-blinded-host")
     status = load(exported / "site" / "status.json")
     assert isinstance(status, dict)
-    assert status["lab"] == {"total": len(ids), "run": 0, "detected": 0}
+    committed = json.loads((Path(__file__).parents[2] / "docs" / "scorecard.json").read_text())
+    assert status["lab"] == {
+        "total": len(ids),
+        "run": committed["run"],
+        "detected": committed["detected"],
+    }
     assert status["simulated_label"].startswith("SIMULATED")

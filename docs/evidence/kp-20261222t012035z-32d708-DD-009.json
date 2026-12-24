@@ -1,0 +1,14 @@
+{
+  "run_id": "kp-20261222t012035z-32d708",
+  "technique_id": "KP-ERASE-LOG",
+  "detection_id": "DD-009",
+  "host": "SRV22-LAB-01",
+  "started_at": "2026-12-22T01:20:35.555276Z",
+  "detected": true,
+  "time_to_detect_s": 586.945006,
+  "alert_ref": "d98d6cda-78fc-e3ec-37a4-b3925e948f3e",
+  "reverted": true,
+  "operator": "Daniel",
+  "mode": "lab",
+  "notes": ""
+}

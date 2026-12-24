@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,8 @@ SIMULATED = "SIMULATED — fixture replay, not lab evidence"
 runner = CliRunner()
 
 N = len(list((detections_dir(Settings())).glob("DD-*")))
+# Lab runs are real evidence committed in docs/scorecard.json, so read the count from there.
+LAB_RUN = json.loads((Path(__file__).parents[2] / "docs" / "scorecard.json").read_text())["run"]
 
 
 @pytest.fixture(autouse=True)
@@ -69,7 +72,7 @@ def test_demo_command_tells_the_whole_story() -> None:
         "recommendations only",
         "network layer",
         f"{N} of {N} detected in fixture replay",
-        f"0 of {N} run in the lab",
+        f"{LAB_RUN} of {N} run in the lab",
     ]
     at = 0
     for text in order:  # each beat appears, in this order

@@ -1,0 +1,14 @@
+{
+  "run_id": "kp-20261222t015006z-d1c4aa",
+  "technique_id": "KP-DECEIVE-TAMPER",
+  "detection_id": "DD-006",
+  "host": "SRV22-LAB-01",
+  "started_at": "2026-12-22T01:50:06.177313Z",
+  "detected": true,
+  "time_to_detect_s": 620.716112,
+  "alert_ref": "d44b94e4-da05-3eb0-77df-3ec228b7b33a",
+  "reverted": true,
+  "operator": "Daniel",
+  "mode": "lab",
+  "notes": ""
+}

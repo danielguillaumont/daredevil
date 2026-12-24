@@ -9,7 +9,8 @@
 .EXAMPLE
     .\revert.ps1
 #>
-[CmdletBinding()]
+# SupportsShouldProcess so Kingpin's -Confirm:$false binds; nothing here changes the host.
+[CmdletBinding(SupportsShouldProcess)]
 param()
 
 Set-StrictMode -Version Latest
